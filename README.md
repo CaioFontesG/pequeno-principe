@@ -137,3 +137,4 @@ Falhas temporárias ao gravar os contadores são registradas e os dados pendente
 # Apostas entre amigos
 
 Use `/aposta criar` para abrir uma aposta com dois lados e `/aposta lista` para encontrar as abertas. Os botões permitem apostar, fechar, resolver ou cancelar com reembolso; o pote é distribuído entre os vencedores, ou devolvido se não houver vencedores.
+# Jogos: use `/velha @pessoa [aposta]` ou `/duelo @pessoa valor`; apostas são reservadas no aceite e devolvidas após reinício se a partida não terminou.

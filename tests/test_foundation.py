@@ -177,6 +177,8 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "loja",
             "comprar",
             "trivia",
+            "velha",
+            "duelo",
         }
         group = bot.tree.get_command("autoresposta")
         assert {command.name for command in bot.tree.get_command("trivia").commands} == {

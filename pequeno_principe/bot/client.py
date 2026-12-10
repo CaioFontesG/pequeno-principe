@@ -35,6 +35,7 @@ class PrinceBot(commands.Bot):
     async def setup_hook(self):
         await self.container.database.open()
         await self.container.database.migrate()
+        await self.container.duel_games.escrows.recover()
         await self.container.music_cache.reconcile()
         self._music_cleanup_task = asyncio.create_task(self.container.music_cache.run_cleanup())
         for feature in pkgutil.iter_modules(features.__path__, features.__name__ + "."):
