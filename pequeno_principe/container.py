@@ -11,17 +11,20 @@ from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.sync_repository import SyncRepository
+from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.sync import CommandSyncService
+from pequeno_principe.services.wallet import WalletService
 
 
 class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.music_panels = SQLiteMusicPanels(self.database)
         self.guild_settings: GuildSettingsService = GuildSettingsService(
             SQLiteGuildSettingsRepository(self.database)
