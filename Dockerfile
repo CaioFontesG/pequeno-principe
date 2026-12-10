@@ -11,6 +11,7 @@ LABEL org.opencontainers.image.source="https://github.com/CaioFontesG/pequeno-pr
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends libopus0 ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
+    && find /usr/local -type d -name __pycache__ -prune -exec rm -rf {} + \
     && useradd --system --uid 10001 --create-home prince \
     && mkdir -p /data && chown prince:prince /data
 WORKDIR /app
