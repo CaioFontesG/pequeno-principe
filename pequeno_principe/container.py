@@ -10,8 +10,10 @@ from pequeno_principe.infra.music_panel import SQLiteMusicPanels
 from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
+from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
+from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
@@ -32,6 +34,7 @@ class Container:
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
         self.random: SystemRandomProvider = SystemRandomProvider()
+        self.fun = FunService(SQLiteQuotes(self.database), self.random)
         self.music_index = SQLiteMusicCacheIndex(self.database)
         self.music_files = MusicCacheFileSystem(settings.music_cache_dir)
         self.music_cache = MusicCacheManager(

@@ -159,6 +159,13 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "limpar",
             "avancar",
             "cache",
+            "quote",
+            "quoteremover",
+            "sortear",
+            "votar",
+            "8ball",
+            "dado",
+            "moeda",
         }
         config = bot.tree.get_command("configurar")
         assert config.default_permissions.manage_guild
