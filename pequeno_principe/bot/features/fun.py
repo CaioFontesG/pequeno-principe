@@ -11,6 +11,24 @@ from pequeno_principe.domain.fun import Quote
 from pequeno_principe.domain.guild_settings import ChannelKind
 
 
+def audience_can_see_source(guild, source, destination):
+    """Fail closed if the full audience or thread membership is unverifiable."""
+    if source is None or destination is None:
+        return False
+    if isinstance(source, discord.Thread) or isinstance(destination, discord.Thread):
+        return False
+    if not guild.chunked or guild.member_count != len(guild.members):
+        return False
+    try:
+        return all(
+            not destination.permissions_for(member).view_channel
+            or source.permissions_for(member).view_channel
+            for member in guild.members
+        )
+    except AttributeError, TypeError:
+        return False
+
+
 def quote_embed(quote, image=None):
     content = discord.utils.escape_mentions(quote.content)
     result = embed(content[:3800], title=f"📌 Frase #{quote.id}")
@@ -108,7 +126,7 @@ class Fun(commands.Cog):
             destination = await resolve_posting_channel(
                 guild, self.container.guild_settings, ChannelKind.QUOTES
             )
-            if destination:
+            if destination and audience_can_see_source(guild, channel, destination):
                 await destination.send(
                     embed=quote_embed(quote, image_url(message)),
                     allowed_mentions=discord.AllowedMentions.none(),
@@ -121,7 +139,14 @@ class Fun(commands.Cog):
     async def quote(self, interaction: discord.Interaction, usuario: discord.Member | None = None):
         await interaction.response.defer(thinking=True)
         quote = await self.service.quotes.random(
-            interaction.guild_id, usuario.id if usuario else None, self.service.random
+            interaction.guild_id,
+            usuario.id if usuario else None,
+            self.service.random,
+            lambda channel_id: audience_can_see_source(
+                interaction.guild,
+                interaction.guild.get_channel_or_thread(channel_id),
+                interaction.channel,
+            ),
         )
         if quote is None:
             await respond(

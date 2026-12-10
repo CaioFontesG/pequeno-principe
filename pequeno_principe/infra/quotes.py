@@ -33,7 +33,7 @@ class SQLiteQuotes:
             row = await cursor.fetchone()
         return Quote(*row) if row else None
 
-    async def random(self, guild_id, author_id, rng):
+    async def random(self, guild_id, author_id, rng, visible=lambda _: True):
         query = "SELECT * FROM quotes WHERE guild_id=?"
         params = [guild_id]
         if author_id is not None:
@@ -43,6 +43,8 @@ class SQLiteQuotes:
         async with self.database.connection() as db, db.execute(query, params) as cursor:
             count = 0
             async for row in cursor:
+                if not visible(row[2]):
+                    continue
                 count += 1
                 if rng.choice(range(count)) == 0:
                     selected = Quote(*row)

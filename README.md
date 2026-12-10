@@ -121,3 +121,5 @@ O YouTube pode bloquear IPs de datacenter ou exigir cookies, sem garantia de fun
 # Diversão
 
 Reaja com 📌 para guardar frases e use `/quote`, `/quoteremover`, `/sortear`, `/votar`, `/8ball`, `/dado` e `/moeda` para brincar no servidor. As imagens de frases são buscadas na mensagem original quando disponível.
+
+- Frases salvas só são exibidas quando o público do canal de destino tem acesso verificável ao canal de origem; `/quemdisse` limita novas rodadas por pessoa e canal a cada 30 segundos.

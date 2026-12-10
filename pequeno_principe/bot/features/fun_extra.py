@@ -1,5 +1,4 @@
 import contextlib
-import random
 from datetime import UTC, datetime
 
 import discord
@@ -177,16 +176,22 @@ class FunExtra(commands.Cog):
         ):
             await respond(interaction, "Você e eu precisamos poder ler o histórico deste canal.")
             return
+        if not self.service.start_game(guild.id, channel.id, interaction.user.id):
+            await respond(
+                interaction,
+                "Calma! Espere 30 segundos para jogar de novo neste canal ou com sua conta.",
+            )
+            return
         await interaction.response.defer(thinking=True)
         start = max(channel.created_at.timestamp(), 1420070400)
-        end = datetime.now(UTC).timestamp() - 86400
-        if start >= end:
+        end = self.service.clock.now().timestamp() - 86400
+        if int(start) >= int(end):
             await respond(
                 interaction, "Ainda não encontrei mensagens antigas suficientes.", ephemeral=False
             )
             return
         pivot = discord.utils.time_snowflake(
-            datetime.fromtimestamp(random.uniform(start, end), UTC)
+            datetime.fromtimestamp(self.service.random.choice(range(int(start), int(end))), UTC)
         )
         try:
             messages = [
@@ -212,7 +217,7 @@ class FunExtra(commands.Cog):
                 ephemeral=False,
             )
             return
-        quote = random.choice(candidates)
+        quote = self.service.random.choice(candidates)
         others = [
             m
             for m in guild.members
@@ -228,8 +233,14 @@ class FunExtra(commands.Cog):
                 ephemeral=False,
             )
             return
-        options = [guild.get_member(quote.author.id), *random.sample(others, min(3, len(others)))]
-        random.shuffle(options)
+        options = [guild.get_member(quote.author.id)]
+        for _ in range(min(3, len(others))):
+            member = self.service.random.choice(others)
+            others.remove(member)
+            options.append(member)
+        for index in range(len(options) - 1, 0, -1):
+            other = self.service.random.choice(range(index + 1))
+            options[index], options[other] = options[other], options[index]
         view = GuessView(self.service, quote, options)
         view.message = await interaction.followup.send(
             embed=embed(discord.utils.escape_markdown(quote.content), title="🤔 Quem disse?"),

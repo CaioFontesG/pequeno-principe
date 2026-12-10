@@ -37,7 +37,9 @@ class Container:
         self.clock: SystemClock = SystemClock()
         self.random: SystemRandomProvider = SystemRandomProvider()
         self.fun = FunService(SQLiteQuotes(self.database), self.random)
-        self.fun_extra = FunExtraService(SQLiteFunExtra(self.database), settings.timezone)
+        self.fun_extra = FunExtraService(
+            SQLiteFunExtra(self.database), settings.timezone, self.clock, self.random
+        )
         self.music_index = SQLiteMusicCacheIndex(self.database)
         self.music_files = MusicCacheFileSystem(settings.music_cache_dir)
         self.music_cache = MusicCacheManager(

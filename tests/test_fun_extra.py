@@ -1,8 +1,10 @@
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pequeno_principe.domain.fun_extra import matches, valid_quote
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.fun_extra import SQLiteFunExtra
+from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.fun_extra import FunExtraService
 
@@ -15,6 +17,23 @@ def test_matching_and_quote_filter():
     assert not valid_quote("Olá <@123>, que dia bonito hoje!")
 
 
+def test_game_cooldowns_are_scoped_and_use_injected_clock():
+    class Clock:
+        now_value = datetime(2026, 1, 1, tzinfo=UTC)
+
+        def now(self):
+            return self.now_value
+
+    clock = Clock()
+    service = FunExtraService(None, ZoneInfo("UTC"), clock, SystemRandomProvider())
+    assert service.start_game(1, 10, 100)
+    assert not service.start_game(1, 11, 100)
+    assert not service.start_game(1, 10, 101)
+    assert service.start_game(2, 10, 100)
+    clock.now_value += timedelta(seconds=30)
+    assert service.start_game(1, 10, 100)
+
+
 async def test_responses_and_atomic_rewards(tmp_path):
     db = Database(tmp_path / "fun.db")
     await db.open()
@@ -22,7 +41,7 @@ async def test_responses_and_atomic_rewards(tmp_path):
         await db.migrate()
         await db.migrate()
         repo = SQLiteFunExtra(db)
-        service = FunExtraService(repo, ZoneInfo("UTC"))
+        service = FunExtraService(repo, ZoneInfo("UTC"), SystemClock(), SystemRandomProvider())
         assert await service.add(1, "Café", "Oi")
         assert not await service.add(1, "cafe", "Outro")
         assert await service.response(1, 2, "CAFÉ!") == "Oi"
