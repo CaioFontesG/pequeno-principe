@@ -1,6 +1,7 @@
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.config import Settings
 from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.fun_extra import SQLiteFunExtra
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
 from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
 from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
@@ -14,6 +15,7 @@ from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.fun import FunService
+from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
@@ -35,6 +37,7 @@ class Container:
         self.clock: SystemClock = SystemClock()
         self.random: SystemRandomProvider = SystemRandomProvider()
         self.fun = FunService(SQLiteQuotes(self.database), self.random)
+        self.fun_extra = FunExtraService(SQLiteFunExtra(self.database), settings.timezone)
         self.music_index = SQLiteMusicCacheIndex(self.database)
         self.music_files = MusicCacheFileSystem(settings.music_cache_dir)
         self.music_cache = MusicCacheManager(

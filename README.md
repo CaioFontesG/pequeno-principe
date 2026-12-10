@@ -1,6 +1,6 @@
 # Pequeno Príncipe
 
-Bot Discord multisservidor em Python, com fundação para configurações por servidor e reprodução de música. Esta entrega contém apenas a fundação e música; os canais de quotes, boas-vindas e anúncios podem ser configurados, mas os respectivos recursos de postagem ainda não existem.
+Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 
 ## Funcionalidades e comandos
 
@@ -12,6 +12,8 @@ Bot Discord multisservidor em Python, com fundação para configurações por se
 - `/volume valor` ajusta de 0 a 100; `/loop modo` escolhe desligado, faixa ou fila; `/embaralhar` muda a ordem.
 - `/remover posicao`, `/mover origem destino` e `/limpar` organizam a fila; limpar pede confirmação.
 - `/avancar tempo` busca uma posição na faixa; `/cache` mostra e permite limpar o cache, com confirmação e permissão Gerenciar servidor.
+- `/autoresposta adicionar`, `/autoresposta remover` e `/autoresposta listar` gerenciam gatilhos; alterações exigem Gerenciar servidor. Há limite de 50 por servidor e intervalo de 30 segundos por canal e gatilho.
+- `/quemdisse` sorteia uma frase antiga deste canal. Acertos rendem 10 moedas, com intervalo de 60 segundos e até 10 prêmios por dia por pessoa no fuso configurado; o autor não ganha pela própria frase.
 
 ## Arquitetura
 
@@ -34,10 +36,10 @@ flowchart LR
 ## App no Discord
 
 1. Crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), abra **Bot**, crie o token e guarde-o em segredo. Ative os intents privilegiados **Message Content** e **Server Members**.
-2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect e Speak. O inteiro correspondente é `3230720`. Use a URL gerada para convidar o bot ao servidor.
+2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions e Send Polls. O inteiro correspondente é `562949956652096`. Use a URL gerada para convidar o bot ao servidor.
 3. Após iniciar, aguarde a sincronização e use `/configurar canal` para definir os canais desejados e `/configurar ver` para conferi-los. Para música, permita conectar e falar no canal de voz; recomenda-se bitrate de 96 kbps quando disponível.
 
-Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=3230720`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
+Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562949956652096`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
 
 ## Executar localmente
 
