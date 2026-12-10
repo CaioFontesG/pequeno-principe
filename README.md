@@ -1,5 +1,7 @@
 # Pequeno Príncipe
 
+Trivia: `/trivia jogar` inicia uma rodada por canal; `/trivia adicionar` e `/trivia remover` gerenciam perguntas do servidor. Acertos rendem 10 moedas, até 10 prêmios diários por pessoa; a própria pergunta não rende prêmio ao autor.
+
 Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 
 ## Funcionalidades e comandos
