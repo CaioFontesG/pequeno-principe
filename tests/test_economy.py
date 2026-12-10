@@ -1,11 +1,62 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
+from pequeno_principe.bot.features.economy import Economy
 from pequeno_principe.domain.economy import level
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.economy import SQLiteEconomyRepository
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.economy import EconomyService
+
+
+async def test_failed_automatic_flush_keeps_voice_without_counting_it_twice(caplog):
+    repo = SimpleNamespace(apply=AsyncMock(side_effect=[RuntimeError("busy"), []]))
+    service = EconomyService(repo, UTC)
+    service.pending = {(1, user, "2026-01-01"): [1, 0, 0, 0] for user in range(5000)}
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    cog = Economy.__new__(Economy)
+    cog.service = service
+    cog.sessions = {(2, 1): (start, True, 3)}
+
+    await cog.checkpoint(start + timedelta(seconds=10))
+    assert cog.sessions[(2, 1)][0] == start + timedelta(seconds=10)
+    assert service.pending[(2, 1, "2026-01-01")] == [0, 0, 10, 10]
+    await service.flush()
+    assert not service.pending
+    assert "dados permanecem pendentes" in caplog.text
+
+
+async def test_periodic_flush_retries_after_failure(caplog):
+    import asyncio
+
+    repo = SimpleNamespace(apply=AsyncMock(side_effect=[RuntimeError("busy"), []]))
+    service = EconomyService(repo, UTC)
+    await service.message(1, 2, datetime(2026, 1, 1, tzinfo=UTC))
+    cog = Economy.__new__(Economy)
+    cog.service = service
+    cog.voice_lock = asyncio.Lock()
+    cog.connected = False
+    await Economy.flush_loop.coro(cog)
+    assert service.pending
+    await Economy.flush_loop.coro(cog)
+    assert not service.pending
+    assert repo.apply.await_count == 2
+    assert "Falha no processamento periódico" in caplog.text
+
+
+async def test_disconnect_keeps_pending_when_flush_fails(caplog):
+    import asyncio
+
+    cog = Economy.__new__(Economy)
+    cog.voice_lock = asyncio.Lock()
+    cog.connected = True
+    cog.sessions = {}
+    cog.service = SimpleNamespace(flush=AsyncMock(side_effect=RuntimeError("busy")))
+    await cog.on_disconnect()
+    assert not cog.connected
+    assert "Falha ao gravar economia na desconexão" in caplog.text
 
 
 def test_levels():

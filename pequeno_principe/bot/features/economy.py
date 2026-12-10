@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -9,6 +10,8 @@ from discord.ext import commands, tasks
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.domain.economy import level
 from pequeno_principe.domain.wallet import InsufficientFunds
+
+logger = logging.getLogger(__name__)
 
 
 class Economy(commands.Cog):
@@ -74,10 +77,17 @@ class Economy(commands.Cog):
     async def on_disconnect(self):
         async with self.voice_lock:
             if self.connected:
-                await self.checkpoint(datetime.now(UTC))
+                try:
+                    await self.checkpoint(datetime.now(UTC))
+                except Exception:
+                    logger.exception("Falha ao registrar sessões de voz na desconexão")
+                    return
                 self.sessions.clear()
                 self.connected = False
-                await self.service.flush()
+                try:
+                    await self.service.flush()
+                except Exception:
+                    logger.exception("Falha ao gravar economia na desconexão")
 
     @commands.Cog.listener()
     async def on_resumed(self):
@@ -92,7 +102,11 @@ class Economy(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_remove(self, guild):
         async with self.voice_lock:
-            await self.checkpoint(datetime.now(UTC), guild.id)
+            try:
+                await self.checkpoint(datetime.now(UTC), guild.id)
+            except Exception:
+                logger.exception("Falha ao registrar sessões de voz ao sair do servidor")
+                return
             self.sessions = {
                 key: value for key, value in self.sessions.items() if key[0] != guild.id
             }
@@ -103,15 +117,25 @@ class Economy(commands.Cog):
             return
         async with self.voice_lock:
             now = datetime.now(UTC)
-            await self.checkpoint(now, member.guild.id)
+            try:
+                await self.checkpoint(now, member.guild.id)
+            except Exception:
+                logger.exception("Falha ao registrar sessões de voz")
+                return
             self.refresh(member.guild, now)
 
     @tasks.loop(seconds=60)
     async def flush_loop(self):
-        async with self.voice_lock:
-            if self.connected:
-                await self.checkpoint(datetime.now(UTC))
-            ups = await self.service.flush()
+        try:
+            async with self.voice_lock:
+                if self.connected:
+                    await self.checkpoint(datetime.now(UTC))
+                ups = await self.service.flush()
+        except Exception:
+            logger.exception(
+                "Falha no processamento periódico da economia; nova tentativa em breve"
+            )
+            return
         for guild_id, user_id, new_level in ups:
             guild = self.bot.get_guild(guild_id)
             member = guild.get_member(user_id) if guild else None
@@ -125,7 +149,13 @@ class Economy(commands.Cog):
     @commands.Cog.listener()
     async def on_message(self, message):
         if message.guild and not message.author.bot:
-            ups = await self.service.message(message.guild.id, message.author.id, datetime.now(UTC))
+            try:
+                ups = await self.service.message(
+                    message.guild.id, message.author.id, datetime.now(UTC)
+                )
+            except Exception:
+                logger.exception("Falha ao registrar mensagem na economia")
+                return
             for guild, user, _new_level in ups:
                 if guild == message.guild.id and user == message.author.id:
                     with contextlib.suppress(discord.HTTPException):

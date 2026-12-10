@@ -1,8 +1,11 @@
 import asyncio
+import logging
 from collections import OrderedDict
 from datetime import UTC, datetime, time, timedelta
 
 from pequeno_principe.ports.economy import EconomyRepository
+
+logger = logging.getLogger(__name__)
 
 
 class EconomyService:
@@ -26,7 +29,7 @@ class EconomyService:
                 self.cooldowns[key] = now.timestamp()
             self._add(guild, user, self.day(now), 1, int(rewarded), 0, 0)
             if len(self.pending) >= 5000:
-                return await self._flush()
+                return await self._try_flush()
             return []
 
     def _add(self, guild, user, day, messages, rewarded, seconds, eligible):
@@ -56,7 +59,14 @@ class EconomyService:
                     )
                 start = stop
             if len(self.pending) >= 5000:
-                return await self._flush()
+                return await self._try_flush()
+            return []
+
+    async def _try_flush(self):
+        try:
+            return await self._flush()
+        except Exception:
+            logger.exception("Falha ao gravar economia; dados permanecem pendentes")
             return []
 
     async def _flush(self):
