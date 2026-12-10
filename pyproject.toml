@@ -11,7 +11,8 @@ package-mode = false
 [tool.poetry.dependencies]
 python = "~3.14"
 "discord.py" = {version = ">=2.7.1,<3", extras = ["voice"]}
-davey = ">=0.2.0"
+# Remover após atualizar discord.py para uma versão compatível com davey 0.2.
+davey = ">=0.1.7,<0.2"
 aiosqlite = ">=0.22.1"
 yt-dlp = {version = ">=2026.12.6", extras = ["default", "deno"]}
 imageio-ffmpeg = ">=0.8.2"

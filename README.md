@@ -117,4 +117,6 @@ Respostas demoradas usam defer e feedback, erros são apresentados em português
 
 ## Limitações
 
+- O davey fica abaixo de 0.2 até o discord.py oferecer suporte à nova API de transição DAVE.
+
 O YouTube pode bloquear IPs de datacenter ou exigir cookies, sem garantia de funcionamento; cookies expiram e precisam ser protegidos. Playlists do Spotify não são suportadas; faixas são buscadas em outra fonte. Transmissões ao vivo e canais de palco não são suportados. A fila e a reprodução em andamento não sobrevivem a reinícios. As partidas de palavras e trivia em andamento não sobrevivem a reinícios.
