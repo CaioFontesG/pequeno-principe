@@ -172,6 +172,8 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "autoresposta",
             "quemdisse",
             "daily",
+            "stats",
+            "wrapped",
             "saldo",
             "perfil",
             "ranking",
@@ -188,6 +190,10 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "desistir",
         }
         group = bot.tree.get_command("autoresposta")
+        assert {command.name for command in bot.tree.get_command("stats").commands} == {
+            "usuario",
+            "servidor",
+        }
         assert {command.name for command in bot.tree.get_command("jogo").commands} == {
             "seguir",
             "deixar",

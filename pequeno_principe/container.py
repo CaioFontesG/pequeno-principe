@@ -20,6 +20,7 @@ from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
+from pequeno_principe.infra.stats import SQLiteStats
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
@@ -39,6 +40,7 @@ from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.shop import ShopService
+from pequeno_principe.services.stats import StatsService
 from pequeno_principe.services.sync import CommandSyncService
 from pequeno_principe.services.trivia import TriviaService
 from pequeno_principe.services.wallet import WalletService
@@ -52,6 +54,7 @@ class Container:
         self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.betting = BettingService(SQLiteBettingRepository(self.database))
         self.economy = EconomyService(SQLiteEconomyRepository(self.database), settings.timezone)
+        self.stats = StatsService(SQLiteStats(self.database), settings.timezone)
         self.music_panels = SQLiteMusicPanels(self.database)
         self.guild_settings: GuildSettingsService = GuildSettingsService(
             SQLiteGuildSettingsRepository(self.database)
