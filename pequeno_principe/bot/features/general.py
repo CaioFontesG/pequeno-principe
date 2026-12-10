@@ -33,8 +33,40 @@ def help_pages(command_list, permissions):
             page += line + "\n"
         if page:
             pages.append(embed(page, title=category[:256]))
-    # One embed per message keeps total well below Discord's 6000 character limit.
     return pages or [embed("Nenhum comando disponível.", title="Ajuda")]
+
+
+class HelpView(discord.ui.View):
+    def __init__(self, pages, owner_id):
+        super().__init__(timeout=180)
+        self.pages = pages
+        self.owner_id = owner_id
+        self.index = 0
+        self.update_buttons()
+
+    def update_buttons(self):
+        self.previous.disabled = self.index == 0
+        self.next_page.disabled = self.index == len(self.pages) - 1
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message(
+            "Esta ajuda pertence a outra pessoa.", ephemeral=True
+        )
+        return False
+
+    @discord.ui.button(label="Anterior", style=discord.ButtonStyle.secondary)
+    async def previous(self, interaction, button):
+        self.index -= 1
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.pages[self.index], view=self)
+
+    @discord.ui.button(label="Próxima", style=discord.ButtonStyle.secondary)
+    async def next_page(self, interaction, button):
+        self.index += 1
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.pages[self.index], view=self)
 
 
 class General(commands.Cog):
@@ -48,9 +80,8 @@ class General(commands.Cog):
     @app_commands.command(name="ajuda", description="Veja os comandos disponíveis")
     async def help_command(self, interaction: discord.Interaction):
         pages = help_pages(self.bot.tree.get_commands(), interaction.permissions.value)
-        await interaction.response.send_message(embed=pages[0], ephemeral=True)
-        for page in pages[1:]:
-            await interaction.followup.send(embed=page, ephemeral=True)
+        view = HelpView(pages, interaction.user.id) if len(pages) > 1 else None
+        await interaction.response.send_message(embed=pages[0], view=view, ephemeral=True)
 
 
 async def setup(bot, container):

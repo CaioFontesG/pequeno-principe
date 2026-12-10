@@ -20,6 +20,13 @@ class Settings:
     timezone: ZoneInfo
     log_level: int
     ytdlp_cookies: Path | None
+    music_cache_dir: Path = Path("music_cache")
+    music_cache_ttl: int = 7
+    music_cache_max_gb: float = 2
+    music_cache_min_free_gb: float = 2
+    music_playlist_limit: int = 100
+    music_mode: str = "download"
+    music_max_track_minutes: int = 30
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -47,4 +54,34 @@ class Settings:
         if not db.is_absolute():
             db = ROOT / db
         cookies = os.getenv("YTDLP_COOKIES", "").strip()
-        return cls(token, db, timezone, levels[level_name], Path(cookies) if cookies else None)
+
+        def positive(name: str, default: str, convert):
+            try:
+                value = convert(os.getenv(name, default))
+                if not 0 < value < float("inf"):
+                    raise ValueError
+                return value
+            except ValueError as exc:
+                raise ConfigError(f"{name} deve ser um número positivo válido.") from exc
+
+        cache = os.getenv("MUSIC_CACHE_DIR", "").strip()
+        cache_dir = Path(cache) if cache else db.parent / "music_cache"
+        if not cache_dir.is_absolute():
+            cache_dir = ROOT / cache_dir
+        mode = os.getenv("MUSIC_MODE", "download").strip().lower()
+        if mode not in {"download", "stream"}:
+            raise ConfigError("MUSIC_MODE deve ser download ou stream.")
+        return cls(
+            token,
+            db,
+            timezone,
+            levels[level_name],
+            Path(cookies) if cookies else None,
+            cache_dir,
+            positive("MUSIC_CACHE_TTL", "7", int),
+            positive("MUSIC_CACHE_MAX_GB", "2", float),
+            positive("MUSIC_CACHE_MIN_FREE_GB", "2", float),
+            positive("MUSIC_PLAYLIST_LIMIT", "100", int),
+            mode,
+            positive("MUSIC_MAX_TRACK_MINUTES", "30", int),
+        )

@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import importlib
 import logging
 import pkgutil
@@ -27,11 +29,14 @@ class PrinceBot(commands.Bot):
         )
         self.container = container
         self._ready_synced = False
+        self._music_cleanup_task = None
         self.tree.on_error = self.on_tree_error
 
     async def setup_hook(self):
         await self.container.database.open()
         await self.container.database.migrate()
+        await self.container.music_cache.reconcile()
+        self._music_cleanup_task = asyncio.create_task(self.container.music_cache.run_cleanup())
         for feature in pkgutil.iter_modules(features.__path__, features.__name__ + "."):
             await importlib.import_module(feature.name).setup(self, self.container)
 
@@ -77,6 +82,10 @@ class PrinceBot(commands.Bot):
 
     async def close(self):
         try:
+            if self._music_cleanup_task:
+                self._music_cleanup_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._music_cleanup_task
             await super().close()
         finally:
             await self.container.database.close()

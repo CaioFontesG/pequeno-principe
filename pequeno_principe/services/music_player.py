@@ -1,0 +1,412 @@
+import asyncio
+import contextlib
+import logging
+from dataclasses import dataclass, field
+from weakref import WeakValueDictionary
+
+from pequeno_principe.domain.music_queue import LoopMode, MusicQueue, Progress, Track
+from pequeno_principe.ports.core import Clock, RandomProvider
+from pequeno_principe.ports.music import AudioOutput, MusicCacheManager, PlayerListener, TrackLoader
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerSnapshot:
+    current: Track | None
+    position: float
+    duration: float | None
+    queue: tuple[Track, ...]
+    loop: LoopMode
+    volume: int
+    paused: bool
+    loading: bool
+
+
+@dataclass(slots=True)
+class _Player:
+    output: AudioOutput
+    bitrate: int
+    queue: MusicQueue = field(default_factory=MusicQueue)
+    progress: Progress = field(default_factory=Progress)
+    volume: int = 100
+    paused: bool = False
+    loading: bool = False
+    generation: int = 0
+    load: asyncio.Task | None = None
+    prefetch: list[asyncio.Task] = field(default_factory=list)
+    idle: asyncio.Task | None = None
+    listeners: int | None = None
+    failures: int = 0
+
+
+class MusicPlayerService:
+    def __init__(
+        self,
+        loader: TrackLoader,
+        cache: MusicCacheManager,
+        clock: Clock,
+        random: RandomProvider,
+        listener: PlayerListener,
+        *,
+        idle_seconds: float = 180,
+    ):
+        self.loader, self.cache, self.clock = loader, cache, clock
+        self.random, self.listener, self.idle_seconds = random, listener, idle_seconds
+        self._players: dict[int, _Player] = {}
+        self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
+        self._tasks: set[asyncio.Task] = set()
+        self._closed = False
+
+    def _lock(self, guild_id):
+        return self._locks.setdefault(guild_id, asyncio.Lock())
+
+    def _now(self):
+        return self.clock.now().timestamp()
+
+    def _spawn(self, coroutine):
+        task = asyncio.create_task(coroutine)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    async def _event(self, name, *args):
+        try:
+            await getattr(self.listener, name)(*args)
+        except Exception:
+            log.exception("Falha ao entregar evento do player")
+
+    def _notify(self, name, *args):
+        self._spawn(self._event(name, *args))
+
+    def _timer(self, guild_id, p):
+        idle = p.listeners == 0 or p.paused or (p.queue.current is None and not p.loading)
+        if idle and p.idle and not p.idle.done():
+            return
+        if p.idle:
+            p.idle.cancel()
+            p.idle = None
+        if idle:
+            p.idle = self._spawn(self._idle(guild_id, p))
+
+    async def _idle(self, guild_id, p):
+        try:
+            await asyncio.sleep(self.idle_seconds)
+            async with self._lock(guild_id):
+                if self._players.get(guild_id) is p and (
+                    p.listeners == 0 or p.paused or (p.queue.current is None and not p.loading)
+                ):
+                    p.idle = None
+                    await self._remove_player(guild_id, p)
+        except asyncio.CancelledError:
+            pass
+
+    def _prefetch(self, p):
+        for task in p.prefetch:
+            task.cancel()
+        p.prefetch = [self._spawn(self._prefetch_one(track)) for track in p.queue.upcoming[:2]]
+
+    async def _prefetch_one(self, track):
+        try:
+            await self.loader.load(track)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.debug("Pré-download não concluído", exc_info=True)
+
+    def _invalidate(self, p):
+        p.generation += 1
+        if p.load:
+            p.load.cancel()
+            p.load = None
+        p.loading = False
+
+    def _start(self, guild_id, p, position=0):
+        self._invalidate(p)
+        p.progress = Progress(position, None, p.queue.current.duration)
+        p.loading = True
+        generation = p.generation
+        p.load = self._spawn(self._load(guild_id, p, generation, p.queue.current, position))
+        self._timer(guild_id, p)
+
+    async def _load(self, guild_id, p, generation, track, position):
+        try:
+            source = await self.loader.load(track)
+            async with self._lock(guild_id):
+                if self._players.get(guild_id) is not p or generation != p.generation:
+                    return
+                loop = asyncio.get_running_loop()
+
+                def after(error):
+                    with contextlib.suppress(RuntimeError):
+                        loop.call_soon_threadsafe(
+                            self._after_thread, guild_id, p, generation, error
+                        )
+
+                await self.cache.touch(track)
+                await p.output.play(
+                    source, seek=position, volume=p.volume, bitrate=p.bitrate, after=after
+                )
+                if p.paused:
+                    await p.output.pause()
+                else:
+                    p.progress.resume(self._now())
+                p.loading = False
+                p.load = None
+                p.failures = 0
+                self._notify("track_started", guild_id, track)
+                self._notify("state_changed", guild_id)
+                self._timer(guild_id, p)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            async with self._lock(guild_id):
+                if self._players.get(guild_id) is p and generation == p.generation:
+                    p.load = None
+                    self._notify("error", guild_id, track, error)
+                    await self._advance(guild_id, p, failed=True)
+
+    def _after_thread(self, guild_id, p, generation, error):
+        self._spawn(self._after(guild_id, p, generation, error))
+
+    async def _after(self, guild_id, p, generation, error):
+        async with self._lock(guild_id):
+            if self._players.get(guild_id) is not p or generation != p.generation:
+                return
+            if error:
+                self._notify("error", guild_id, p.queue.current, error)
+            await self._advance(guild_id, p, failed=error is not None)
+
+    async def _advance(self, guild_id, p, *, skipped=False, failed=False):
+        self._invalidate(p)
+        old = p.queue.current
+        # Failed tracks must not re-enter a queue loop, or repeat a track loop.
+        if failed:
+            p.failures += 1
+            p.queue.loop, mode = LoopMode.OFF, p.queue.loop
+            p.queue.advance(skipped=True)
+            p.queue.loop = mode
+        else:
+            p.queue.advance(skipped=skipped)
+        retained = not failed and (
+            p.queue.loop == LoopMode.QUEUE or (p.queue.loop == LoopMode.TRACK and not skipped)
+        )
+        if old is not None and not retained:
+            await self.cache.unpin(old)
+        p.paused = False
+        if p.queue.current:
+            self._start(guild_id, p)
+        else:
+            p.progress = Progress()
+            self._notify("queue_finished", guild_id)
+            self._timer(guild_id, p)
+        self._prefetch(p)
+        self._notify("state_changed", guild_id)
+
+    async def enqueue(
+        self,
+        guild_id: int,
+        tracks: Track | list[Track],
+        output: AudioOutput | None = None,
+        *,
+        bitrate: int = 128000,
+    ):
+        tracks = [tracks] if isinstance(tracks, Track) else list(tracks)
+        if not tracks:
+            return
+        async with self._lock(guild_id):
+            if self._closed:
+                raise RuntimeError("Serviço encerrado.")
+            p = self._players.get(guild_id)
+            if p is None:
+                if output is None:
+                    raise ValueError("Saída de áudio necessária.")
+                p = self._players[guild_id] = _Player(output, bitrate)
+            pinned = []
+            try:
+                for track in tracks:
+                    await self.cache.pin(track)
+                    pinned.append(track)
+                    await self.cache.touch(track)
+            except BaseException:
+                for track in pinned:
+                    await self.cache.unpin(track)
+                if not p.queue.current and not p.queue.upcoming:
+                    self._players.pop(guild_id, None)
+                raise
+            p.queue.upcoming.extend(tracks)
+            if p.queue.current is None:
+                p.queue.current = p.queue.upcoming.pop(0)
+                self._start(guild_id, p)
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+
+    async def snapshot(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players.get(guild_id)
+            if p is None:
+                return None
+            return PlayerSnapshot(
+                p.queue.current,
+                p.progress.at(self._now()),
+                p.progress.duration,
+                tuple(p.queue.upcoming),
+                p.queue.loop,
+                p.volume,
+                p.paused,
+                p.loading,
+            )
+
+    async def pause(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            if p.queue.current and not p.paused:
+                if not p.loading:
+                    await p.output.pause()
+                    p.progress.pause(self._now())
+                p.paused = True
+                self._timer(guild_id, p)
+                self._notify("state_changed", guild_id)
+
+    async def resume(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            if p.paused:
+                if not p.loading:
+                    await p.output.resume()
+                    p.progress.resume(self._now())
+                p.paused = False
+                self._timer(guild_id, p)
+                self._notify("state_changed", guild_id)
+
+    async def skip(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            if p.queue.current:
+                self._invalidate(p)
+                await p.output.stop()
+                await self._advance(guild_id, p, skipped=True)
+
+    async def previous(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            if not p.queue.history:
+                return
+            await self.cache.pin(p.queue.history[-1])
+            self._invalidate(p)
+            await p.output.stop()
+            p.queue.previous()
+            p.paused = False
+            self._start(guild_id, p)
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+
+    async def _restart(self, guild_id, p, position):
+        self._invalidate(p)
+        await p.output.stop()
+        self._start(guild_id, p, position)
+        self._notify("state_changed", guild_id)
+
+    async def seek(self, guild_id, position):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            if not p.queue.current:
+                raise ValueError("Não há faixa em reprodução.")
+            p.progress.seek(position, self._now())
+            await self._restart(guild_id, p, position)
+
+    async def set_volume(self, guild_id, volume):
+        if not isinstance(volume, int) or not 0 <= volume <= 100:
+            raise ValueError("O volume deve estar entre 0 e 100.")
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            position = p.progress.at(self._now())
+            p.volume = volume
+            if p.queue.current:
+                await self._restart(guild_id, p, position)
+            else:
+                self._notify("state_changed", guild_id)
+
+    async def remove(self, guild_id, position):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            track = p.queue.remove(position)
+            await self.cache.unpin(track)
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+            return track
+
+    async def move(self, guild_id, source, destination):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            p.queue.move(source, destination)
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+
+    async def shuffle(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            # Fisher-Yates using the existing small RandomProvider port.
+            for i in range(len(p.queue.upcoming) - 1, 0, -1):
+                j = self.random.choice(range(i + 1))
+                p.queue.upcoming[i], p.queue.upcoming[j] = p.queue.upcoming[j], p.queue.upcoming[i]
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+
+    async def clear(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            for track in p.queue.clear():
+                await self.cache.unpin(track)
+            self._prefetch(p)
+            self._notify("state_changed", guild_id)
+
+    async def set_loop(self, guild_id, mode):
+        async with self._lock(guild_id):
+            self._players[guild_id].queue.loop = LoopMode(mode)
+            self._notify("state_changed", guild_id)
+
+    async def set_listeners(self, guild_id, count):
+        if count < 0:
+            raise ValueError("Número de ouvintes inválido.")
+        async with self._lock(guild_id):
+            p = self._players[guild_id]
+            p.listeners = count
+            self._timer(guild_id, p)
+
+    async def _remove_player(self, guild_id, p):
+        self._players.pop(guild_id, None)
+        self._invalidate(p)
+        if p.idle:
+            p.idle.cancel()
+        for task in p.prefetch:
+            task.cancel()
+        try:
+            await p.output.stop()
+        finally:
+            try:
+                await p.output.disconnect()
+            finally:
+                for track in ([p.queue.current] if p.queue.current else []) + p.queue.upcoming:
+                    await self.cache.unpin(track)
+                self._notify("disconnected", guild_id)
+
+    async def stop(self, guild_id):
+        async with self._lock(guild_id):
+            p = self._players.get(guild_id)
+            if p:
+                await self._remove_player(guild_id, p)
+
+    async def disconnect(self, guild_id):
+        await self.stop(guild_id)
+
+    async def shutdown(self):
+        self._closed = True
+        for guild_id in list(self._players):
+            await self.stop(guild_id)
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._locks.clear()

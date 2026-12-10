@@ -2,9 +2,16 @@ from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.config import Settings
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
+from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
+from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
+from pequeno_principe.infra.music_loaders import DownloadTrackLoader, StreamTrackLoader
+from pequeno_principe.infra.music_spotify import SpotifyClient
+from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.services.guild_settings import GuildSettingsService
+from pequeno_principe.services.music_cache import MusicCacheManager
+from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.sync import CommandSyncService
 
 
@@ -18,6 +25,31 @@ class Container:
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
         self.random: SystemRandomProvider = SystemRandomProvider()
+        self.music_index = SQLiteMusicCacheIndex(self.database)
+        self.music_files = MusicCacheFileSystem(settings.music_cache_dir)
+        self.music_cache = MusicCacheManager(
+            self.music_index,
+            self.music_files,
+            self.clock,
+            ttl_days=settings.music_cache_ttl,
+            max_bytes=int(settings.music_cache_max_gb * 1024**3),
+            min_free_bytes=int(settings.music_cache_min_free_gb * 1024**3),
+        )
+        self.spotify = SpotifyClient()
+        self.music_resolver = MusicResolver(
+            YTDLPResolver(
+                playlist_limit=settings.music_playlist_limit,
+                max_track_minutes=settings.music_max_track_minutes,
+                cookies=settings.ytdlp_cookies,
+            ),
+            self.spotify,
+        )
+        self.music_stream = StreamTrackLoader(self.music_resolver)
+        self.music_loader = (
+            DownloadTrackLoader(self.music_cache, self.music_stream, cookies=settings.ytdlp_cookies)
+            if settings.music_mode == "download"
+            else self.music_stream
+        )
 
     def create_bot(self) -> PrinceBot:
         return PrinceBot(self)
