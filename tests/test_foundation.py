@@ -1,0 +1,168 @@
+import asyncio
+import codecs
+import re
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from pequeno_principe.config import ConfigError, Settings
+from pequeno_principe.container import Container
+from pequeno_principe.domain.guild_settings import ChannelKind, GuildSettings
+from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
+from pequeno_principe.services.guild_settings import GuildSettingsService
+from pequeno_principe.services.sync import CommandSyncService
+
+
+class FakeClock:
+    def now(self):
+        return datetime(2026, 1, 1, tzinfo=UTC)
+
+
+class FakeRandom:
+    def choice(self, values):
+        return values[0]
+
+
+class FakeSettingsRepository:
+    def __init__(self):
+        self.data = {}
+
+    async def get(self, guild_id):
+        return self.data.get(guild_id, GuildSettings(guild_id))
+
+    async def set_channel(self, guild_id, kind, channel_id):
+        from dataclasses import replace
+
+        self.data[guild_id] = replace(
+            await self.get(guild_id), **{f"{kind}_channel_id": channel_id}
+        )
+
+
+def test_config(monkeypatch):
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    with pytest.raises(ConfigError, match="DISCORD_TOKEN"):
+        Settings.from_env(load_file=False)
+    monkeypatch.setenv("DISCORD_TOKEN", "segredo")
+    settings = Settings.from_env(load_file=False)
+    assert "segredo" not in repr(settings)
+    assert settings.database_path.is_absolute()
+    monkeypatch.setenv("TIMEZONE", "invalid/zone")
+    with pytest.raises(ConfigError, match="TIMEZONE"):
+        Settings.from_env(load_file=False)
+
+
+async def test_service():
+    service = GuildSettingsService(FakeSettingsRepository())
+    await service.set_channel(1, ChannelKind.QUOTES, 42)
+    assert (await service.get(1)).quotes_channel_id == 42
+    assert (await service.get(2)).quotes_channel_id is None
+    with pytest.raises(ValueError):
+        await service.set_channel(1, "invalid", 42)
+
+
+async def test_database(tmp_path):
+    db = Database(tmp_path / "test.db")
+    await db.open()
+    try:
+        await db.migrate()
+        await db.migrate()
+        repo = SQLiteGuildSettingsRepository(db)
+        await repo.set_channel(1, ChannelKind.QUOTES, 10)
+        assert (await repo.get(1)).quotes_channel_id == 10
+        assert (await repo.get(2)).quotes_channel_id is None
+        with pytest.raises(RuntimeError):
+            async with db.transaction() as conn:
+                await conn.execute("UPDATE guild_settings SET quotes_channel_id = 99")
+                raise RuntimeError()
+        assert (await repo.get(1)).quotes_channel_id == 10
+
+        async def increment():
+            async with db.transaction() as conn:
+                async with conn.execute(
+                    "SELECT quotes_channel_id FROM guild_settings WHERE guild_id=1"
+                ) as cursor:
+                    value = (await cursor.fetchone())[0]
+                await asyncio.sleep(0)
+                await conn.execute(
+                    "UPDATE guild_settings SET quotes_channel_id=? WHERE guild_id=1", (value + 1,)
+                )
+
+        await asyncio.gather(*(increment() for _ in range(20)))
+        assert (await repo.get(1)).quotes_channel_id == 30
+    finally:
+        await db.close()
+
+
+async def test_sync_decision():
+    class Repository:
+        data = {}
+
+        async def get(self, guild_id):
+            return self.data.get(guild_id)
+
+        async def set(self, guild_id, value):
+            self.data[guild_id] = value
+
+        async def delete(self, guild_id):
+            self.data.pop(guild_id, None)
+
+    repo = Repository()
+    service = CommandSyncService(repo)
+    calls = []
+
+    async def sync():
+        calls.append(1)
+
+    payload = [{"name": "ping"}]
+    assert await service.sync(1, 10, payload, sync)
+    assert not await service.sync(1, 10, payload, sync)
+    assert await service.sync(1, 11, payload, sync)
+    assert await service.sync(1, 11, [{"name": "pong"}], sync)
+    assert await service.sync(1, 11, [{"name": "pong"}], sync, force=True)
+
+    async def failure():
+        raise RuntimeError()
+
+    previous = repo.data[1]
+    with pytest.raises(RuntimeError):
+        await service.sync(1, 11, [{"name": "changed"}], failure)
+    assert repo.data[1] == previous
+    assert len(calls) == 4
+
+
+async def test_features_are_registered_without_network(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "test")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
+    bot = Container(Settings.from_env(load_file=False)).create_bot()
+    try:
+        await bot.setup_hook()
+        assert {command.name for command in bot.tree.get_commands()} == {
+            "ping",
+            "ajuda",
+            "configurar",
+        }
+        config = bot.tree.get_command("configurar")
+        assert config.default_permissions.manage_guild
+        assert config.guild_only
+    finally:
+        await bot.close()
+
+
+def test_versionable_text_is_utf8_without_corruption():
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    names = result.stdout.decode("utf-8").split("\0")
+    paths = [root / name for name in names if name]
+    for path in paths:
+        data = path.read_bytes()
+        assert not data.startswith(codecs.BOM_UTF8), path
+        text = data.decode("utf-8")
+        assert not re.search(r"[A-Za-zÀ-ÿ]\?+[A-Za-zÀ-ÿ]", text), path
