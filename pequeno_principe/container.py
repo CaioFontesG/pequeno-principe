@@ -8,6 +8,8 @@ from pequeno_principe.infra.economy import SQLiteEconomyRepository
 from pequeno_principe.infra.events import SQLiteEvents
 from pequeno_principe.infra.fun_extra import SQLiteFunExtra
 from pequeno_principe.infra.game_following import SQLiteGameFollowing
+from pequeno_principe.infra.guide_discord import DiscordGuideTransport
+from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
 from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
 from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
@@ -36,6 +38,7 @@ from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.game_following import GameFollowingService
+from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
@@ -53,6 +56,7 @@ class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self.guide = GuideService(SQLiteGuideRepository(self.database))
         self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.betting = BettingService(SQLiteBettingRepository(self.database))
         self.economy = EconomyService(SQLiteEconomyRepository(self.database), settings.timezone)
@@ -131,3 +135,6 @@ class Container:
 
     def create_audio_output(self, voice):
         return DiscordAudioOutput(voice)
+
+    def create_guide_transport(self, guild):
+        return DiscordGuideTransport(guild)

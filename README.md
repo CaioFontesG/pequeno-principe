@@ -6,7 +6,7 @@ Bot Discord multisservidor em Python, com música, jogos, economia, eventos, lem
 
 Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvore de comandos carregada pelo bot.
 
-- **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios.
+- **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`, `/guia publicar`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios. Administradores podem publicar o guia em um canal na categoria `info` e executar o comando novamente para atualizá-lo.
 - **Música:** `/tocar busca`, `/pular`, `/voltar`, `/pausar`, `/continuar`, `/parar`, `/fila`, `/tocando`, `/volume valor`, `/loop modo`, `/embaralhar`, `/remover posicao`, `/mover origem destino`, `/limpar`, `/avancar tempo`, `/cache`. A busca aceita YouTube, SoundCloud e faixas do Spotify; o painel oferece controles, e a limpeza pede confirmação.
 - **Frases e diversão:** `/quote [usuario]`, `/quoteremover id`, `/sortear origem [opcoes]`, `/votar pergunta opcoes [horas]`, `/8ball pergunta`, `/dado [expressao]`, `/moeda`, `/quemdisse`, `/autoresposta adicionar gatilho resposta`, `/autoresposta remover gatilho`, `/autoresposta listar`. Reaja com 📌 para guardar frases; a exibição respeita o acesso ao canal de origem. Alterar autorespostas exige Gerenciar servidor.
 - **Economia:** `/daily`, `/saldo [usuario]`, `/perfil [usuario]`, `/ranking tipo`, `/pix usuario valor`, `/loja`, `/comprar cor hex`, `/comprar titulo nome`, `/comprar apelido usuario apelido`. Atividade elegível rende XP e moedas; compras pedem confirmação e o apelido temporário dura 24 horas.
@@ -36,10 +36,10 @@ flowchart LR
 ## App no Discord
 
 1. Crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), abra **Bot**, crie o token e guarde-o em segredo. Ative os intents privilegiados **Message Content** e **Server Members**.
-2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Mention Everyone, Use External Emojis, Connect, Speak, Use Voice Activity, Add Reactions, Send Messages in Threads, Send Polls, Manage Roles e Manage Nicknames. O inteiro correspondente é `563225271192640`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
+2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Mention Everyone, Use External Emojis, Connect, Speak, Use Voice Activity, Add Reactions, Send Messages in Threads, Send Polls, Manage Roles, Manage Nicknames, Manage Channels, Create Public Threads e Create Private Threads. O inteiro correspondente é `563328350407760`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa. Se o bot já foi convidado, abra as configurações do servidor, entre em Cargos, selecione o cargo do bot e habilite Gerenciar canais, Criar tópicos públicos e Criar tópicos privados; não é preciso convidá-lo novamente.
 3. Após iniciar, aguarde a sincronização e use `/configurar canal` para definir os canais desejados e `/configurar ver` para conferi-los. Para música, permita conectar e falar no canal de voz; recomenda-se bitrate de 96 kbps quando disponível.
 
-Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=563225271192640`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
+Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=563328350407760`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
 
 ## Executar localmente
 
@@ -132,6 +132,8 @@ poetry run ruff format --check .
 ## Decisões de UX e eficiência
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
+
+A publicação do guia responde de forma efêmera, conserva e atualiza as mensagens anteriores, e limita cada mensagem aos tamanhos aceitos pelo Discord. Publicações simultâneas no mesmo servidor são serializadas; os identificadores são gravados no SQLite sem manter um cache crescente em memória.
 
 ## Limitações
 

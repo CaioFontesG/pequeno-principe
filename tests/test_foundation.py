@@ -143,6 +143,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "ping",
             "ajuda",
             "configurar",
+            "guia",
             "aniversario",
             "jogo",
             "evento",
