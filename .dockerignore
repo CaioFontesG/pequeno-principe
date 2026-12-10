@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+data
+music_cache
+tests
+cookies*
+*.db
+*.sqlite*

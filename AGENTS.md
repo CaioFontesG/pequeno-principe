@@ -20,9 +20,9 @@ Dependências apontam para dentro: bot → services → ports/domain; infra → 
 - Instale dependências e execute verificações; solicite acesso à rede quando necessário. Não conecte ao Discord sem autorização.
 - Não faça git commit nem push sem solicitação explícita.
 
-## Deploy futuro
+## Deploy
 
-A etapa 6 usará VPS com Docker Compose compartilhada com outros serviços de produção. A imagem é construída no PC Windows e enviada por SSH com scripts PowerShell; não há build nem clone na VPS. O bot deve ter projeto próprio (`name: pequeno-principe`), rede própria, nenhuma porta publicada, limites de memória e CPU, rotação de logs e volume nomeado do projeto. Não há Square Cloud. Só registre comandos de funcionalidades já implementadas.
+A VPS usa Docker Compose compartilhada com outros serviços de produção. A imagem é construída no PC Windows e enviada por SSH com scripts PowerShell; não há build nem clone na VPS. O bot tem projeto próprio (`name: pequeno-principe`), rede própria, nenhuma porta publicada, limites de memória e CPU, rotação de logs e volume nomeado do projeto. Só registre comandos de funcionalidades já implementadas.
 
 ## Princípios do projeto
 

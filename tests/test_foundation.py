@@ -163,11 +163,27 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
         config = bot.tree.get_command("configurar")
         assert config.default_permissions.manage_guild
         assert config.guild_only
+        assert len(bot.tree.get_commands()) <= 100
+
+        def check_options(options):
+            optional_seen = False
+            for option in options:
+                assert 1 <= len(option["name"]) <= 32
+                assert 1 <= len(option["description"]) <= 100
+                assert len(option.get("choices", [])) <= 25
+                if option["type"] not in (1, 2):
+                    if not option.get("required", False):
+                        optional_seen = True
+                    else:
+                        assert not optional_seen
+                check_options(option.get("options", []))
+
         for command in bot.tree.get_commands():
             data = command.to_dict(bot.tree)
             assert 1 <= len(data["name"]) <= 32
             assert 1 <= len(data["description"]) <= 100
             assert len(data.get("options", [])) <= 25
+            check_options(data.get("options", []))
             for option in data.get("options", []):
                 assert 1 <= len(option["name"]) <= 32
                 assert 1 <= len(option["description"]) <= 100
@@ -193,4 +209,5 @@ def test_versionable_text_is_utf8_without_corruption():
         data = path.read_bytes()
         assert not data.startswith(codecs.BOM_UTF8), path
         text = data.decode("utf-8")
-        assert not re.search(r"[A-Za-zÀ-ÿ]\?+[A-Za-zÀ-ÿ]", text), path
+        prose = re.sub(r"https?://[^\s`<>]+", "", text)
+        assert not re.search(r"[A-Za-zÀ-ÿ]\?+[A-Za-zÀ-ÿ]", prose), path

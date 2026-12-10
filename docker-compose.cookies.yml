@@ -1,0 +1,11 @@
+services:
+  bot:
+    environment:
+      YTDLP_COOKIES: /run/secrets/ytdlp-cookies
+    volumes:
+      - type: bind
+        source: ./cookies.txt
+        target: /run/secrets/ytdlp-cookies
+        read_only: true
+        bind:
+          create_host_path: false

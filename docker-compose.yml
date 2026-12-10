@@ -1,0 +1,26 @@
+name: pequeno-principe
+services:
+  bot:
+    image: pequeno-principe:${IMAGE_TAG:-latest}
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/pequeno_principe.db
+      MUSIC_CACHE_DIR: /data/music_cache
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados:/data
+    restart: unless-stopped
+    init: true
+    mem_limit: ${BOT_MEM_LIMIT:-512m}
+    cpus: ${BOT_CPUS:-1.0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - bot
+volumes:
+  dados:
+networks:
+  bot:
