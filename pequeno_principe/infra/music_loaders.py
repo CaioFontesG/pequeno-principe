@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 import os
 import threading
 from pathlib import Path
@@ -10,6 +11,8 @@ from pequeno_principe.domain.music_errors import MusicError
 from pequeno_principe.domain.music_links import LinkKind, classify
 from pequeno_principe.infra.music_ytdlp import writable_ytdlp_options
 from pequeno_principe.ports.music import MusicCacheManager, TrackLoader
+
+log = logging.getLogger(__name__)
 
 
 class StreamTrackLoader:
@@ -72,6 +75,11 @@ class DownloadTrackLoader:
     async def _load(self, track):
         path = await self.cache.lookup(track)
         if path is not None:
+            log.info(
+                "Cache de música: caminho=%s tamanho=%s",
+                path,
+                (await asyncio.to_thread(path.stat)).st_size,
+            )
             return str(path)
         path = self.cache.destination(track)
         if classify(track.url) != LinkKind.TRACK:
@@ -131,7 +139,9 @@ class DownloadTrackLoader:
                     with contextlib.suppress(Exception):
                         await worker
                     raise
-                await self.cache.store(track, (await asyncio.to_thread(path.stat)).st_size)
+                size = (await asyncio.to_thread(path.stat)).st_size
+                await self.cache.store(track, size)
+                log.info("Download de música concluído: caminho=%s tamanho=%s", path, size)
                 await self.cache.cleanup()
                 return str(path)
             finally:

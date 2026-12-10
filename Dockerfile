@@ -3,7 +3,7 @@ ENV POETRY_VIRTUALENVS_IN_PROJECT=true POETRY_NO_INTERACTION=1
 WORKDIR /app
 RUN pip install --no-cache-dir poetry==2.4.0
 COPY pyproject.toml poetry.lock ./
-RUN poetry install --only main --no-root --no-directory
+RUN poetry check --lock && poetry install --only main --no-root --no-directory
 RUN rm -f /app/.venv/lib/python*/site-packages/imageio_ffmpeg/binaries/ffmpeg-*
 
 FROM python:3.14-slim

@@ -1,4 +1,5 @@
 import wave
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -7,7 +8,17 @@ import pytest
 
 from pequeno_principe.bot.features.music import Music
 from pequeno_principe.domain.music_queue import MusicQueue, Track, parse_position
-from pequeno_principe.infra.music_discord import DiscordAudioOutput
+from pequeno_principe.infra.music_discord import DiscordAudioOutput, _drain_ffmpeg_errors
+
+
+def test_ffmpeg_diagnostics_do_not_expose_secrets(caplog):
+    secret = b"https://example.com/?signature=secret Cookie: private"
+    pipe = BytesIO(secret * 10000)
+    _drain_ffmpeg_errors(pipe)
+    assert pipe.closed
+    assert "bytes de diagnóstico" in caplog.text
+    assert "secret" not in caplog.text
+    assert "private" not in caplog.text
 
 
 @pytest.mark.parametrize(("value", "expected"), [("90", 90), ("1:30", 90), ("1:02:03", 3723)])

@@ -54,6 +54,13 @@ poetry run python main.py
 
 Não conecte o bot sem um token autorizado. O SQLite e o cache são criados automaticamente; migrações são descobertas na inicialização.
 
+Para atualizar somente o yt-dlp, execute `poetry update yt-dlp`, confira o diff de
+`poetry.lock` (incluindo dependências transitivas), rode `poetry check --lock`,
+`poetry run pytest`, `poetry run ruff check .` e `poetry run ruff format --check .`.
+Depois revise e commite o lock e faça o deploy conforme as instruções abaixo.
+As restrições de voz mantêm o davey abaixo de 0.2; não atualize as demais
+dependências sem uma decisão explícita.
+
 ## Variáveis
 
 Somente `DISCORD_TOKEN` é obrigatória. Veja `.env.example` para os valores e comentários.

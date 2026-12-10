@@ -50,6 +50,7 @@ def main() -> int:
         print(f"Configuração inválida: {exc}", file=sys.stderr)
         return 1
     logging.basicConfig(level=settings.log_level)
+    logging.getLogger("pequeno_principe").setLevel(logging.INFO)
 
     return asyncio.run(run(settings))
 

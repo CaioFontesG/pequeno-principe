@@ -151,6 +151,14 @@ class YTDLPResolver:
                 if kind != LinkKind.PLAYLIST:
                     raise
                 tracks.skipped += 1
+        for track in tracks:
+            log.info(
+                "Faixa resolvida: título=%r extrator=%s id=%s duração=%s",
+                track.title,
+                track.extractor,
+                track.id,
+                track.duration,
+            )
         return tracks
 
     async def stream_url(self, track):
