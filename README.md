@@ -36,10 +36,10 @@ flowchart LR
 ## App no Discord
 
 1. Crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), abra **Bot**, crie o token e guarde-o em segredo. Ative os intents privilegiados **Message Content** e **Server Members**.
-2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions e Send Polls. O inteiro correspondente é `562949956652096`. Use a URL gerada para convidar o bot ao servidor.
+2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions, Send Polls e Manage Roles (Gerenciar cargos). O inteiro correspondente é `562950225087552`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
 3. Após iniciar, aguarde a sincronização e use `/configurar canal` para definir os canais desejados e `/configurar ver` para conferi-los. Para música, permita conectar e falar no canal de voz; recomenda-se bitrate de 96 kbps quando disponível.
 
-Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562949956652096`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
+Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562950225087552`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
 
 ## Executar localmente
 
@@ -124,6 +124,8 @@ Reaja com 📌 para guardar frases e use `/quote`, `/quoteremover`, `/sortear`, 
 
 - Frases salvas só são exibidas quando o público do canal de destino tem acesso verificável ao canal de origem; `/quemdisse` limita novas rodadas por pessoa e canal a cada 30 segundos.
 # Economia
+
+Use `/loja`, `/comprar cor` e `/comprar titulo` para comprar ou alterar seus cargos personalizados; cada compra custa 500 moedas e pede confirmação.
 
 Use `/daily`, `/saldo`, `/perfil`, `/ranking` e `/pix` para acompanhar e trocar moedas. Mensagens rendem 10 XP e 2 moedas por minuto; cada minuto elegível em call rende 2 XP e 1 moeda. O daily começa em 100 moedas e aumenta 10 por dia consecutivo, até um bônus de 70. A semana começa na segunda-feira e os dias seguem `TIMEZONE`.
 
