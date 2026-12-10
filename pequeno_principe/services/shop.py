@@ -39,6 +39,7 @@ class TitleEffect(ColorEffect):
 
 
 logger = logging.getLogger(__name__)
+REPOSITORY_RETRY_SECONDS = 60
 
 
 class NicknameEffect:
@@ -71,6 +72,14 @@ class NicknameEffect:
         return 0, True
 
     async def run(self):
+        while True:
+            try:
+                await self._run_once()
+            except Exception:
+                logger.exception("Falha no agendador de apelidos; tentando novamente")
+                await asyncio.sleep(REPOSITORY_RETRY_SECONDS)
+
+    async def _run_once(self):
         while True:
             self.changed.clear()
             record = await self.repository.next_nickname()

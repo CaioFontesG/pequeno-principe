@@ -67,8 +67,22 @@ class DiscordRoleManager:
         return guild, member, me, role
 
     @staticmethod
-    def _name(request):
-        return f"Cor {request.user_id}" if request.kind == "cor" else request.value
+    def _name(request, guild, member, role):
+        if request.kind != "cor":
+            return request.value
+        display = member.display_name.replace("@", "").strip() or "Pessoa"
+        base = f"🎨 {display}"
+        used = {normalize_name(other.name) for other in guild.roles if other != role}
+        name = base[:100]
+        if normalize_name(name) in used:
+            suffix = f" · {request.user_id}"
+            name = base[: 100 - len(suffix)] + suffix
+            counter = 2
+            while normalize_name(name) in used:
+                suffix = f" · {request.user_id}-{counter}"
+                name = base[: 100 - len(suffix)] + suffix
+                counter += 1
+        return name
 
     async def check(self, request: ShopRequest) -> None:
         guild, member, me, role = self._objects(request)
@@ -82,13 +96,13 @@ class DiscordRoleManager:
             raise ValueError(
                 "Meu cargo precisa ficar acima dos seus cargos para eu atribuir o novo cargo."
             )
-        name = normalize_name(self._name(request))
+        name = normalize_name(self._name(request, guild, member, role))
         if any(normalize_name(other.name) == name and other != role for other in guild.roles):
             raise ValueError("Já existe outro cargo com esse nome. Escolha outro nome.")
 
     async def apply(self, request: ShopRequest) -> tuple[int, bool]:
         guild, member, me, role = self._objects(request)
-        name = self._name(request)
+        name = self._name(request, guild, member, role)
         color = (
             discord.Color(int(request.value[1:], 16))
             if request.kind == "cor"

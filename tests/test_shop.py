@@ -118,3 +118,30 @@ async def test_discord_role_permissions_and_duplicate_names():
     me.guild_permissions.manage_roles = False
     with pytest.raises(ValueError, match="Gerenciar cargos"):
         await manager.check(request)
+
+
+async def test_color_role_name_is_safe_unique_and_reused():
+    member = SimpleNamespace(display_name="@" + "Lua" * 40, roles=[], top_role=1)
+    top = MagicMock(position=2)
+    top.__le__.return_value = False
+    me = SimpleNamespace(top_role=top, guild_permissions=SimpleNamespace(manage_roles=True))
+    member.top_role = MagicMock()
+    member.top_role.__ge__.return_value = False
+    guild = MagicMock(me=me, owner=object(), roles=[], default_role=0)
+    guild.get_member.return_value = member
+    guild.get_role.return_value = None
+    guild.create_role = AsyncMock(return_value=MagicMock(id=42))
+    guild.edit_role_positions = AsyncMock()
+    member.add_roles = AsyncMock()
+    manager = DiscordRoleManager(SimpleNamespace(get_guild=lambda _: guild))
+    request = ShopRequest(1, 2, "cor", "#112233")
+    first = manager._name(request, guild, member, None)
+    assert first.startswith("🎨 Lua") and len(first) <= 100 and "@" not in first
+    guild.roles = [SimpleNamespace(name=first)]
+    await manager.check(request)
+    await manager.apply(request)
+    second = guild.create_role.await_args.kwargs["name"]
+    assert second != first and len(second) <= 100 and "@" not in second
+    own = SimpleNamespace(name=second)
+    guild.roles.append(own)
+    assert manager._name(request, guild, member, own) == second

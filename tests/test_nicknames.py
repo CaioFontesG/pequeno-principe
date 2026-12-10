@@ -94,6 +94,40 @@ async def test_scheduler_removes_permanent_failure(context):
             await task
 
 
+@pytest.mark.parametrize("operation", ["next_nickname", "retry_nickname", "delete_nickname"])
+async def test_scheduler_recovers_from_repository_failure(context, monkeypatch, caplog, operation):
+    _, repository, _, manager, clock = context
+    await repository.add_nickname(TemporaryNickname(1, 3, None, "Lua", clock.now()))
+    original = getattr(repository, operation)
+    calls = 0
+
+    async def flaky(*args):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("banco ocupado")
+        return await original(*args)
+
+    monkeypatch.setattr(repository, operation, flaky)
+    monkeypatch.setattr("pequeno_principe.services.shop.REPOSITORY_RETRY_SECONDS", 0.01)
+    if operation == "retry_nickname":
+        manager.restore.side_effect = [RuntimeError("temporário"), RuntimeError("temporário")]
+    effect = NicknameEffect(repository, manager, clock)
+    task = asyncio.create_task(effect.run())
+    try:
+        for _ in range(200):
+            await asyncio.sleep(0.01)
+            if calls >= 2:
+                break
+        assert calls >= 2
+        assert "Falha no agendador de apelidos" in caplog.text
+        assert not task.done()
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
 def test_nickname_validation():
     assert validate_nickname(" Lua ") == "Lua"
     for value in (" ", "x" * 33, "<@123>", "@everyone"):

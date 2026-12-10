@@ -15,6 +15,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 - `/autoresposta adicionar`, `/autoresposta remover` e `/autoresposta listar` gerenciam gatilhos; alterações exigem Gerenciar servidor. Há limite de 50 por servidor e intervalo de 30 segundos por canal e gatilho.
 - `/quemdisse` sorteia uma frase antiga deste canal. Acertos rendem 10 moedas, com intervalo de 60 segundos e até 10 prêmios por dia por pessoa no fuso configurado; o autor não ganha pela própria frase.
 - `/comprar apelido usuario apelido` compra, com confirmação, um apelido para alguém por 24 horas; o apelido anterior é restaurado se ainda estiver em uso.
+- Cargos de cor usam o nome de exibição da pessoa, com distinção quando houver nomes iguais; falhas temporárias no agendador de apelidos são registradas e tentadas novamente.
 
 ## Arquitetura
 
