@@ -13,6 +13,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 - `/jogo seguir nome`, `/jogo deixar nome`, `/jogo bora nome [mensagem]` e `/jogo lista` ajudam a reunir jogadores. Cada jogo aceita até 100 seguidores, cada servidor até 100 jogos, e os chamados têm intervalo de 10 minutos por jogo e por pessoa.
 
 - `/ping` testa a resposta e `/ajuda` apresenta os comandos disponíveis.
+- `/lembrar tempo texto` agenda um lembrete (de 1 minuto a 365 dias, até 20 por pessoa e servidor); `/lembretes` lista e `/lembrete cancelar` cancela. A entrega vai ao canal original ou, se indisponível, por DM. Quem chega recebe boas-vindas no canal configurado.
 - `/configurar canal` define um canal de quotes, boas-vindas ou anúncios; `/configurar ver` mostra os canais. A configuração exige Gerenciar servidor.
 - `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista` e `/aniversario proximos` cuidam das datas; cadastrar outra pessoa exige Gerenciar servidor. Às 9h no fuso configurado há anúncio e presente de 100 moedas para membros do servidor; 29/02 é celebrado em 28/02 nos anos comuns. Sem canal de anúncios, a tentativa é repetida após 30 minutos.
 - `/tocar busca` procura música ou adiciona uma playlist; aceita busca, links compatíveis do YouTube e SoundCloud e faixas do Spotify. A busca tem autocomplete.

@@ -146,6 +146,9 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "aniversario",
             "jogo",
             "evento",
+            "lembrar",
+            "lembretes",
+            "lembrete",
             "tocar",
             "pular",
             "voltar",
@@ -204,6 +207,9 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "criar",
             "lista",
             "cancelar",
+        }
+        assert {command.name for command in bot.tree.get_command("lembrete").commands} == {
+            "cancelar"
         }
         assert {command.name for command in bot.tree.get_command("aniversario").commands} == {
             "definir",

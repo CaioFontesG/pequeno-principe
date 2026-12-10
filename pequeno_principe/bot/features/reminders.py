@@ -1,0 +1,191 @@
+import asyncio
+import contextlib
+import logging
+from datetime import timedelta
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from pequeno_principe.bot.channels import resolve_posting_channel
+from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.domain.guild_settings import ChannelKind
+from pequeno_principe.services.scheduler import Scheduler
+
+logger = logging.getLogger(__name__)
+WELCOME_MESSAGES = (
+    "Chegou <@{id}>! Esconde o bolo, ou melhor, divide com a visita! 🎂",
+    "<@{id}> entrou! O comitê de boas-vindas estava treinando a dancinha. 💃",
+    "Olha quem pousou no planeta: <@{id}>! Puxa uma cadeira e fica à vontade. 🌟",
+    "Bem-vindo(a), <@{id}>! A bagunça é organizada, prometemos... mais ou menos. ✨",
+)
+
+
+class CancelConfirmation(discord.ui.View):
+    def __init__(self, cog, reminder):
+        super().__init__(timeout=60)
+        self.cog, self.reminder = cog, reminder
+
+    @discord.ui.button(label="Sim, cancelar", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.reminder.user_id:
+            return await respond(interaction, "Essa confirmação pertence a outra pessoa.")
+        await interaction.response.defer(ephemeral=True)
+        removed = await self.cog.service.repository.cancel(
+            interaction.guild_id, interaction.user.id, self.reminder.id
+        )
+        self.cog.scheduler.wake()
+        self.stop()
+        await interaction.edit_original_response(view=None)
+        await respond(
+            interaction,
+            "Lembrete cancelado!" if removed else "Esse lembrete já saiu ou foi cancelado.",
+        )
+
+
+@app_commands.guild_only()
+class Reminders(
+    commands.GroupCog, group_name="lembrete", group_description="Cuide dos seus lembretes"
+):
+    def __init__(self, bot, container):
+        self.bot, self.container = bot, container
+        self.service = container.reminders
+        self.retry_at = None
+        self.scheduler = Scheduler(container.clock, self.next_due, self.run_due)
+        self.task = None
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if self.task is None or self.task.done():
+            self.task = asyncio.create_task(self.scheduler.run())
+
+    async def cog_unload(self):
+        if self.task:
+            self.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.task
+
+    async def next_due(self):
+        due = await self.service.repository.next_due()
+        return max(due, self.retry_at) if due and self.retry_at else due
+
+    async def run_due(self):
+        failed = False
+        for item in await self.service.repository.due(self.container.clock.now()):
+            mentions = discord.AllowedMentions(
+                everyone=False,
+                roles=False,
+                users=[discord.Object(id=item.user_id)],
+                replied_user=False,
+            )
+            try:
+                channel = self.bot.get_channel(item.channel_id) or await self.bot.fetch_channel(
+                    item.channel_id
+                )
+                if getattr(getattr(channel, "guild", None), "id", None) != item.guild_id:
+                    raise ValueError("Canal pertence a outro servidor")
+                await channel.send(
+                    f"<@{item.user_id}>",
+                    embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
+                    allowed_mentions=mentions,
+                )
+            except discord.HTTPException, ValueError, AttributeError:
+                try:
+                    user = self.bot.get_user(item.user_id) or await self.bot.fetch_user(
+                        item.user_id
+                    )
+                    await user.send(
+                        embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.HTTPException:
+                    failed = True
+                    logger.warning("Não foi possível entregar o lembrete %s", item.id)
+                    continue
+            await self.service.repository.cancel(item.guild_id, item.user_id, item.id)
+        self.retry_at = self.container.clock.now() + timedelta(minutes=5) if failed else None
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        if member.bot:
+            return
+        channel = await resolve_posting_channel(
+            member.guild, self.container.guild_settings, ChannelKind.WELCOME
+        )
+        if channel:
+            try:
+                await channel.send(
+                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id),
+                    allowed_mentions=discord.AllowedMentions(
+                        everyone=False,
+                        roles=False,
+                        users=[discord.Object(id=member.id)],
+                        replied_user=False,
+                    ),
+                )
+            except discord.HTTPException:
+                logger.warning("Não foi possível dar boas-vindas no servidor %s", member.guild.id)
+
+    @app_commands.command(name="cancelar", description="Cancele um dos seus lembretes")
+    async def cancel(self, interaction: discord.Interaction, lembrete: str):
+        await interaction.response.defer(ephemeral=True)
+        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        item = next((item for item in items if str(item.id) == lembrete), None)
+        if not item:
+            return await respond(interaction, "Não achei esse lembrete entre os seus.")
+        await interaction.followup.send(
+            embed=embed(f"Cancelar o lembrete para <t:{int(item.due_at.timestamp())}:R>?"),
+            view=CancelConfirmation(self, item),
+            ephemeral=True,
+        )
+
+    @cancel.autocomplete("lembrete")
+    async def cancel_autocomplete(self, interaction: discord.Interaction, current: str):
+        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        return [
+            app_commands.Choice(name=item.text[:100], value=str(item.id))
+            for item in items
+            if current.casefold() in item.text.casefold()
+        ][:25]
+
+    @app_commands.command(name="lembrar", description="Crie um lembrete para você")
+    @app_commands.guild_only()
+    async def remember(self, interaction: discord.Interaction, tempo: str, texto: str):
+        await interaction.response.defer(ephemeral=True)
+        try:
+            item = await self.service.create(
+                interaction.guild_id, interaction.channel_id, interaction.user.id, tempo, texto
+            )
+        except ValueError as error:
+            return await respond(interaction, str(error))
+        self.scheduler.wake()
+        await respond(
+            interaction, f"Combinado! Vou lembrar você <t:{int(item.due_at.timestamp())}:R>. ⏰"
+        )
+
+    @app_commands.command(name="lembretes", description="Veja seus lembretes deste servidor")
+    @app_commands.guild_only()
+    async def list_reminders(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        lines = [
+            f"<t:{int(item.due_at.timestamp())}:R> — "
+            f"{discord.utils.escape_markdown(item.text[:150])}"
+            for item in items
+        ]
+        await respond(
+            interaction,
+            "\n".join(lines) or "Você ainda não tem lembretes por aqui.",
+            title="Seus lembretes ⏰",
+        )
+
+
+async def setup(bot, container):
+    cog = Reminders(bot, container)
+    await bot.add_cog(cog)
+    # These two commands are top-level rather than members of the reminder group.
+    for name in ("lembrar", "lembretes"):
+        command = cog.__cog_app_commands_group__.get_command(name)
+        cog.__cog_app_commands_group__.remove_command(name)
+        command.parent = None
+        bot.tree.add_command(command)

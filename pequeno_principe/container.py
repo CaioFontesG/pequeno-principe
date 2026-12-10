@@ -18,6 +18,7 @@ from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
+from pequeno_principe.infra.reminders import SQLiteReminders
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
 from pequeno_principe.infra.stats import SQLiteStats
@@ -39,6 +40,7 @@ from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
+from pequeno_principe.services.reminders import ReminderService
 from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.stats import StatsService
 from pequeno_principe.services.sync import CommandSyncService
@@ -61,6 +63,7 @@ class Container:
         )
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
+        self.reminders = ReminderService(SQLiteReminders(self.database), self.clock)
         self.game_following = GameFollowingService(SQLiteGameFollowing(self.database), self.clock)
         self.events = EventService(SQLiteEvents(self.database), self.clock, settings.timezone)
         self.birthdays = BirthdayService(
