@@ -1,9 +1,13 @@
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 from zoneinfo import ZoneInfo
 
+import discord
 import pytest
 
+from pequeno_principe.bot.features.birthdays import Birthdays
 from pequeno_principe.domain.birthdays import Birthday, validate_date
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
@@ -65,3 +69,78 @@ async def test_scheduler_retries_and_wakes():
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+
+async def test_absent_member_is_not_awarded_or_announced_and_does_not_loop(tmp_path):
+    db = Database(tmp_path / "test.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteBirthdays(db)
+        service = BirthdayService(repo, Clock(), ZoneInfo("America/Sao_Paulo"))
+        await service.set(1, 3, 28, 2)
+        response = SimpleNamespace(status=404, reason="Not Found")
+        guild = SimpleNamespace(
+            id=1,
+            get_member=Mock(return_value=None),
+            fetch_member=AsyncMock(side_effect=discord.NotFound(response, "ausente")),
+        )
+        container = SimpleNamespace(clock=Clock(), birthdays=service, guild_settings=None)
+        cog = Birthdays(SimpleNamespace(guilds=[guild]), container)
+        assert await cog.next_due() == service.next_morning(tomorrow=True)
+        await cog.announce()
+        assert await SQLiteWalletRepository(db).balance(1, 3) == 0
+        assert not await repo.awarded(1, 3, 2025)
+        assert guild.fetch_member.await_count == 2
+    finally:
+        await db.close()
+
+
+async def test_missing_channel_retries_after_30_minutes(tmp_path, monkeypatch, caplog):
+    db = Database(tmp_path / "test.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteBirthdays(db)
+        service = BirthdayService(repo, Clock(), ZoneInfo("America/Sao_Paulo"))
+        await service.set(1, 3, 28, 2)
+        guild = SimpleNamespace(id=1, get_member=Mock(return_value=object()))
+        container = SimpleNamespace(clock=Clock(), birthdays=service, guild_settings=None)
+        cog = Birthdays(SimpleNamespace(guilds=[guild]), container)
+        resolver = AsyncMock(return_value=None)
+        monkeypatch.setattr(
+            "pequeno_principe.bot.features.birthdays.resolve_posting_channel", resolver
+        )
+        await cog.announce()
+        assert await cog.next_due() == Clock().now() + timedelta(minutes=30)
+        assert cog.scheduler.retry_seconds == 1800
+        assert len(caplog.records) == 1
+        assert not await repo.awarded(1, 3, 2025)
+    finally:
+        await db.close()
+
+
+async def test_uncached_member_receives_gift_and_announcement(tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteBirthdays(db)
+        service = BirthdayService(repo, Clock(), ZoneInfo("America/Sao_Paulo"))
+        await service.set(1, 3, 28, 2)
+        guild = SimpleNamespace(
+            id=1, get_member=Mock(return_value=None), fetch_member=AsyncMock(return_value=object())
+        )
+        container = SimpleNamespace(clock=Clock(), birthdays=service, guild_settings=None)
+        cog = Birthdays(SimpleNamespace(guilds=[guild]), container)
+        channel = SimpleNamespace(send=AsyncMock())
+        monkeypatch.setattr(
+            "pequeno_principe.bot.features.birthdays.resolve_posting_channel",
+            AsyncMock(return_value=channel),
+        )
+        await cog.announce()
+        assert await SQLiteWalletRepository(db).balance(1, 3) == 100
+        channel.send.assert_awaited_once()
+        assert await cog.next_due() == service.next_morning(tomorrow=True)
+    finally:
+        await db.close()

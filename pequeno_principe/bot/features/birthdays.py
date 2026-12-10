@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 import discord
 from discord import app_commands
@@ -42,7 +43,10 @@ class Birthdays(
         self.bot = bot
         self.container = container
         self.service = container.birthdays
-        self.scheduler = Scheduler(container.clock, self.next_due, self.announce)
+        self.scheduler = Scheduler(
+            container.clock, self.next_due, self.announce, retry_seconds=1800
+        )
+        self.retry_at = None
         self.task = None
 
     @commands.Cog.listener()
@@ -67,14 +71,31 @@ class Birthdays(
         if now < morning:
             return morning
         for guild in self.bot.guilds:
-            if await self.service.pending(guild.id):
-                return now
+            for birthday in await self.service.pending(guild.id):
+                if await self.is_member(guild, birthday.user_id):
+                    return min(
+                        max(now, self.retry_at or now), self.service.next_morning(tomorrow=True)
+                    )
         return self.service.next_morning(tomorrow=True)
+
+    @staticmethod
+    async def is_member(guild, user_id):
+        if guild.get_member(user_id) is not None:
+            return True
+        try:
+            await guild.fetch_member(user_id)
+        except discord.NotFound:
+            return False
+        return True
 
     async def announce(self):
         missing_channel = False
         for guild in self.bot.guilds:
-            pending = await self.service.pending(guild.id)
+            pending = [
+                birthday
+                for birthday in await self.service.pending(guild.id)
+                if await self.is_member(guild, birthday.user_id)
+            ]
             if not pending:
                 continue
             channel = await resolve_posting_channel(
@@ -82,9 +103,12 @@ class Birthdays(
             )
             if channel is None:
                 missing_channel = True
+                logger.warning("Canal de anúncios indisponível no servidor %s", guild.id)
                 continue
             year = self.container.clock.now().astimezone(self.service.timezone).year
             for birthday in pending:
+                if not await self.is_member(guild, birthday.user_id):
+                    continue
                 if await self.service.repository.award(birthday, year, GIFT):
                     try:
                         await channel.send(
@@ -100,8 +124,9 @@ class Birthdays(
                         )
                     except discord.HTTPException:
                         logger.exception("Falha ao anunciar aniversário no servidor %s", guild.id)
-        if missing_channel:
-            raise RuntimeError("Canal de anúncios indisponível")
+        self.retry_at = (
+            self.container.clock.now() + timedelta(minutes=30) if missing_channel else None
+        )
 
     @app_commands.command(name="definir", description="Cadastre uma data de aniversário")
     async def define(

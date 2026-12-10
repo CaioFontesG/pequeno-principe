@@ -12,7 +12,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 
 - `/ping` testa a resposta e `/ajuda` apresenta os comandos disponíveis.
 - `/configurar canal` define um canal de quotes, boas-vindas ou anúncios; `/configurar ver` mostra os canais. A configuração exige Gerenciar servidor.
-- `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista` e `/aniversario proximos` cuidam das datas; cadastrar outra pessoa exige Gerenciar servidor. Às 9h no fuso configurado há anúncio e presente de 100 moedas; 29/02 é celebrado em 28/02 nos anos comuns.
+- `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista` e `/aniversario proximos` cuidam das datas; cadastrar outra pessoa exige Gerenciar servidor. Às 9h no fuso configurado há anúncio e presente de 100 moedas para membros do servidor; 29/02 é celebrado em 28/02 nos anos comuns. Sem canal de anúncios, a tentativa é repetida após 30 minutos.
 - `/tocar busca` procura música ou adiciona uma playlist; aceita busca, links compatíveis do YouTube e SoundCloud e faixas do Spotify. A busca tem autocomplete.
 - `/pular`, `/voltar`, `/pausar`, `/continuar` e `/parar` controlam a reprodução.
 - `/fila` exibe as próximas faixas; `/tocando` atualiza o painel interativo.
