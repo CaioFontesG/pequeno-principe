@@ -19,21 +19,48 @@ AREAS = {
 }
 INTRO = {
     "Música": (
-        "Entre em um canal de voz para ouvir e controlar a música. No painel: ⏮ volta; "
-        "⏯ pausa ou continua; ⏭ pula; ⏹ para após confirmação; 🔁 muda a repetição; "
-        "🔀 embaralha; 🔉 e 🔊 ajustam o volume; 📜 mostra a fila. Fique no mesmo canal "
-        "de voz do bot para usar os botões."
+        "Entre em um canal de voz e use /tocar para começar. Para os botões, fique na mesma call.\n"
+        "⏮ Voltar\n⏯ Pausar ou continuar\n⏭ Pular\n⏹ Parar (com confirmação)\n"
+        "🔁 Alternar repetição\n🔀 Embaralhar\n🔉 Diminuir volume\n🔊 Aumentar volume\n📜 Ver fila"
     ),
-    "Economia e apostas": "Ganhe moedas e use-as para brincar com o pessoal do servidor.",
-    "Loja": "Consulte a loja para conhecer os itens disponíveis e seus preços.",
-    "Jogos": "Chame amigos ou jogue no canal em que começou a partida.",
-    "Diversão": "Use estas opções para deixar a conversa mais divertida.",
-    "Organização": "Organize eventos, aniversários e chamados para jogos.",
+    "Economia e apostas": (
+        "Use /daily uma vez por dia; dias seguidos aumentam a recompensa.\n"
+        "Atividade no servidor e vitórias em alguns jogos também rendem moedas.\n"
+        "Crie uma aposta, escolha um lado pelo botão e informe quanto quer apostar.\n"
+        "Quem criou pode fechar, cancelar ou definir o resultado; "
+        "o pote é dividido entre vencedores."
+    ),
+    "Loja": (
+        "Use /loja para ver preços e /comprar para escolher um item.\n"
+        "Cor e título criam cargos personalizados; escolha a cor em hexadecimal ou o nome.\n"
+        "O apelido escolhido para outra pessoa dura 24 horas. Confirme antes de pagar."
+    ),
+    "Jogos": (
+        "Na /forca, envie uma letra no canal ou use /chutar; no /termo, chute palavras.\n"
+        "Em /trivia jogar, escolha uma resposta nos botões antes do fim da rodada.\n"
+        "Em /velha, desafie alguém; /duelo é um desafio de sorte com aposta.\n"
+        "Jogos de palavras expiram após 10 minutos sem jogadas; /desistir pede confirmação."
+    ),
+    "Diversão": (
+        "Reaja com 📌 a uma mensagem para guardar uma frase no canal de quotes configurado.\n"
+        "Use /quote para rever frases e /sortear ou /votar para decidir com amigos.\n"
+        "Experimente dados, moeda, bola 8 e respostas automáticas."
+    ),
+    "Organização": (
+        "Use /jogo seguir para acompanhar um jogo e /jogo bora para chamar os seguidores.\n"
+        "Crie eventos com data e hora; participantes escolhem Vou, Talvez ou Não.\n"
+        "Cadastre seu aniversário e consulte a lista ou os próximos aniversários."
+    ),
     "Stats, lembretes e boas-vindas": (
-        "Consulte estatísticas e organize lembretes. O canal de boas-vindas é escolhido "
-        "na configuração."
+        "Use /lembrar com tempos como 10m, 2h30m ou 1d12h (de 1 minuto a 365 dias).\n"
+        "Em /stats veja mensagens e tempo em call por período; /wrapped resume seu ano.\n"
+        "Configure um canal de boas-vindas para receber novos membros."
     ),
-    "Configuração e admin": "Algumas opções exigem permissões de administração no servidor.",
+    "Configuração e admin": (
+        "Comece com /configurar canal para escolher canais de quotes, boas-vindas e anúncios.\n"
+        "Use /configurar ver para conferir as escolhas e /guia publicar para publicar este guia.\n"
+        "Comandos marcados com 🔒 exigem permissões administrativas."
+    ),
 }
 EXAMPLES = {
     "aposta criar": "pergunta:Quem ganha? lado_a:Azul lado_b:Verde",
@@ -57,7 +84,7 @@ EXAMPLES = {
     "evento cancelar": "evento:1",
     "quote": "",
     "quoteremover": "id:1",
-    "sortear": "origem:Lista opcoes:azul, verde",
+    "sortear": "origem:lista opcoes:azul, verde",
     "votar": "pergunta:Qual? opcoes:Azul, Verde",
     "8ball": "pergunta:Vai dar certo?",
     "dado": "expressao:2d6",

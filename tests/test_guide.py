@@ -10,7 +10,13 @@ from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.guide import GuideEmbed, GuideError, find_info_category, paginate
 from pequeno_principe.infra.database import Database
-from pequeno_principe.infra.guide_discord import check_permissions
+from pequeno_principe.infra.guide_discord import (
+    BOT,
+    CHANNEL_NAME,
+    EVERYONE,
+    DiscordGuideTransport,
+    check_permissions,
+)
 from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
 from pequeno_principe.services.guide import GuideService
 
@@ -32,6 +38,130 @@ def test_category_and_pagination():
 def test_permissions():
     with pytest.raises(GuideError, match="Criar tópicos públicos"):
         check_permissions(discord.Permissions.none(), ["create_public_threads"])
+
+
+class FakeChannel:
+    def __init__(self, guild, category):
+        self.id, self.name = 123, CHANNEL_NAME
+        self.guild, self.category = guild, category
+        self.overwrites = {
+            target: discord.PermissionOverwrite(**values)
+            for target, values in category.overwrites.items()
+        }
+        self.calls = []
+        self.fail = False
+
+    def overwrites_for(self, target):
+        current = self.overwrites.get(target, discord.PermissionOverwrite())
+        return discord.PermissionOverwrite.from_pair(*current.pair())
+
+    def permissions_for(self, member):
+        return self.guild.context
+
+    async def set_permissions(self, target, *, overwrite):
+        self.calls.append(target)
+        if self.fail:
+            self.fail = False
+            raise RuntimeError("falha")
+        self.overwrites[target] = overwrite
+        if target is self.guild.me:
+            for name in BOT:
+                setattr(self.guild.context, name, getattr(overwrite, name))
+
+    async def send(self, **kwargs):
+        return SimpleNamespace(id=42)
+
+
+class FakeGuild:
+    def __init__(self):
+        self.default_role = object()
+        self.me = type("Member", (), {"guild_permissions": discord.Permissions.all()})()
+        self.context = discord.Permissions(
+            view_channel=True, manage_channels=True, manage_roles=True
+        )
+        self.category = SimpleNamespace(
+            name="info",
+            text_channels=[],
+            overwrites={
+                self.default_role: {"send_messages": False, "create_public_threads": False},
+                self.me: {"attach_files": True},
+            },
+        )
+        self.category.permissions_for = lambda member: self.context
+        self.categories = [self.category]
+        self.created = []
+
+    def get_channel(self, channel_id):
+        return None
+
+    async def create_text_channel(self, name, **kwargs):
+        assert kwargs == {"category": self.category}
+        channel = FakeChannel(self, self.category)
+        self.created.append(channel)
+        return channel
+
+
+async def test_discord_guide_creation_and_retry(monkeypatch):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    assert await transport.channel(None) == 123
+    channel = guild.created[0]
+    assert channel.calls == [guild.me, guild.default_role]
+    assert channel.overwrites_for(guild.me).attach_files is True
+    assert await transport.send(123, [GuideEmbed("a", "b")]) == 42
+    assert await transport.channel(None) == 123
+    assert len(guild.created) == 1
+
+
+async def test_discord_guide_existing_and_repair(monkeypatch):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    guild.context = discord.Permissions(**{name: True for name in BOT}, manage_roles=True)
+    guild.me.guild_permissions.manage_channels = False
+    channel = FakeChannel(guild, guild.category)
+    channel.overwrites = {
+        guild.me: discord.PermissionOverwrite(**BOT),
+        guild.default_role: discord.PermissionOverwrite(**EVERYONE),
+    }
+    guild.category.text_channels.append(channel)
+    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    assert await transport.channel(None) == 123
+    assert not channel.calls and not guild.created
+    channel.overwrites[guild.me].send_messages = False
+    channel.overwrites[guild.default_role].send_messages = True
+    assert await transport.channel(None) == 123
+    assert channel.calls == [guild.me, guild.default_role]
+
+
+async def test_discord_guide_missing_role_permissions(monkeypatch):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    guild.me.guild_permissions.manage_roles = False
+    guild.me.guild_permissions.create_public_threads = False
+    with pytest.raises(GuideError) as error:
+        await DiscordGuideTransport(guild, None).channel(None)
+    assert "Gerenciar cargos" in str(error.value)
+    assert "Criar tópicos públicos" in str(error.value)
+    assert not guild.created
+
+
+async def test_discord_guide_reuses_after_failure(monkeypatch):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    original = guild.create_text_channel
+
+    async def create(*args, **kwargs):
+        channel = await original(*args, **kwargs)
+        channel.fail = True
+        return channel
+
+    guild.create_text_channel = create
+    transport = DiscordGuideTransport(guild, None)
+    with pytest.raises(RuntimeError):
+        await transport.channel(None)
+    assert await transport.channel(None) == 123
+    assert len(guild.created) == 1
 
 
 class Transport:

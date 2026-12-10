@@ -1,4 +1,5 @@
 from pequeno_principe.bot.client import PrinceBot
+from pequeno_principe.bot.responses import embed
 from pequeno_principe.config import Settings
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
@@ -137,4 +138,4 @@ class Container:
         return DiscordAudioOutput(voice)
 
     def create_guide_transport(self, guild):
-        return DiscordGuideTransport(guild)
+        return DiscordGuideTransport(guild, embed)
