@@ -5,6 +5,7 @@ from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.duel_games import SQLiteGameEscrows
 from pequeno_principe.infra.economy import SQLiteEconomyRepository
+from pequeno_principe.infra.events import SQLiteEvents
 from pequeno_principe.infra.fun_extra import SQLiteFunExtra
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
 from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
@@ -28,6 +29,7 @@ from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
 from pequeno_principe.services.duel_games import DuelGames
 from pequeno_principe.services.economy import EconomyService
+from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.guild_settings import GuildSettingsService
@@ -54,6 +56,7 @@ class Container:
         )
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
+        self.events = EventService(SQLiteEvents(self.database), self.clock, settings.timezone)
         self.birthdays = BirthdayService(
             SQLiteBirthdays(self.database), self.clock, settings.timezone
         )

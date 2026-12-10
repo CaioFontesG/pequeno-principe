@@ -144,3 +144,4 @@ Use `/aposta criar` para abrir uma aposta com dois lados e `/aposta lista` para 
 # Jogos de palavras
 
 Use `/forca` ou `/termo` para jogar no canal, `/chutar` para palpites e `/desistir` para encerrar com confirmação. Na forca, uma mensagem de uma letra também vale; no termo, qualquer sequência de cinco letras é aceita, pois a lista de respostas não é um dicionário completo. Partidas expiram após 10 minutos sem jogadas. Quem acerta ganha 10 moedas, até 10 prêmios por dia por jogo, no fuso configurado.
+# Eventos: use `/evento criar`, `/evento lista` e `/evento cancelar` para organizar encontros e receber lembretes.
