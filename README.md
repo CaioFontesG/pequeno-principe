@@ -123,3 +123,6 @@ O YouTube pode bloquear IPs de datacenter ou exigir cookies, sem garantia de fun
 Reaja com 📌 para guardar frases e use `/quote`, `/quoteremover`, `/sortear`, `/votar`, `/8ball`, `/dado` e `/moeda` para brincar no servidor. As imagens de frases são buscadas na mensagem original quando disponível.
 
 - Frases salvas só são exibidas quando o público do canal de destino tem acesso verificável ao canal de origem; `/quemdisse` limita novas rodadas por pessoa e canal a cada 30 segundos.
+# Economia
+
+Use `/daily`, `/saldo`, `/perfil`, `/ranking` e `/pix` para acompanhar e trocar moedas. Mensagens rendem 10 XP e 2 moedas por minuto; cada minuto elegível em call rende 2 XP e 1 moeda. O daily começa em 100 moedas e aumenta 10 por dia consecutivo, até um bônus de 70. A semana começa na segunda-feira e os dias seguem `TIMEZONE`.

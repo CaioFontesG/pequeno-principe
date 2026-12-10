@@ -168,6 +168,11 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "moeda",
             "autoresposta",
             "quemdisse",
+            "daily",
+            "saldo",
+            "perfil",
+            "ranking",
+            "pix",
         }
         group = bot.tree.get_command("autoresposta")
         assert {command.name for command in group.commands} == {"adicionar", "remover", "listar"}

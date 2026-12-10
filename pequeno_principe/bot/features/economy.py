@@ -1,0 +1,237 @@
+import asyncio
+import contextlib
+from datetime import UTC, datetime, timedelta
+
+import discord
+from discord import app_commands
+from discord.ext import commands, tasks
+
+from pequeno_principe.bot.responses import respond
+from pequeno_principe.domain.economy import level
+from pequeno_principe.domain.wallet import InsufficientFunds
+
+
+class Economy(commands.Cog):
+    def __init__(self, bot, container):
+        self.bot, self.service, self.wallet = bot, container.economy, container.wallet
+        self.sessions = {}
+        self.voice_lock = asyncio.Lock()
+        self.connected = False
+        self.flush_loop.start()
+
+    async def cog_unload(self):
+        self.flush_loop.cancel()
+        async with self.voice_lock:
+            await self.checkpoint(datetime.now(UTC))
+            self.sessions.clear()
+            await self.service.flush()
+
+    async def checkpoint(self, now, guild_id=None):
+        for key, (started, eligible, channel_id) in list(self.sessions.items()):
+            if guild_id is not None and key[0] != guild_id:
+                continue
+            seconds = int((now - started).total_seconds())
+            if seconds > 0:
+                end = started + timedelta(seconds=seconds)
+                await self.service.voice(*key, started, end, eligible)
+                self.sessions[key] = (end, eligible, channel_id)
+
+    def refresh(self, guild, now):
+        old = {key: value for key, value in self.sessions.items() if key[0] == guild.id}
+        for key in old:
+            del self.sessions[key]
+        for channel in guild.voice_channels + guild.stage_channels:
+            humans = [member for member in channel.members if not member.bot]
+            for member in humans:
+                if len(self.sessions) >= 10000:
+                    return
+                state = member.voice
+                eligible = (
+                    len(humans) > 1
+                    and channel != guild.afk_channel
+                    and state
+                    and not (state.mute or state.deaf or state.self_mute or state.self_deaf)
+                )
+                key = (guild.id, member.id)
+                previous = old.get(key)
+                started = (
+                    previous[0]
+                    if previous and previous[1:] == (bool(eligible), channel.id)
+                    else now
+                )
+                self.sessions[key] = (started, bool(eligible), channel.id)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        async with self.voice_lock:
+            if not self.connected:
+                self.connected = True
+                now = datetime.now(UTC)
+                for guild in self.bot.guilds:
+                    self.refresh(guild, now)
+
+    @commands.Cog.listener()
+    async def on_disconnect(self):
+        async with self.voice_lock:
+            if self.connected:
+                await self.checkpoint(datetime.now(UTC))
+                self.sessions.clear()
+                self.connected = False
+                await self.service.flush()
+
+    @commands.Cog.listener()
+    async def on_resumed(self):
+        await self.on_ready()
+
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild):
+        async with self.voice_lock:
+            if self.connected:
+                self.refresh(guild, datetime.now(UTC))
+
+    @commands.Cog.listener()
+    async def on_guild_remove(self, guild):
+        async with self.voice_lock:
+            await self.checkpoint(datetime.now(UTC), guild.id)
+            self.sessions = {
+                key: value for key, value in self.sessions.items() if key[0] != guild.id
+            }
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after):
+        if not self.connected:
+            return
+        async with self.voice_lock:
+            now = datetime.now(UTC)
+            await self.checkpoint(now, member.guild.id)
+            self.refresh(member.guild, now)
+
+    @tasks.loop(seconds=60)
+    async def flush_loop(self):
+        async with self.voice_lock:
+            if self.connected:
+                await self.checkpoint(datetime.now(UTC))
+            ups = await self.service.flush()
+        for guild_id, user_id, new_level in ups:
+            guild = self.bot.get_guild(guild_id)
+            member = guild.get_member(user_id) if guild else None
+            if member:
+                with contextlib.suppress(discord.HTTPException):
+                    await member.send(
+                        f"Você chegou ao nível **{new_level}** em {guild.name}! 🌟",
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+
+    @commands.Cog.listener()
+    async def on_message(self, message):
+        if message.guild and not message.author.bot:
+            ups = await self.service.message(message.guild.id, message.author.id, datetime.now(UTC))
+            for guild, user, _new_level in ups:
+                if guild == message.guild.id and user == message.author.id:
+                    with contextlib.suppress(discord.HTTPException):
+                        await message.add_reaction("🌟")
+
+    @app_commands.command(name="daily", description="Pegue sua recompensa diária")
+    @app_commands.guild_only()
+    async def daily(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        claimed, streak, amount = await self.service.daily(
+            interaction.guild_id, interaction.user.id, datetime.now(UTC)
+        )
+        await respond(
+            interaction,
+            f"Você ganhou **{amount} moedas**! Sequência: **{streak} dia(s)**. ✨"
+            if claimed
+            else "Você já pegou sua recompensa hoje. Volte amanhã! ✨",
+        )
+
+    @app_commands.command(name="saldo", description="Veja quantas moedas alguém tem")
+    @app_commands.guild_only()
+    async def balance(
+        self, interaction: discord.Interaction, usuario: discord.Member | None = None
+    ):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        member = usuario or interaction.user
+        balance = await self.wallet.balance(interaction.guild_id, member.id)
+        await respond(
+            interaction,
+            f"**{discord.utils.escape_markdown(member.display_name)}** "
+            f"tem **{balance} moedas**. 🪙",
+            title="Carteira",
+        )
+
+    @app_commands.command(name="perfil", description="Veja o perfil de alguém")
+    @app_commands.guild_only()
+    async def profile(
+        self, interaction: discord.Interaction, usuario: discord.Member | None = None
+    ):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        member = usuario or interaction.user
+        await self.service.flush()
+        xp, streak = await self.service.repository.profile(interaction.guild_id, member.id)
+        balance = await self.wallet.balance(interaction.guild_id, member.id)
+        await respond(
+            interaction,
+            f"Nível **{level(xp)}** • **{xp} XP**\n🪙 **{balance} moedas**\n"
+            f"🔥 Sequência diária: **{streak} dia(s)**",
+            title=f"Perfil de {member.display_name}"[:256],
+        )
+
+    @app_commands.command(name="ranking", description="Veja quem está no topo")
+    @app_commands.guild_only()
+    @app_commands.choices(
+        tipo=[
+            app_commands.Choice(name="XP", value="xp"),
+            app_commands.Choice(name="Moedas", value="moedas"),
+            app_commands.Choice(name="XP desta semana", value="semana"),
+        ]
+    )
+    async def ranking(self, interaction: discord.Interaction, tipo: app_commands.Choice[str]):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.service.flush()
+        rows = await self.service.ranking(interaction.guild_id, tipo.value, datetime.now(UTC))
+        lines = []
+        for index, (user_id, value) in enumerate(rows, 1):
+            member = interaction.guild.get_member(user_id)
+            name = (
+                discord.utils.escape_markdown(member.display_name)
+                if member
+                else f"Usuário {user_id}"
+            )
+            lines.append(f"**{index}.** {name} — **{value}**")
+        await respond(
+            interaction,
+            "\n".join(lines) or "Ainda não tem ninguém por aqui.",
+            title=f"Ranking • {tipo.name}",
+        )
+
+    @app_commands.command(name="pix", description="Envie moedas para alguém")
+    @app_commands.guild_only()
+    async def pix(
+        self,
+        interaction: discord.Interaction,
+        usuario: discord.Member,
+        valor: app_commands.Range[int, 1],
+    ):
+        if usuario.bot or usuario.id == interaction.user.id:
+            await respond(
+                interaction, "Escolha outra pessoa que não seja bot para receber suas moedas."
+            )
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            await self.wallet.transfer(
+                interaction.guild_id, interaction.user.id, usuario.id, valor, "Pix"
+            )
+        except InsufficientFunds:
+            await respond(interaction, "Você não tem moedas suficientes para esse pix.")
+            return
+        await respond(
+            interaction,
+            f"Pix feito! **{valor} moedas** enviadas para "
+            f"**{discord.utils.escape_markdown(usuario.display_name)}**. 🪙",
+        )
+
+
+async def setup(bot, container):
+    await bot.add_cog(Economy(bot, container))
