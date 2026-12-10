@@ -39,6 +39,7 @@ class MusicQueue:
             if self.loop == LoopMode.TRACK and not skipped:
                 return self.current
             self.history.append(self.current)
+            del self.history[:-50]
             if self.loop == LoopMode.QUEUE:
                 self.upcoming.append(self.current)
         self.current = self.upcoming.pop(0) if self.upcoming else None
@@ -96,3 +97,16 @@ class Progress:
         self.position = position
         if self.started_at is not None:
             self.started_at = now
+
+
+def parse_position(value: str) -> int:
+    parts = value.strip().split(":")
+    if not 1 <= len(parts) <= 3 or any(not p.isascii() or not p.isdigit() for p in parts):
+        raise ValueError("Use segundos ou o formato 1:30 ou 1:02:03.")
+    numbers = [int(p) for p in parts]
+    if len(numbers) > 1 and any(n >= 60 for n in numbers[1:]):
+        raise ValueError("Minutos e segundos devem ser menores que 60.")
+    result = 0
+    for number in numbers:
+        result = result * 60 + number
+    return result

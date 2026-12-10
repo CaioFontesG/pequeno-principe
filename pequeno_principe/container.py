@@ -4,13 +4,16 @@ from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
 from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
 from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
+from pequeno_principe.infra.music_discord import DiscordAudioOutput
 from pequeno_principe.infra.music_loaders import DownloadTrackLoader, StreamTrackLoader
+from pequeno_principe.infra.music_panel import SQLiteMusicPanels
 from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
+from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.sync import CommandSyncService
 
@@ -19,6 +22,7 @@ class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self.music_panels = SQLiteMusicPanels(self.database)
         self.guild_settings: GuildSettingsService = GuildSettingsService(
             SQLiteGuildSettingsRepository(self.database)
         )
@@ -53,3 +57,11 @@ class Container:
 
     def create_bot(self) -> PrinceBot:
         return PrinceBot(self)
+
+    def create_music_player(self, listener):
+        return MusicPlayerService(
+            self.music_loader, self.music_cache, self.clock, self.random, listener
+        )
+
+    def create_audio_output(self, voice):
+        return DiscordAudioOutput(voice)

@@ -90,6 +90,17 @@ async def settle():
         await asyncio.sleep(0)
 
 
+async def test_queue_limit_is_atomic(setup):
+    service, _, cache, _, _, output = setup
+    tracks = [track(str(i)) for i in range(500)]
+    await service.enqueue(1, tracks, output)
+    with pytest.raises(ValueError, match="500"):
+        await service.enqueue(1, track("extra"))
+    assert cache.pins["extra"] == 0
+    await service.shutdown()
+    assert not any(cache.pins.values())
+
+
 @pytest.fixture
 def setup():
     loader, cache, clock, listener, output = Loader(), Cache(), Clock(), Listener(), Output()
@@ -191,4 +202,20 @@ async def test_alone_disconnects_even_while_playing(setup):
     assert await service.snapshot(1) is None
     assert output.disconnected
     assert not any(cache.pins.values())
+    await service.shutdown()
+
+
+async def test_three_consecutive_failures_stop_and_release_queue(setup):
+    service, loader, cache, _, listener, output = setup
+    loader.failed = {str(i) for i in range(100)}
+    await service.enqueue(1, [track(str(i)) for i in range(100)], output)
+    await settle()
+    errors = [args for name, args in listener.events if name == "error"]
+    assert [args[1].id for args in errors] == ["0", "1", "2"]
+    assert type(errors[-1][2]).__name__ == "ConsecutivePlaybackFailures"
+    assert await service.snapshot(1) is None
+    assert output.disconnected and not any(cache.pins.values())
+    await service.set_listeners(1, 1)
+    with pytest.raises(ValueError, match="Não há música"):
+        await service.pause(1)
     await service.shutdown()

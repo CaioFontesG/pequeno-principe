@@ -143,10 +143,38 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "ping",
             "ajuda",
             "configurar",
+            "tocar",
+            "pular",
+            "voltar",
+            "pausar",
+            "continuar",
+            "parar",
+            "fila",
+            "tocando",
+            "volume",
+            "loop",
+            "embaralhar",
+            "remover",
+            "mover",
+            "limpar",
+            "avancar",
+            "cache",
         }
         config = bot.tree.get_command("configurar")
         assert config.default_permissions.manage_guild
         assert config.guild_only
+        for command in bot.tree.get_commands():
+            data = command.to_dict(bot.tree)
+            assert 1 <= len(data["name"]) <= 32
+            assert 1 <= len(data["description"]) <= 100
+            assert len(data.get("options", [])) <= 25
+            for option in data.get("options", []):
+                assert 1 <= len(option["name"]) <= 32
+                assert 1 <= len(option["description"]) <= 100
+                assert len(option.get("choices", [])) <= 25
+            if command.name not in {"ping", "ajuda"}:
+                assert command.guild_only
+        assert bot.tree.get_command("cache").default_permissions.manage_guild
     finally:
         await bot.close()
 

@@ -11,6 +11,10 @@ from pequeno_principe.ports.music import AudioOutput, MusicCacheManager, PlayerL
 log = logging.getLogger(__name__)
 
 
+class ConsecutivePlaybackFailures(Exception):
+    """Playback stopped after repeated failures."""
+
+
 @dataclass(frozen=True, slots=True)
 class PlayerSnapshot:
     current: Track | None
@@ -153,7 +157,6 @@ class MusicPlayerService:
                     p.progress.resume(self._now())
                 p.loading = False
                 p.load = None
-                p.failures = 0
                 self._notify("track_started", guild_id, track)
                 self._notify("state_changed", guild_id)
                 self._timer(guild_id, p)
@@ -163,7 +166,12 @@ class MusicPlayerService:
             async with self._lock(guild_id):
                 if self._players.get(guild_id) is p and generation == p.generation:
                     p.load = None
-                    self._notify("error", guild_id, track, error)
+                    self._notify(
+                        "error",
+                        guild_id,
+                        track,
+                        ConsecutivePlaybackFailures(str(error)) if p.failures >= 2 else error,
+                    )
                     await self._advance(guild_id, p, failed=True)
 
     def _after_thread(self, guild_id, p, generation, error):
@@ -174,11 +182,22 @@ class MusicPlayerService:
             if self._players.get(guild_id) is not p or generation != p.generation:
                 return
             if error:
-                self._notify("error", guild_id, p.queue.current, error)
+                self._notify(
+                    "error",
+                    guild_id,
+                    p.queue.current,
+                    ConsecutivePlaybackFailures(str(error)) if p.failures >= 2 else error,
+                )
             await self._advance(guild_id, p, failed=error is not None)
 
     async def _advance(self, guild_id, p, *, skipped=False, failed=False):
         self._invalidate(p)
+        if failed and p.failures >= 2:
+            log.warning("Três falhas consecutivas; verifique YTDLP_COOKIES e tente mais tarde.")
+            await self._remove_player(guild_id, p)
+            return
+        if not failed:
+            p.failures = 0
         old = p.queue.current
         # Failed tracks must not re-enter a queue loop, or repeat a track loop.
         if failed:
@@ -218,6 +237,8 @@ class MusicPlayerService:
             if self._closed:
                 raise RuntimeError("Serviço encerrado.")
             p = self._players.get(guild_id)
+            if len(tracks) + (len(p.queue.upcoming) + bool(p.queue.current) if p else 0) > 500:
+                raise ValueError("A fila comporta no máximo 500 faixas.")
             if p is None:
                 if output is None:
                     raise ValueError("Saída de áudio necessária.")
@@ -234,12 +255,14 @@ class MusicPlayerService:
                 if not p.queue.current and not p.queue.upcoming:
                     self._players.pop(guild_id, None)
                 raise
+            position = len(p.queue.upcoming) + (1 if p.queue.current else 0)
             p.queue.upcoming.extend(tracks)
             if p.queue.current is None:
                 p.queue.current = p.queue.upcoming.pop(0)
                 self._start(guild_id, p)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
+            return position
 
     async def snapshot(self, guild_id):
         async with self._lock(guild_id):
@@ -257,9 +280,15 @@ class MusicPlayerService:
                 p.loading,
             )
 
+    def _require_player(self, guild_id):
+        p = self._players.get(guild_id)
+        if p is None:
+            raise ValueError("Não há música em reprodução neste servidor.")
+        return p
+
     async def pause(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             if p.queue.current and not p.paused:
                 if not p.loading:
                     await p.output.pause()
@@ -270,7 +299,7 @@ class MusicPlayerService:
 
     async def resume(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             if p.paused:
                 if not p.loading:
                     await p.output.resume()
@@ -281,7 +310,7 @@ class MusicPlayerService:
 
     async def skip(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             if p.queue.current:
                 self._invalidate(p)
                 await p.output.stop()
@@ -289,9 +318,11 @@ class MusicPlayerService:
 
     async def previous(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             if not p.queue.history:
                 return
+            if p.queue.current and len(p.queue.upcoming) + 1 >= 500:
+                raise ValueError("A fila comporta no máximo 500 faixas.")
             await self.cache.pin(p.queue.history[-1])
             self._invalidate(p)
             await p.output.stop()
@@ -309,7 +340,7 @@ class MusicPlayerService:
 
     async def seek(self, guild_id, position):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             if not p.queue.current:
                 raise ValueError("Não há faixa em reprodução.")
             p.progress.seek(position, self._now())
@@ -319,7 +350,7 @@ class MusicPlayerService:
         if not isinstance(volume, int) or not 0 <= volume <= 100:
             raise ValueError("O volume deve estar entre 0 e 100.")
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             position = p.progress.at(self._now())
             p.volume = volume
             if p.queue.current:
@@ -329,7 +360,7 @@ class MusicPlayerService:
 
     async def remove(self, guild_id, position):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             track = p.queue.remove(position)
             await self.cache.unpin(track)
             self._prefetch(p)
@@ -338,14 +369,14 @@ class MusicPlayerService:
 
     async def move(self, guild_id, source, destination):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             p.queue.move(source, destination)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
 
     async def shuffle(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             # Fisher-Yates using the existing small RandomProvider port.
             for i in range(len(p.queue.upcoming) - 1, 0, -1):
                 j = self.random.choice(range(i + 1))
@@ -355,7 +386,7 @@ class MusicPlayerService:
 
     async def clear(self, guild_id):
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._require_player(guild_id)
             for track in p.queue.clear():
                 await self.cache.unpin(track)
             self._prefetch(p)
@@ -363,14 +394,16 @@ class MusicPlayerService:
 
     async def set_loop(self, guild_id, mode):
         async with self._lock(guild_id):
-            self._players[guild_id].queue.loop = LoopMode(mode)
+            self._require_player(guild_id).queue.loop = LoopMode(mode)
             self._notify("state_changed", guild_id)
 
     async def set_listeners(self, guild_id, count):
         if count < 0:
             raise ValueError("Número de ouvintes inválido.")
         async with self._lock(guild_id):
-            p = self._players[guild_id]
+            p = self._players.get(guild_id)
+            if p is None:
+                return
             p.listeners = count
             self._timer(guild_id, p)
 
@@ -393,17 +426,19 @@ class MusicPlayerService:
 
     async def stop(self, guild_id):
         async with self._lock(guild_id):
+            p = self._require_player(guild_id)
+            await self._remove_player(guild_id, p)
+
+    async def disconnect(self, guild_id):
+        async with self._lock(guild_id):
             p = self._players.get(guild_id)
             if p:
                 await self._remove_player(guild_id, p)
 
-    async def disconnect(self, guild_id):
-        await self.stop(guild_id)
-
     async def shutdown(self):
         self._closed = True
         for guild_id in list(self._players):
-            await self.stop(guild_id)
+            await self.disconnect(guild_id)
         tasks = list(self._tasks)
         for task in tasks:
             task.cancel()

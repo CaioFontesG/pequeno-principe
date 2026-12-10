@@ -98,13 +98,11 @@ class YTDLPResolver:
         if not extractor or not identifier:
             raise MusicError("O resultado não contém identificador de faixa válido.")
         thumbnails = entry.get("thumbnails") or []
-        thumbnail = entry.get("thumbnail") or next(
-            (
-                t.get("url", "")
-                for t in reversed(thumbnails)
-                if isinstance(t, dict) and t.get("url")
-            ),
-            "",
+        candidates = [t for t in thumbnails if isinstance(t, dict) and t.get("url")]
+        thumbnail = (
+            max(candidates, key=lambda t: (t.get("width") or 0) * (t.get("height") or 0))["url"]
+            if candidates
+            else entry.get("thumbnail") or ""
         )
         return Track(
             entry.get("title") or "Sem título",
