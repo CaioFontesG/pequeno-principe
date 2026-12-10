@@ -14,6 +14,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 - `/avancar tempo` busca uma posição na faixa; `/cache` mostra e permite limpar o cache, com confirmação e permissão Gerenciar servidor.
 - `/autoresposta adicionar`, `/autoresposta remover` e `/autoresposta listar` gerenciam gatilhos; alterações exigem Gerenciar servidor. Há limite de 50 por servidor e intervalo de 30 segundos por canal e gatilho.
 - `/quemdisse` sorteia uma frase antiga deste canal. Acertos rendem 10 moedas, com intervalo de 60 segundos e até 10 prêmios por dia por pessoa no fuso configurado; o autor não ganha pela própria frase.
+- `/comprar apelido usuario apelido` compra, com confirmação, um apelido para alguém por 24 horas; o apelido anterior é restaurado se ainda estiver em uso.
 
 ## Arquitetura
 
@@ -36,10 +37,10 @@ flowchart LR
 ## App no Discord
 
 1. Crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), abra **Bot**, crie o token e guarde-o em segredo. Ative os intents privilegiados **Message Content** e **Server Members**.
-2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions, Send Polls e Manage Roles (Gerenciar cargos). O inteiro correspondente é `562950225087552`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
+2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions, Send Polls, Manage Roles (Gerenciar cargos) e Manage Nicknames (Gerenciar apelidos). O inteiro correspondente é `562950359305280`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
 3. Após iniciar, aguarde a sincronização e use `/configurar canal` para definir os canais desejados e `/configurar ver` para conferi-los. Para música, permita conectar e falar no canal de voz; recomenda-se bitrate de 96 kbps quando disponível.
 
-Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562950225087552`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
+Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562950359305280`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
 
 ## Executar localmente
 

@@ -36,7 +36,17 @@ def validate_role_name(value: str) -> str:
     return value
 
 
+def validate_nickname(value: str) -> str:
+    value = value.strip()
+    if not 1 <= len(value) <= 32 or "@" in value:
+        raise ValueError("Escolha um apelido de 1 a 32 caracteres, sem menções.")
+    return value
+
+
 ITEMS = {
+    "apelido": ShopItem(
+        "apelido", "Apelido por 24 horas", 500, "Escolha um apelido temporário para alguém."
+    ),
     "cor": ShopItem("cor", "Cargo de cor", 500, "Escolha uma cor hexadecimal para seu cargo."),
     "titulo": ShopItem("titulo", "Cargo de título", 500, "Escolha um nome para seu cargo."),
 }

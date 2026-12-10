@@ -3,7 +3,52 @@ import contextlib
 import discord
 
 from pequeno_principe.domain.shop import normalize_name
-from pequeno_principe.ports.shop import ShopRequest
+from pequeno_principe.ports.shop import NicknameUnavailable, ShopRequest
+
+
+class DiscordNicknameManager:
+    def __init__(self, bot):
+        self.bot = bot
+
+    async def _member(self, guild_id, user_id):
+        guild = self.bot.get_guild(guild_id)
+        if guild is None:
+            raise NicknameUnavailable("Servidor indisponível")
+        try:
+            member = await guild.fetch_member(user_id)
+        except (discord.NotFound, discord.Forbidden) as error:
+            raise NicknameUnavailable("Membro indisponível") from error
+        me = guild.me
+        if (
+            me is None
+            or not me.guild_permissions.manage_nicknames
+            or member.bot
+            or member.id == guild.owner_id
+            or member.top_role >= me.top_role
+        ):
+            raise NicknameUnavailable("Sem permissão para alterar o apelido")
+        return member
+
+    async def check(self, guild_id, user_id):
+        try:
+            return (await self._member(guild_id, user_id)).nick
+        except NicknameUnavailable as error:
+            raise ValueError(
+                "Não consigo mudar o apelido dessa pessoa. Confira se ela não é bot ou dona "
+                "do servidor, se meu cargo está acima do dela e se tenho Gerenciar apelidos."
+            ) from error
+
+    async def apply(self, guild_id, user_id, nickname):
+        member = await self._member(guild_id, user_id)
+        await member.edit(nick=nickname, reason="Compra de apelido temporário")
+
+    async def restore(self, record):
+        member = await self._member(record.guild_id, record.user_id)
+        if member.nick == record.new_nick:
+            try:
+                await member.edit(nick=record.previous_nick, reason="Fim do apelido temporário")
+            except (discord.Forbidden, discord.NotFound) as error:
+                raise NicknameUnavailable("Não é possível restaurar o apelido") from error
 
 
 class DiscordRoleManager:

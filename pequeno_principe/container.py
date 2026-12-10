@@ -15,7 +15,7 @@ from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.shop import SQLiteShopRepository
-from pequeno_principe.infra.shop_discord import DiscordRoleManager
+from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.betting import BettingService
@@ -78,7 +78,11 @@ class Container:
     def create_bot(self) -> PrinceBot:
         bot = PrinceBot(self)
         self.shop = ShopService(
-            SQLiteShopRepository(self.database), self.wallet, DiscordRoleManager(bot)
+            SQLiteShopRepository(self.database),
+            self.wallet,
+            DiscordRoleManager(bot),
+            DiscordNicknameManager(bot),
+            self.clock,
         )
         return bot
 
