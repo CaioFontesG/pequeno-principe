@@ -26,3 +26,16 @@ class ChannelGames:
         if key in self.games and self.games[key][1] is game:
             del self.games[key]
         return game.finish()
+
+    def get(self, guild_id: int, channel_id: int):
+        key = (guild_id, channel_id)
+        entry = self.games.get(key)
+        if entry and entry[0] <= time.monotonic():
+            self.finish(guild_id, channel_id, entry[1])
+            return None
+        return entry[1] if entry else None
+
+    def touch(self, guild_id: int, channel_id: int, game: ChannelGame, duration: float):
+        key = (guild_id, channel_id)
+        if self.get(guild_id, channel_id) is game:
+            self.games[key] = (time.monotonic() + duration, game)

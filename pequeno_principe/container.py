@@ -20,6 +20,8 @@ from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordR
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
+from pequeno_principe.infra.word_games import SQLiteWordRewards
+from pequeno_principe.infra.word_lists import load_words
 from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.channel_games import ChannelGames
 from pequeno_principe.services.duel_games import DuelGames
@@ -34,6 +36,7 @@ from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.sync import CommandSyncService
 from pequeno_principe.services.trivia import TriviaService
 from pequeno_principe.services.wallet import WalletService
+from pequeno_principe.services.word_games import WordGames
 
 
 class Container:
@@ -54,6 +57,14 @@ class Container:
         self.channel_games = ChannelGames()
         self.trivia = TriviaService(
             SQLiteTrivia(self.database), self.channel_games, self.clock, settings.timezone
+        )
+        self.word_games = WordGames(
+            self.channel_games,
+            SQLiteWordRewards(self.database),
+            load_words(),
+            self.clock,
+            settings.timezone,
+            self.random,
         )
         self.fun = FunService(SQLiteQuotes(self.database), self.random)
         self.fun_extra = FunExtraService(
