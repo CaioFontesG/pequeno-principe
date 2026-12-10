@@ -173,8 +173,13 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "perfil",
             "ranking",
             "pix",
+            "aposta",
         }
         group = bot.tree.get_command("autoresposta")
+        assert {command.name for command in bot.tree.get_command("aposta").commands} == {
+            "criar",
+            "lista",
+        }
         assert {command.name for command in group.commands} == {"adicionar", "remover", "listar"}
         config = bot.tree.get_command("configurar")
         assert config.default_permissions.manage_guild

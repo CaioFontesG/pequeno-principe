@@ -57,31 +57,40 @@ class SQLiteWalletRepository:
         self, guild_id: int, escrow_id: str, user_id: int, amount: int, reason: str
     ) -> None:
         async with self.database.transaction() as db:
-            await self._change(db, guild_id, user_id, -amount, reason)
-            await db.execute(
-                "INSERT INTO wallet_escrows VALUES (?, ?, ?, ?) "
-                "ON CONFLICT (guild_id, escrow_id, user_id) DO UPDATE SET amount = amount + ? "
-                "WHERE amount <= 9223372036854775807 - ?",
-                (guild_id, escrow_id, user_id, amount, amount, amount),
-            )
-            async with db.execute("SELECT changes()") as cursor:
-                if (await cursor.fetchone())[0] != 1:
-                    raise ValueError("Reserva máxima excedida.")
+            await self.reserve_in(db, guild_id, escrow_id, user_id, amount, reason)
+
+    @classmethod
+    async def reserve_in(cls, db, guild_id, escrow_id, user_id, amount, reason):
+        await cls._change(db, guild_id, user_id, -amount, reason)
+        await db.execute(
+            "INSERT INTO wallet_escrows VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (guild_id, escrow_id, user_id) DO UPDATE SET amount = amount + ? "
+            "WHERE amount <= 9223372036854775807 - ?",
+            (guild_id, escrow_id, user_id, amount, amount, amount),
+        )
+        async with db.execute("SELECT changes()") as cursor:
+            if (await cursor.fetchone())[0] != 1:
+                raise ValueError("Reserva máxima excedida.")
 
     async def settle(
         self, guild_id: int, escrow_id: str, payouts: dict[int, int], reason: str
     ) -> None:
         async with self.database.transaction() as db:
-            async with db.execute(
-                "SELECT amount FROM wallet_escrows WHERE guild_id = ? AND escrow_id = ?",
-                (guild_id, escrow_id),
-            ) as cursor:
-                rows = await cursor.fetchall()
-            if not rows or sum(row[0] for row in rows) != sum(payouts.values()):
-                raise ValueError("A liquidação deve distribuir toda a reserva.")
-            for user_id, amount in payouts.items():
-                await self._change(db, guild_id, user_id, amount, reason)
-            await db.execute(
-                "DELETE FROM wallet_escrows WHERE guild_id = ? AND escrow_id = ?",
-                (guild_id, escrow_id),
-            )
+            await self.settle_in(db, guild_id, escrow_id, payouts, reason)
+
+    @classmethod
+    async def settle_in(cls, db, guild_id, escrow_id, payouts, reason):
+        async with db.execute(
+            "SELECT amount FROM wallet_escrows WHERE guild_id = ? AND escrow_id = ?",
+            (guild_id, escrow_id),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        if not rows or sum(row[0] for row in rows) != sum(payouts.values()):
+            raise ValueError("A liquidação deve distribuir toda a reserva.")
+        for user_id, amount in payouts.items():
+            if amount:
+                await cls._change(db, guild_id, user_id, amount, reason)
+        await db.execute(
+            "DELETE FROM wallet_escrows WHERE guild_id = ? AND escrow_id = ?",
+            (guild_id, escrow_id),
+        )

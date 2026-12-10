@@ -126,3 +126,6 @@ Reaja com 📌 para guardar frases e use `/quote`, `/quoteremover`, `/sortear`, 
 # Economia
 
 Use `/daily`, `/saldo`, `/perfil`, `/ranking` e `/pix` para acompanhar e trocar moedas. Mensagens rendem 10 XP e 2 moedas por minuto; cada minuto elegível em call rende 2 XP e 1 moeda. O daily começa em 100 moedas e aumenta 10 por dia consecutivo, até um bônus de 70. A semana começa na segunda-feira e os dias seguem `TIMEZONE`.
+# Apostas entre amigos
+
+Use `/aposta criar` para abrir uma aposta com dois lados e `/aposta lista` para encontrar as abertas. Os botões permitem apostar, fechar, resolver ou cancelar com reembolso; o pote é distribuído entre os vencedores, ou devolvido se não houver vencedores.
