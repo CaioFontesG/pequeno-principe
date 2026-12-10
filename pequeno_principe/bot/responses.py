@@ -16,10 +16,16 @@ async def respond(
         return
     try:
         if interaction.response.is_done():
-            await interaction.followup.send(embed=embed(message, title=title), ephemeral=ephemeral)
+            await interaction.followup.send(
+                embed=embed(message, title=title),
+                ephemeral=ephemeral,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         else:
             await interaction.response.send_message(
-                embed=embed(message, title=title), ephemeral=ephemeral
+                embed=embed(message, title=title),
+                ephemeral=ephemeral,
+                allowed_mentions=discord.AllowedMentions.none(),
             )
     except discord.NotFound, discord.HTTPException:
         return

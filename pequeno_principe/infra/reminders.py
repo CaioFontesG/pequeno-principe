@@ -47,7 +47,10 @@ class SQLiteReminders:
     async def next_due(self):
         async with (
             self.database.connection() as db,
-            db.execute("SELECT MIN(due_at) FROM reminders") as cursor,
+            db.execute(
+                "SELECT MIN(COALESCE(r.retry_at, m.due_at)) FROM reminders m "
+                "LEFT JOIN reminder_retries r ON r.reminder_id=m.id"
+            ) as cursor,
         ):
             row = await cursor.fetchone()
             return datetime.fromisoformat(row[0]) if row[0] else None
@@ -56,8 +59,26 @@ class SQLiteReminders:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT * FROM reminders WHERE due_at<=? ORDER BY due_at LIMIT 100",
+                "SELECT m.* FROM reminders m LEFT JOIN reminder_retries r ON r.reminder_id=m.id "
+                "WHERE COALESCE(r.retry_at, m.due_at)<=? "
+                "ORDER BY COALESCE(r.retry_at, m.due_at) LIMIT 100",
                 (now.isoformat(),),
             ) as cursor,
         ):
             return [reminder(row) for row in await cursor.fetchall()]
+
+    async def retry(self, guild_id, reminder_id, retry_at, limit):
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO reminder_retries(reminder_id,attempts,retry_at) "
+                "SELECT id,1,? FROM reminders WHERE id=? AND guild_id=? "
+                "ON CONFLICT(reminder_id) DO UPDATE SET attempts=attempts+1, "
+                "retry_at=excluded.retry_at",
+                (retry_at.isoformat(), reminder_id, guild_id),
+            )
+            cursor = await db.execute(
+                "DELETE FROM reminders WHERE id=? AND guild_id=? AND "
+                "(SELECT attempts FROM reminder_retries WHERE reminder_id=?)>=?",
+                (reminder_id, guild_id, reminder_id, limit),
+            )
+            return bool(cursor.rowcount)

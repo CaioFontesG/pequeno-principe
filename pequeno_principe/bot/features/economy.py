@@ -127,15 +127,18 @@ class Economy(commands.Cog):
     @tasks.loop(seconds=60)
     async def flush_loop(self):
         try:
-            async with self.voice_lock:
-                if self.connected:
-                    await self.checkpoint(datetime.now(UTC))
-                ups = await self.service.flush()
+            await self.flush_and_notify(datetime.now(UTC))
         except Exception:
             logger.exception(
                 "Falha no processamento periódico da economia; nova tentativa em breve"
             )
             return
+
+    async def flush_and_notify(self, now, guild_id=None):
+        async with self.voice_lock:
+            if self.connected:
+                await self.checkpoint(now, guild_id)
+            ups = await self.service.flush()
         for guild_id, user_id, new_level in ups:
             guild = self.bot.get_guild(guild_id)
             member = guild.get_member(user_id) if guild else None

@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -42,14 +40,11 @@ class Stats(commands.Cog):
     )
 
     def __init__(self, bot, container):
-        self.bot, self.service = bot, container.stats
+        self.bot, self.service, self.clock = bot, container.stats, container.clock
 
     async def flush(self, guild_id):
         economy = self.bot.get_cog("Economy")
-        async with economy.voice_lock:
-            if economy.connected:
-                await economy.checkpoint(datetime.now(UTC), guild_id)
-            await economy.service.flush()
+        await economy.flush_and_notify(self.clock.now(), guild_id)
 
     def tops(self, guild, tops):
         sections = []
@@ -72,13 +67,13 @@ class Stats(commands.Cog):
         return "\n\n".join(sections)
 
     async def show(self, interaction, member, period):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(thinking=True)
         await self.flush(interaction.guild_id)
         total, tops, person = await self.service.stats(
             interaction.guild_id,
             member.id if member else None,
             period.value if period else "30",
-            datetime.now(UTC),
+            self.clock.now(),
         )
         label = period.name if period else "30 dias"
         if member:
@@ -101,6 +96,7 @@ class Stats(commands.Cog):
             f"{intro}\n\n{self.tops(interaction.guild, tops)}\n\n"
             "Contagem desde que entrei no servidor.",
             title=title,
+            ephemeral=False,
         )
 
     @stats_group.command(name="usuario", description="Veja as estatísticas de uma pessoa")
@@ -128,9 +124,9 @@ class Stats(commands.Cog):
         ano: app_commands.Range[int, 1, 9999] | None = None,
         usuario: discord.Member | None = None,
     ):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(thinking=True)
         await self.flush(interaction.guild_id)
-        year = ano or datetime.now(UTC).astimezone(self.service.timezone).year
+        year = ano or self.clock.now().astimezone(self.service.timezone).year
         member = usuario or interaction.user
         (_, _, person), highlights, quotes = await self.service.wrapped(
             interaction.guild_id, member.id, year
@@ -151,6 +147,7 @@ class Stats(commands.Cog):
             "Dia e mês mais ativos consideram mensagens e, em caso de empate, tempo em call. "
             "A contagem começa quando entrei no servidor.",
             title=f"✨ Wrapped {year} • {member.display_name}"[:256],
+            ephemeral=False,
         )
 
 

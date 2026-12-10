@@ -100,3 +100,56 @@ async def test_delivery_fallback_and_welcome(tmp_path):
     await cog.run_due()
     assert len(dm.sent) == 1
     await db.close()
+
+
+async def test_failures_are_isolated_and_bounded(tmp_path):
+    from types import SimpleNamespace
+
+    from discord import HTTPException
+
+    class Clock:
+        current = datetime(2026, 1, 1, tzinfo=UTC)
+
+        def now(self):
+            return self.current
+
+    class Destination:
+        guild = SimpleNamespace(id=1)
+
+        def __init__(self, status):
+            self.status = status
+            self.sent = 0
+
+        async def send(self, *args, **kwargs):
+            if self.status:
+                response = SimpleNamespace(status=self.status, reason="error")
+                error = Forbidden if self.status == 403 else HTTPException
+                raise error(response, "error")
+            self.sent += 1
+
+    clock = Clock()
+    db = Database(tmp_path / "retry.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteReminders(db)
+        temporary, permanent, good = Destination(500), Destination(403), Destination(0)
+        bot = SimpleNamespace(
+            get_channel=lambda cid: {1: temporary, 2: permanent, 3: good}[cid],
+            get_user=lambda uid: {1: temporary, 2: permanent}[uid],
+        )
+        for number in (1, 2, 3):
+            await repo.create(1, number, number, "teste", clock.now(), 20)
+        cog = Reminders(bot, SimpleNamespace(reminders=ReminderService(repo, clock), clock=clock))
+        await cog.run_due()
+        assert good.sent == 1
+        assert not await repo.list(1, 2)
+        assert await repo.next_due() == clock.now() + timedelta(minutes=5)
+        assert not await repo.due(clock.now())
+        for _ in range(4):
+            clock.current += timedelta(minutes=5)
+            await cog.run_due()
+        assert not await repo.list(1, 1)
+        assert await repo.next_due() is None
+    finally:
+        await db.close()

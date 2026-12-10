@@ -9,6 +9,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 ## Funcionalidades e comandos
 
 - `/stats usuario [usuario] [periodo]`, `/stats servidor [periodo]` e `/wrapped [ano] [usuario]` mostram atividade registrada desde a entrada do bot; o wrapped conta quotes atualmente salvas em todo o histórico.
+- Estatísticas e retrospectivas são públicas; lembretes com falha temporária são tentados novamente individualmente até cinco falhas, e entregas impossíveis são descartadas.
 
 - `/jogo seguir nome`, `/jogo deixar nome`, `/jogo bora nome [mensagem]` e `/jogo lista` ajudam a reunir jogadores. Cada jogo aceita até 100 seguidores, cada servidor até 100 jogos, e os chamados têm intervalo de 10 minutos por jogo e por pessoa.
 

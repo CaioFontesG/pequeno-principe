@@ -43,14 +43,14 @@ class CancelConfirmation(discord.ui.View):
         )
 
 
-@app_commands.guild_only()
-class Reminders(
-    commands.GroupCog, group_name="lembrete", group_description="Cuide dos seus lembretes"
-):
+class Reminders(commands.Cog):
+    reminder_group = app_commands.Group(
+        name="lembrete", description="Cuide dos seus lembretes", guild_only=True
+    )
+
     def __init__(self, bot, container):
         self.bot, self.container = bot, container
         self.service = container.reminders
-        self.retry_at = None
         self.scheduler = Scheduler(container.clock, self.next_due, self.run_due)
         self.task = None
 
@@ -66,11 +66,9 @@ class Reminders(
                 await self.task
 
     async def next_due(self):
-        due = await self.service.repository.next_due()
-        return max(due, self.retry_at) if due and self.retry_at else due
+        return await self.service.repository.next_due()
 
     async def run_due(self):
-        failed = False
         for item in await self.service.repository.due(self.container.clock.now()):
             mentions = discord.AllowedMentions(
                 everyone=False,
@@ -89,7 +87,7 @@ class Reminders(
                     embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
                     allowed_mentions=mentions,
                 )
-            except discord.HTTPException, ValueError, AttributeError:
+            except (discord.HTTPException, ValueError, AttributeError) as channel_error:
                 try:
                     user = self.bot.get_user(item.user_id) or await self.bot.fetch_user(
                         item.user_id
@@ -98,12 +96,25 @@ class Reminders(
                         embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
-                except discord.HTTPException:
-                    failed = True
-                    logger.warning("Não foi possível entregar o lembrete %s", item.id)
+                except discord.HTTPException as dm_error:
+                    permanent = (discord.Forbidden, discord.NotFound, ValueError, AttributeError)
+                    if isinstance(channel_error, permanent) and isinstance(
+                        dm_error, (discord.Forbidden, discord.NotFound)
+                    ):
+                        await self.service.repository.cancel(item.guild_id, item.user_id, item.id)
+                        logger.warning("Lembrete %s removido: entrega impossível", item.id)
+                    else:
+                        removed = await self.service.repository.retry(
+                            item.guild_id,
+                            item.id,
+                            self.container.clock.now() + timedelta(minutes=5),
+                            5,
+                        )
+                        logger.warning(
+                            "Falha temporária no lembrete %s; removido=%s", item.id, removed
+                        )
                     continue
             await self.service.repository.cancel(item.guild_id, item.user_id, item.id)
-        self.retry_at = self.container.clock.now() + timedelta(minutes=5) if failed else None
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
@@ -126,7 +137,7 @@ class Reminders(
             except discord.HTTPException:
                 logger.warning("Não foi possível dar boas-vindas no servidor %s", member.guild.id)
 
-    @app_commands.command(name="cancelar", description="Cancele um dos seus lembretes")
+    @reminder_group.command(name="cancelar", description="Cancele um dos seus lembretes")
     async def cancel(self, interaction: discord.Interaction, lembrete: str):
         await interaction.response.defer(ephemeral=True)
         items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
@@ -181,11 +192,4 @@ class Reminders(
 
 
 async def setup(bot, container):
-    cog = Reminders(bot, container)
-    await bot.add_cog(cog)
-    # These two commands are top-level rather than members of the reminder group.
-    for name in ("lembrar", "lembretes"):
-        command = cog.__cog_app_commands_group__.get_command(name)
-        cog.__cog_app_commands_group__.remove_command(name)
-        command.parent = None
-        bot.tree.add_command(command)
+    await bot.add_cog(Reminders(bot, container))

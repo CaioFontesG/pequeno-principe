@@ -1,10 +1,36 @@
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
+from pequeno_principe.bot.features.economy import Economy
+from pequeno_principe.bot.features.stats import Stats
 from pequeno_principe.domain.stats import highlights, start_day
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.stats import SQLiteStats
 from pequeno_principe.services.stats import StatsService
+
+
+async def test_stats_flush_checkpoints_and_announces_level():
+    import asyncio
+
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    member = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(name="Planeta", get_member=lambda _: member)
+    economy = Economy.__new__(Economy)
+    economy.bot = SimpleNamespace(get_guild=lambda _: guild)
+    economy.voice_lock = asyncio.Lock()
+    economy.connected = True
+    economy.checkpoint = AsyncMock()
+    economy.service = SimpleNamespace(flush=AsyncMock(return_value=[(1, 2, 3)]))
+    stats = Stats(
+        SimpleNamespace(get_cog=lambda _: economy),
+        SimpleNamespace(stats=None, clock=SimpleNamespace(now=lambda: now)),
+    )
+    await stats.flush(1)
+    economy.checkpoint.assert_awaited_once_with(now, 1)
+    member.send.assert_awaited_once()
+    assert member.send.await_args.kwargs["allowed_mentions"].users is False
 
 
 def test_periods_and_streak():
