@@ -1,6 +1,7 @@
 param(
     [string]$SshHost = 'vps-razao',
-    [string]$RemoteDir = '/home/caio/pequeno-principe'
+    [string]$RemoteDir = '/home/caio/pequeno-principe',
+    [ValidateSet('ghcr', 'ssh')][string]$Transport = 'ghcr'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -26,9 +27,16 @@ $localTar = Join-Path ([System.IO.Path]::GetTempPath()) ("pequeno-principe-" + [
 $localGzip = "$localTar.gz"
 $remoteTar = "$RemoteDir/image-$tag.tar.gz"
 try {
-    docker build --platform linux/amd64 -t "pequeno-principe:$tag" -t 'pequeno-principe:latest' .
+    $env:BUILDX_NO_DEFAULT_ATTESTATIONS = '1'
+    docker build --platform linux/amd64 --provenance=false -t "ghcr.io/caiofontesg/pequeno-principe:$tag" -t 'ghcr.io/caiofontesg/pequeno-principe:latest' .
     if ($LASTEXITCODE -ne 0) { throw 'Docker build failed.' }
-    docker save -o $localTar "pequeno-principe:$tag" 'pequeno-principe:latest'
+    if ($Transport -eq 'ghcr') {
+        foreach ($imageTag in @($tag, 'latest')) {
+            docker push "ghcr.io/caiofontesg/pequeno-principe:$imageTag"
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar a imagem. Confira login e permissões. Execute:`ngh auth refresh -s write:packages`ngh auth token | docker login ghcr.io -u CaioFontesG --password-stdin" }
+        }
+    } else {
+    docker save -o $localTar "ghcr.io/caiofontesg/pequeno-principe:$tag" 'ghcr.io/caiofontesg/pequeno-principe:latest'
     if ($LASTEXITCODE -ne 0) { throw 'Docker save failed.' }
     $inputFile = [IO.File]::OpenRead($localTar)
     try {
@@ -39,6 +47,7 @@ try {
         } finally { $outputFile.Dispose() }
     } finally { $inputFile.Dispose() }
     Write-Host ("Imagem compactada: {0:N2} MiB" -f ((Get-Item -LiteralPath $localGzip).Length / 1MB))
+    }
     ssh $SshHost mkdir -p $RemoteDir
     if ($LASTEXITCODE -ne 0) { throw 'Remote directory creation failed.' }
     scp scripts/remote/setup.sh "${SshHost}:$RemoteDir/setup.sh"
@@ -53,8 +62,10 @@ try {
         scp $file "${SshHost}:$RemoteDir/$file"
         if ($LASTEXITCODE -ne 0) { throw "Compose transfer failed: $file" }
     }
-    scp $localGzip "${SshHost}:$remoteTar"
-    if ($LASTEXITCODE -ne 0) { throw 'Image transfer failed.' }
+    if ($Transport -eq 'ssh') {
+        scp $localGzip "${SshHost}:$remoteTar"
+        if ($LASTEXITCODE -ne 0) { throw 'Image transfer failed.' }
+    }
     scp .env "${SshHost}:$RemoteDir/.env.new"
     if ($LASTEXITCODE -ne 0) { throw 'Environment transfer failed.' }
     $cookies = 'no'
@@ -63,7 +74,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Cookies transfer failed.' }
         $cookies = 'yes'
     }
-    ssh $SshHost sh "$RemoteDir/deploy.sh" $RemoteDir $tag $cookies
+    ssh $SshHost sh "$RemoteDir/deploy.sh" $RemoteDir $tag $cookies $Transport
     if ($LASTEXITCODE -ne 0) { throw 'Remote deploy failed.' }
 } finally {
     Remove-Item -LiteralPath $localTar, $localGzip -Force -ErrorAction SilentlyContinue

@@ -1,7 +1,7 @@
 name: pequeno-principe
 services:
   bot:
-    image: pequeno-principe:${IMAGE_TAG:-latest}
+    image: ghcr.io/caiofontesg/pequeno-principe:${IMAGE_TAG:-latest}
     env_file: .env
     environment:
       DATABASE_PATH: /data/pequeno_principe.db

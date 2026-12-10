@@ -7,6 +7,7 @@ RUN poetry check --lock && poetry install --only main --no-root --no-directory
 RUN rm -f /app/.venv/lib/python*/site-packages/imageio_ffmpeg/binaries/ffmpeg-*
 
 FROM python:3.14-slim
+LABEL org.opencontainers.image.source="https://github.com/CaioFontesG/pequeno-principe"
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends libopus0 ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
