@@ -1,6 +1,7 @@
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.config import Settings
 from pequeno_principe.infra.betting import SQLiteBettingRepository
+from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.duel_games import SQLiteGameEscrows
 from pequeno_principe.infra.economy import SQLiteEconomyRepository
@@ -23,6 +24,7 @@ from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.infra.word_games import SQLiteWordRewards
 from pequeno_principe.infra.word_lists import load_words
 from pequeno_principe.services.betting import BettingService
+from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
 from pequeno_principe.services.duel_games import DuelGames
 from pequeno_principe.services.economy import EconomyService
@@ -52,6 +54,9 @@ class Container:
         )
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
+        self.birthdays = BirthdayService(
+            SQLiteBirthdays(self.database), self.clock, settings.timezone
+        )
         self.random: SystemRandomProvider = SystemRandomProvider()
         self.duel_games = DuelGames(SQLiteGameEscrows(self.database), self.random)
         self.channel_games = ChannelGames()

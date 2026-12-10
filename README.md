@@ -10,6 +10,7 @@ Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 
 - `/ping` testa a resposta e `/ajuda` apresenta os comandos disponíveis.
 - `/configurar canal` define um canal de quotes, boas-vindas ou anúncios; `/configurar ver` mostra os canais. A configuração exige Gerenciar servidor.
+- `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista` e `/aniversario proximos` cuidam das datas; cadastrar outra pessoa exige Gerenciar servidor. Às 9h no fuso configurado há anúncio e presente de 100 moedas; 29/02 é celebrado em 28/02 nos anos comuns.
 - `/tocar busca` procura música ou adiciona uma playlist; aceita busca, links compatíveis do YouTube e SoundCloud e faixas do Spotify. A busca tem autocomplete.
 - `/pular`, `/voltar`, `/pausar`, `/continuar` e `/parar` controlam a reprodução.
 - `/fila` exibe as próximas faixas; `/tocando` atualiza o painel interativo.
@@ -42,10 +43,10 @@ flowchart LR
 ## App no Discord
 
 1. Crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), abra **Bot**, crie o token e guarde-o em segredo. Ative os intents privilegiados **Message Content** e **Server Members**.
-2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak, Add Reactions, Send Polls, Manage Roles (Gerenciar cargos) e Manage Nicknames (Gerenciar apelidos). O inteiro correspondente é `562950359305280`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
+2. Em OAuth2 URL Generator, selecione os scopes `bot` e `applications.commands`. Permissões: View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Mention Everyone, Use External Emojis, Connect, Speak, Use Voice Activity, Add Reactions, Send Messages in Threads, Send Polls, Manage Roles e Manage Nicknames. O inteiro correspondente é `563225271192640`. Use a URL gerada para convidar o bot ao servidor. Posicione o cargo do bot acima dos cargos que ele gerenciará; a cor só aparece quando o cargo de cor fica acima dos outros cargos coloridos da pessoa.
 3. Após iniciar, aguarde a sincronização e use `/configurar canal` para definir os canais desejados e `/configurar ver` para conferi-los. Para música, permita conectar e falar no canal de voz; recomenda-se bitrate de 96 kbps quando disponível.
 
-Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=562950359305280`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
+Também é possível abrir `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot%20applications.commands&permissions=563225271192640`, substituindo `SEU_CLIENT_ID` pelo Application ID da aplicação.
 
 ## Executar localmente
 

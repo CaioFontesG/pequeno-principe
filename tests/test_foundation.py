@@ -143,6 +143,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "ping",
             "ajuda",
             "configurar",
+            "aniversario",
             "tocar",
             "pular",
             "voltar",
@@ -185,6 +186,12 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "desistir",
         }
         group = bot.tree.get_command("autoresposta")
+        assert {command.name for command in bot.tree.get_command("aniversario").commands} == {
+            "definir",
+            "remover",
+            "lista",
+            "proximos",
+        }
         assert {command.name for command in bot.tree.get_command("trivia").commands} == {
             "jogar",
             "adicionar",
