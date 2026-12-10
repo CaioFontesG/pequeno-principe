@@ -49,6 +49,7 @@ class Challenge(discord.ui.View):
         if interaction.user.id != self.second:
             return await respond(interaction, "Só a pessoa desafiada pode aceitar.")
         await interaction.response.defer()
+        self.message = interaction.message
         async with self.lock:
             if self.done or self.started:
                 return
@@ -78,6 +79,7 @@ class Challenge(discord.ui.View):
         if interaction.user.id != self.second:
             return await respond(interaction, "Só a pessoa desafiada pode recusar.")
         await interaction.response.defer()
+        self.message = interaction.message
         async with self.lock:
             if not self.done and not self.started:
                 await self.finish(None, "Desafio recusado. Fica para a próxima! ✨")
@@ -110,6 +112,7 @@ class Challenge(discord.ui.View):
                 except ValueError as exc:
                     return await respond(interaction, str(exc))
                 await interaction.response.defer()
+                self.message = interaction.message
                 self.board = board
                 result = board.result()
                 if result is not None:
@@ -142,15 +145,19 @@ class DuelGameCommands(commands.Cog):
             self.service, interaction.guild_id, interaction.user.id, member.id, amount, duel
         )
         await interaction.response.send_message(
+            content=member.mention,
             embed=embed(
                 f"<@{member.id}>, aceita o desafio de <@{interaction.user.id}>?\n"
                 f"🪙 Aposta: {amount} por pessoa. Você tem 2 minutos!",
                 title="⚔️ Duelo" if duel else "🎮 Jogo da velha",
             ),
             view=view,
-            allowed_mentions=discord.AllowedMentions.none(),
+            allowed_mentions=discord.AllowedMentions(
+                users=[member], roles=False, everyone=False, replied_user=False
+            ),
         )
-        view.message = await interaction.original_response()
+        response = await interaction.original_response()
+        view.message = await interaction.channel.fetch_message(response.id)
 
     @app_commands.command(name="velha", description="Desafie alguém para jogar da velha")
     @app_commands.guild_only()

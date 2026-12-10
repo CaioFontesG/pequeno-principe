@@ -2,6 +2,8 @@
 
 Trivia: `/trivia jogar` inicia uma rodada por canal; `/trivia adicionar` e `/trivia remover` gerenciam perguntas do servidor. Acertos rendem 10 moedas, até 10 prêmios diários por pessoa; a própria pergunta não rende prêmio ao autor.
 
+Nos desafios de `/velha` e `/duelo`, só a pessoa desafiada recebe uma notificação; as jogadas seguintes não enviam novos pings.
+
 Bot Discord multisservidor em Python, com música, frases e brincadeiras.
 
 ## Funcionalidades e comandos

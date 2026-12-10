@@ -1,6 +1,6 @@
 import asyncio
 import contextlib
-import random
+import logging
 import time
 
 import discord
@@ -9,9 +9,11 @@ from discord.ext import commands
 
 from pequeno_principe.bot.responses import embed, respond
 
+logger = logging.getLogger(__name__)
+
 
 class TriviaView(discord.ui.View):
-    def __init__(self, service, guild_id, channel_id, game):
+    def __init__(self, service, guild_id, channel_id, game, random):
         super().__init__(timeout=None)
         self.service, self.guild_id, self.channel_id, self.game = (
             service,
@@ -22,8 +24,9 @@ class TriviaView(discord.ui.View):
         self.deadline = time.monotonic() + 60
         self.message = None
         options = list(enumerate(game.question.answers))
-        random.shuffle(options)
-        for index, answer in options:
+        while options:
+            index, answer = random.choice(options)
+            options.remove((index, answer))
             button = discord.ui.Button(label=answer, style=discord.ButtonStyle.primary)
             button.callback = self.callback_for(index)
             self.add_item(button)
@@ -104,6 +107,12 @@ class Trivia(commands.Cog):
 
     def __init__(self, bot, container):
         self.service = container.trivia
+        self.random = container.random
+        self.tasks = set()
+
+    def cog_unload(self):
+        for task in self.tasks:
+            task.cancel()
 
     @trivia.command(name="jogar", description="Comece uma rodada de trivia neste canal")
     async def play(self, interaction: discord.Interaction):
@@ -115,7 +124,9 @@ class Trivia(commands.Cog):
                 "Já existe uma partida neste canal ou o limite de partidas foi atingido.",
                 ephemeral=False,
             )
-        view = TriviaView(self.service, interaction.guild_id, interaction.channel_id, game)
+        view = TriviaView(
+            self.service, interaction.guild_id, interaction.channel_id, game, self.random
+        )
         try:
             view.message = await interaction.followup.send(
                 embed=embed(
@@ -127,15 +138,25 @@ class Trivia(commands.Cog):
                 allowed_mentions=discord.AllowedMentions.none(),
                 wait=True,
             )
-            asyncio.create_task(self.end_round(view))
+            task = asyncio.create_task(self.end_round(view))
+            self.tasks.add(task)
+            task.add_done_callback(self.tasks.discard)
         except Exception:
             self.service.games.finish(interaction.guild_id, interaction.channel_id, game)
             view.stop()
             raise
 
     async def end_round(self, view):
-        await asyncio.sleep(max(0, view.deadline - time.monotonic()))
-        await view.on_timeout()
+        try:
+            await asyncio.sleep(max(0, view.deadline - time.monotonic()))
+            await view.on_timeout()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Falha ao encerrar rodada de trivia")
+        finally:
+            self.service.games.finish(view.guild_id, view.channel_id, view.game)
+            view.stop()
 
     @trivia.command(name="adicionar", description="Adicione uma pergunta deste servidor")
     async def add(

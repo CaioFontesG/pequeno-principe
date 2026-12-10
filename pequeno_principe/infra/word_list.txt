@@ -330,7 +330,6 @@ zebra
 zíper
 abano
 abate
-abeto
 abrir
 acaso
 acesso
@@ -366,11 +365,9 @@ apaga
 apego
 apelo
 apoio
-aquém
 arado
 arame
 arara
-arcas
 arena
 arroz
 artes
@@ -384,7 +381,6 @@ baixa
 baixo
 baile
 baía
-balir
 banco
 bando
 banha
@@ -397,14 +393,10 @@ beira
 beijo
 bela
 belos
-bemol
 bênção
 beber
 berço
-betão
 bicho
-biela
-bilha
 bingo
 bioma
 bisão
@@ -419,9 +411,7 @@ bonde
 bonés
 bônus
 borda
-bordô
 botar
-botim
 brabo
 brasa
 bravo
@@ -504,7 +494,6 @@ dogma
 doido
 dores
 dormir
-dorso
 dose
 dupla
 duras
@@ -545,7 +534,6 @@ fumaça
 fundo
 furar
 furto
-fuzil
 ganho
 gastar
 gatos
@@ -557,7 +545,6 @@ gesto
 girar
 globo
 glória
-golfe
 gosto
 gotas
 graça
@@ -571,7 +558,6 @@ gruta
 guias
 hábil
 hábito
-haste
 herói
 hilário
 honra
@@ -580,12 +566,10 @@ hotel
 humano
 humor
 igual
-ileso
 ímpar
 indo
 índio
 justo
-invés
 irmãs
 irmão
 iscas
@@ -603,7 +587,6 @@ lados
 laços
 largo
 lazer
-leigo
 leite
 lento
 lenha
@@ -636,7 +619,6 @@ metal
 meter
 metro
 miolo
-mirim
 misto
 moeda
 molas
@@ -649,7 +631,6 @@ mudar
 muito
 mural
 museu
-naval
 negros
 nesse
 nível
@@ -734,12 +715,10 @@ razão
 reais
 reino
 renda
-renal
 restar
 resto
 ritmo
 risco
-ritos
 rival
 rocha
 rodas
@@ -771,13 +750,11 @@ sopro
 sorte
 subir
 sucos
-sulco
 super
 suave
-tabua
+tábua
 tacos
 talco
-talha
 tampa
 tanto
 tarde
@@ -790,7 +767,6 @@ tênis
 tensão
 terço
 terra
-teses
 texto
 tigre
 tinta
@@ -821,7 +797,6 @@ turno
 união
 unhas
 usar
-usual
 útil
 vacas
 valor
@@ -850,7 +825,6 @@ vozes
 vulcão
 xale
 xampu
-xisto
 zanga
 zelar
 zeros
