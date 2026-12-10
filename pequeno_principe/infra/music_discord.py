@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import threading
 
 import discord
@@ -9,14 +10,33 @@ from pequeno_principe.infra.music_ffmpeg import ffmpeg_executable
 log = logging.getLogger(__name__)
 
 
+def redact_ffmpeg_diagnostics(text: str) -> str:
+    text = re.sub(r"(?i)\b(?:https?|ftp)://[^\s\"'<>]+", "[URL redigida]", text)
+    text = re.sub(
+        r"(?im)\b(?:cookie|authorization|proxy-authorization|set-cookie)\s*[:=][^\r\n]*",
+        "[cabeçalho redigido]",
+        text,
+    )
+    text = re.sub(
+        r"(?m)^\s*(?!error\s*:|warning\s*:)[\w-]+\s*:[^\r\n]*",
+        "[cabeçalho redigido]",
+        text,
+        flags=re.I,
+    )
+    return re.sub(r"\?[^\s\"'<>]+", "?[redigido]", text)
+
+
 def _drain_ffmpeg_errors(pipe):
-    # Nunca registre o texto bruto: ffmpeg pode incluir URLs assinadas e cookies.
-    total = 0
+    tail = b""
+    truncated = False
     with pipe:
         while chunk := pipe.read(8192):
-            total += len(chunk)
-    if total:
-        log.warning("ffmpeg produziu %s bytes de diagnóstico (conteúdo omitido)", total)
+            truncated |= len(tail) + len(chunk) > 2000
+            tail = (tail + chunk)[-2000:]
+    if truncated:
+        tail = tail.partition(b"\n")[2]
+    if tail:
+        log.warning("ffmpeg: %s", redact_ffmpeg_diagnostics(tail.decode("utf-8", "replace")))
 
 
 class DiscordAudioOutput:
@@ -32,7 +52,7 @@ class DiscordAudioOutput:
             getattr(state, "can_encrypt", None),
             getattr(state, "mode", None),
         )
-        before = "-nostdin -threads 1"
+        before = "-nostdin -threads 1 -loglevel warning"
         if source.lower().startswith(("http://", "https://")):
             before += " -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
         if seek:

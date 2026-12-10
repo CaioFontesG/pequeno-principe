@@ -164,7 +164,10 @@ class YTDLPResolver:
     async def stream_url(self, track):
         if classify(track.url) != LinkKind.TRACK:
             raise MusicError("Link de música inválido.")
-        info = await self.extract(track.url, {"format": "bestaudio/best", "noplaylist": True})
+        info = await self.extract(
+            track.url,
+            {"format": "bestaudio[acodec=opus][ext=webm]/bestaudio/best", "noplaylist": True},
+        )
         self._track(info, track.requester_id)
         url = info.get("url")
         if not url or not url.startswith(("https://", "http://")):

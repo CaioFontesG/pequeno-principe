@@ -3,6 +3,7 @@
 import asyncio
 import ctypes.util
 import importlib.metadata
+import logging
 import tempfile
 import threading
 from pathlib import Path
@@ -16,6 +17,7 @@ from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 
 
 async def main():
+    logging.basicConfig(level=logging.WARNING)
     for package in ("davey", "discord.py", "PyNaCl", "yt-dlp"):
         print(f"{package}: {importlib.metadata.version(package)}", flush=True)
     print(f"has_dave: {discord.voice_client.has_dave}", flush=True)
@@ -44,8 +46,7 @@ async def main():
         async def release(self, size):
             pass
 
-    source = await DownloadTrackLoader(Cache(), StreamTrackLoader(resolver)).load(tracks[0])
-    done = threading.Event()
+    stream = StreamTrackLoader(resolver)
 
     class Voice:
         def __init__(self):
@@ -70,23 +71,33 @@ async def main():
             self.player = discord.player.AudioPlayer(audio, self, after=after)
             self.player.start()
 
-    voice = Voice()
-    errors = []
-
-    def after(error):
-        errors.append(error)
-        done.set()
-
-    await DiscordAudioOutput(voice).play(source, seek=0, volume=50, bitrate=96000, after=after)
     try:
-        assert await asyncio.to_thread(done.wait, 45), "reprodução excedeu 45 segundos"
+        for name, loader in (
+            ("download", DownloadTrackLoader(Cache(), stream)),
+            ("stream", stream),
+        ):
+            source = await loader.load(tracks[0])
+            done = threading.Event()
+            voice = Voice()
+            errors = []
+
+            def after(error, errors=errors, done=done):
+                errors.append(error)
+                done.set()
+
+            await DiscordAudioOutput(voice).play(
+                source, seek=0, volume=50, bitrate=96000, after=after
+            )
+            try:
+                assert await asyncio.to_thread(done.wait, 45), "reprodução excedeu 45 segundos"
+            finally:
+                voice.player.stop()
+                await asyncio.to_thread(voice.player.join, 5)
+            assert errors == [None], f"erro de reprodução: {errors}"
+            assert voice.packets > 0, f"{name}: nenhum pacote de áudio produzido"
+            print(f"{name}: {voice.packets} pacotes de áudio", flush=True)
     finally:
-        voice.player.stop()
-        await asyncio.to_thread(voice.player.join, 5)
         directory.cleanup()
-    assert errors == [None], f"erro de reprodução: {errors}"
-    assert voice.packets > 0, "nenhum pacote de áudio produzido"
-    print(f"Pacotes de áudio: {voice.packets}", flush=True)
 
 
 asyncio.run(main())
