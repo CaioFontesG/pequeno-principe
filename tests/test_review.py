@@ -1,5 +1,6 @@
 import asyncio
 import signal
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -10,6 +11,8 @@ from discord import app_commands
 import main
 from pequeno_principe.bot.channels import resolve_posting_channel
 from pequeno_principe.bot.features.general import help_pages
+from pequeno_principe.config import Settings
+from pequeno_principe.container import Container
 from pequeno_principe.domain.guild_settings import ChannelKind
 from pequeno_principe.infra.database import Database
 
@@ -117,3 +120,58 @@ async def test_channel_falls_back_when_send_is_denied():
     assert await resolve_posting_channel(guild, service, ChannelKind.QUOTES) is fallback
     guild.system_channel = denied
     assert await resolve_posting_channel(guild, service, ChannelKind.QUOTES) is None
+
+
+async def test_shutdown_waits_for_tasks_and_flushes_counters(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "test")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
+    container = Container(Settings.from_env(load_file=False))
+    bot = container.create_bot()
+    await bot.setup_hook()
+    started = asyncio.Event()
+    finished = []
+
+    async def background():
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            await asyncio.sleep(0)
+            async with container.database.connection():
+                finished.append(True)
+
+    task = asyncio.create_task(background())
+    bot.get_cog("Trivia").tasks.add(task)
+    await started.wait()
+    await container.economy.message(1, 2, datetime.now(UTC))
+    await bot.close()
+    assert task.done() and finished == [True]
+    assert not container.economy.pending
+    db = Database(tmp_path / "bot.db")
+    await db.open()
+    try:
+        async with (
+            db.connection() as conn,
+            conn.execute("SELECT messages, xp FROM economy_days") as cursor,
+        ):
+            assert await cursor.fetchone() == (1, 10)
+    finally:
+        await db.close()
+
+
+def test_invite_permissions_cover_bot_operations():
+    permissions = discord.Permissions(563225271192640)
+    for permission in (
+        "view_channel",
+        "send_messages",
+        "embed_links",
+        "attach_files",
+        "read_message_history",
+        "add_reactions",
+        "connect",
+        "speak",
+        "manage_roles",
+        "manage_nicknames",
+        "send_messages_in_threads",
+    ):
+        assert getattr(permissions, permission), permission

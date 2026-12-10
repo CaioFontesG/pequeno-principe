@@ -23,7 +23,10 @@ class Economy(commands.Cog):
         self.flush_loop.start()
 
     async def cog_unload(self):
+        task = self.flush_loop.get_task()
         self.flush_loop.cancel()
+        if task:
+            await asyncio.gather(task, return_exceptions=True)
         async with self.voice_lock:
             await self.checkpoint(datetime.now(UTC))
             self.sessions.clear()

@@ -1,36 +1,23 @@
 # Pequeno Príncipe
 
-Trivia: `/trivia jogar` inicia uma rodada por canal; `/trivia adicionar` e `/trivia remover` gerenciam perguntas do servidor. Acertos rendem 10 moedas, até 10 prêmios diários por pessoa; a própria pergunta não rende prêmio ao autor.
-
-Nos desafios de `/velha` e `/duelo`, só a pessoa desafiada recebe uma notificação; as jogadas seguintes não enviam novos pings.
-
-Bot Discord multisservidor em Python, com música, frases e brincadeiras.
+Bot Discord multisservidor em Python, com música, jogos, economia, eventos, lembretes e estatísticas. Os dados são isolados por servidor e persistidos em SQLite.
 
 ## Funcionalidades e comandos
 
-- `/stats usuario [usuario] [periodo]`, `/stats servidor [periodo]` e `/wrapped [ano] [usuario]` mostram atividade registrada desde a entrada do bot; o wrapped conta quotes atualmente salvas em todo o histórico.
-- Estatísticas e retrospectivas são públicas; lembretes com falha temporária são tentados novamente individualmente até cinco falhas, e entregas impossíveis são descartadas.
+Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvore de comandos carregada pelo bot.
 
-- `/jogo seguir nome`, `/jogo deixar nome`, `/jogo bora nome [mensagem]` e `/jogo lista` ajudam a reunir jogadores. Cada jogo aceita até 100 seguidores, cada servidor até 100 jogos, e os chamados têm intervalo de 10 minutos por jogo e por pessoa.
-
-- `/ping` testa a resposta e `/ajuda` apresenta os comandos disponíveis.
-- `/lembrar tempo texto` agenda um lembrete (de 1 minuto a 365 dias, até 20 por pessoa e servidor); `/lembretes` lista e `/lembrete cancelar` cancela. A entrega vai ao canal original ou, se indisponível, por DM. Quem chega recebe boas-vindas no canal configurado.
-- `/configurar canal` define um canal de quotes, boas-vindas ou anúncios; `/configurar ver` mostra os canais. A configuração exige Gerenciar servidor.
-- `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista` e `/aniversario proximos` cuidam das datas; cadastrar outra pessoa exige Gerenciar servidor. Às 9h no fuso configurado há anúncio e presente de 100 moedas para membros do servidor; 29/02 é celebrado em 28/02 nos anos comuns. Sem canal de anúncios, a tentativa é repetida após 30 minutos.
-- `/tocar busca` procura música ou adiciona uma playlist; aceita busca, links compatíveis do YouTube e SoundCloud e faixas do Spotify. A busca tem autocomplete.
-- `/pular`, `/voltar`, `/pausar`, `/continuar` e `/parar` controlam a reprodução.
-- `/fila` exibe as próximas faixas; `/tocando` atualiza o painel interativo.
-- `/volume valor` ajusta de 0 a 100; `/loop modo` escolhe desligado, faixa ou fila; `/embaralhar` muda a ordem.
-- `/remover posicao`, `/mover origem destino` e `/limpar` organizam a fila; limpar pede confirmação.
-- `/avancar tempo` busca uma posição na faixa; `/cache` mostra e permite limpar o cache, com confirmação e permissão Gerenciar servidor.
-- `/autoresposta adicionar`, `/autoresposta remover` e `/autoresposta listar` gerenciam gatilhos; alterações exigem Gerenciar servidor. Há limite de 50 por servidor e intervalo de 30 segundos por canal e gatilho.
-- `/quemdisse` sorteia uma frase antiga deste canal. Acertos rendem 10 moedas, com intervalo de 60 segundos e até 10 prêmios por dia por pessoa no fuso configurado; o autor não ganha pela própria frase.
-- `/comprar apelido usuario apelido` compra, com confirmação, um apelido para alguém por 24 horas; o apelido anterior é restaurado se ainda estiver em uso.
-- Cargos de cor usam o nome de exibição da pessoa, com distinção quando houver nomes iguais; falhas temporárias no agendador de apelidos são registradas e tentadas novamente.
+- **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios.
+- **Música:** `/tocar busca`, `/pular`, `/voltar`, `/pausar`, `/continuar`, `/parar`, `/fila`, `/tocando`, `/volume valor`, `/loop modo`, `/embaralhar`, `/remover posicao`, `/mover origem destino`, `/limpar`, `/avancar tempo`, `/cache`. A busca aceita YouTube, SoundCloud e faixas do Spotify; o painel oferece controles, e a limpeza pede confirmação.
+- **Frases e diversão:** `/quote [usuario]`, `/quoteremover id`, `/sortear origem [opcoes]`, `/votar pergunta opcoes [horas]`, `/8ball pergunta`, `/dado [expressao]`, `/moeda`, `/quemdisse`, `/autoresposta adicionar gatilho resposta`, `/autoresposta remover gatilho`, `/autoresposta listar`. Reaja com 📌 para guardar frases; a exibição respeita o acesso ao canal de origem. Alterar autorespostas exige Gerenciar servidor.
+- **Economia:** `/daily`, `/saldo [usuario]`, `/perfil [usuario]`, `/ranking tipo`, `/pix usuario valor`, `/loja`, `/comprar cor hex`, `/comprar titulo nome`, `/comprar apelido usuario apelido`. Atividade elegível rende XP e moedas; compras pedem confirmação e o apelido temporário dura 24 horas.
+- **Apostas e duelos:** `/aposta criar pergunta lado_a lado_b`, `/aposta lista [pagina]`, `/velha fulano [aposta]`, `/duelo fulano valor`. Apostas em partidas são reservadas no aceite e partidas inacabadas são reembolsadas após reinício.
+- **Jogos:** `/trivia jogar`, `/trivia adicionar pergunta correta errada1 errada2 errada3`, `/trivia remover pergunta`, `/forca`, `/termo`, `/chutar palpite`, `/desistir`. No termo, qualquer sequência de cinco letras é aceita; a lista de respostas não é um dicionário completo.
+- **Comunidade:** `/jogo seguir nome`, `/jogo deixar nome`, `/jogo lista`, `/jogo bora nome [mensagem]`, `/evento criar nome quando [descricao]`, `/evento lista`, `/evento cancelar evento`, `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista`, `/aniversario proximos`. Aniversários são anunciados às 9h no fuso configurado; 29/02 é celebrado em 28/02 em anos comuns.
+- **Lembretes e estatísticas:** `/lembrar tempo texto`, `/lembretes`, `/lembrete cancelar lembrete`, `/stats usuario [usuario] [periodo]`, `/stats servidor [periodo]`, `/wrapped [ano] [usuario]`. Lembretes vão ao canal original ou por DM; estatísticas refletem a atividade registrada desde a entrada do bot.
 
 ## Arquitetura
 
-O bot valida interações e apresenta resultados; services coordenam regras puras do domain por interfaces em ports. Infra implementa as interfaces com SQLite, Discord e provedores. `container.py` é a raiz de composição. As estratégias de carregamento de áudio (download e streaming) ficam em `infra/music_loaders.py` e são escolhidas no container; os resolvedores de fontes também são compostos ali.
+O bot valida interações e apresenta resultados; services coordenam regras puras do domain por interfaces em ports. Infra implementa as interfaces com SQLite, Discord e provedores. `container.py` é a raiz de composição. As estratégias de carregamento de áudio (download e streaming) ficam em `infra/music_loaders.py` e são escolhidas no container; os resolvedores de fontes também são compostos ali. As recompensas por mensagem e voz ficam no domain, e os efeitos dos itens da loja são selecionados no service da loja.
 
 ```mermaid
 flowchart LR
@@ -130,24 +117,4 @@ Respostas demoradas usam defer e feedback, erros são apresentados em português
 
 ## Limitações
 
-O YouTube pode bloquear IPs de datacenter ou exigir cookies, sem garantia de funcionamento; cookies expiram e precisam ser protegidos. Playlists do Spotify não são suportadas; faixas são buscadas em outra fonte. Transmissões ao vivo e canais de palco não são suportados. A fila e a reprodução em andamento não sobrevivem a reinícios. As funcionalidades futuras dos canais configuráveis ainda não foram implementadas.
-# Diversão
-
-Reaja com 📌 para guardar frases e use `/quote`, `/quoteremover`, `/sortear`, `/votar`, `/8ball`, `/dado` e `/moeda` para brincar no servidor. As imagens de frases são buscadas na mensagem original quando disponível.
-
-- Frases salvas só são exibidas quando o público do canal de destino tem acesso verificável ao canal de origem; `/quemdisse` limita novas rodadas por pessoa e canal a cada 30 segundos.
-# Economia
-
-Use `/loja`, `/comprar cor` e `/comprar titulo` para comprar ou alterar seus cargos personalizados; cada compra custa 500 moedas e pede confirmação.
-
-Use `/daily`, `/saldo`, `/perfil`, `/ranking` e `/pix` para acompanhar e trocar moedas. Mensagens rendem 10 XP e 2 moedas por minuto; cada minuto elegível em call rende 2 XP e 1 moeda. O daily começa em 100 moedas e aumenta 10 por dia consecutivo, até um bônus de 70. A semana começa na segunda-feira e os dias seguem `TIMEZONE`.
-
-Falhas temporárias ao gravar os contadores são registradas e os dados pendentes são tentados novamente no próximo ciclo.
-# Apostas entre amigos
-
-Use `/aposta criar` para abrir uma aposta com dois lados e `/aposta lista` para encontrar as abertas. Os botões permitem apostar, fechar, resolver ou cancelar com reembolso; o pote é distribuído entre os vencedores, ou devolvido se não houver vencedores.
-# Jogos: use `/velha @pessoa [aposta]` ou `/duelo @pessoa valor`; apostas são reservadas no aceite e devolvidas após reinício se a partida não terminou.
-# Jogos de palavras
-
-Use `/forca` ou `/termo` para jogar no canal, `/chutar` para palpites e `/desistir` para encerrar com confirmação. Na forca, uma mensagem de uma letra também vale; no termo, qualquer sequência de cinco letras é aceita, pois a lista de respostas não é um dicionário completo. Partidas expiram após 10 minutos sem jogadas. Quem acerta ganha 10 moedas, até 10 prêmios por dia por jogo, no fuso configurado.
-# Eventos: use `/evento criar`, `/evento lista` e `/evento cancelar` para organizar encontros e receber lembretes.
+O YouTube pode bloquear IPs de datacenter ou exigir cookies, sem garantia de funcionamento; cookies expiram e precisam ser protegidos. Playlists do Spotify não são suportadas; faixas são buscadas em outra fonte. Transmissões ao vivo e canais de palco não são suportados. A fila e a reprodução em andamento não sobrevivem a reinícios. As partidas de palavras e trivia em andamento não sobrevivem a reinícios.

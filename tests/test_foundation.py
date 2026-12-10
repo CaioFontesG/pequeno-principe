@@ -238,9 +238,11 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
         assert len(bot.tree.get_commands()) <= 100
 
         def check_options(options):
+            assert len(options) <= 25
             optional_seen = False
             for option in options:
                 assert 1 <= len(option["name"]) <= 32
+                assert re.fullmatch(r"[\w-]+", option["name"]) is not None
                 assert 1 <= len(option["description"]) <= 100
                 assert len(option.get("choices", [])) <= 25
                 if option["type"] not in (1, 2):
@@ -253,6 +255,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
         for command in bot.tree.get_commands():
             data = command.to_dict(bot.tree)
             assert 1 <= len(data["name"]) <= 32
+            assert re.fullmatch(r"[\w-]+", data["name"]) is not None
             assert 1 <= len(data["description"]) <= 100
             assert len(data.get("options", [])) <= 25
             check_options(data.get("options", []))
@@ -262,7 +265,20 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
                 assert len(option.get("choices", [])) <= 25
             if command.name not in {"ping", "ajuda"}:
                 assert command.guild_only
+        readme = await asyncio.to_thread(Path("README.md").read_text, encoding="utf-8")
+        documented = set(re.findall(r"`(/[^`]+)`", readme))
+        for command in bot.tree.walk_commands():
+            if not hasattr(command, "commands"):
+                signature = "/" + command.qualified_name
+                for parameter in command.parameters:
+                    signature += " " + (
+                        parameter.name if parameter.required else f"[{parameter.name}]"
+                    )
+                assert signature in documented
         assert bot.tree.get_command("cache").default_permissions.manage_guild
+        assert any(view.__class__.__name__ == "PanelView" for view in bot.persistent_views)
+        dynamic = bot._connection._view_store._dynamic_items
+        assert {item.__name__ for item in dynamic.values()} >= {"BetButton", "EventButton"}
     finally:
         await bot.close()
 

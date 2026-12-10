@@ -1,26 +1,33 @@
-"""Smoke test inside the image, without connecting to Discord."""
+"""Verificação offline da imagem, sem token e sem conexão ao Discord."""
 
 import asyncio
+import ctypes.util
+import os
+import shutil
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 
 
 async def main():
-    container = Container(Settings.from_env(load_file=False))
+    assert not os.environ.get("DISCORD_TOKEN")
+    assert os.getuid() != 0
+    assert shutil.which("ffmpeg") and shutil.which("deno")
+    assert ctypes.util.find_library("opus")
+    settings = Settings("", Path("/data/smoke.db"), ZoneInfo("UTC"), 20, None, Path("/data/cache"))
+    container = Container(settings)
     bot = container.create_bot()
     try:
         await bot.setup_hook()
         assert bot.tree.get_commands()
-        print(f"Database migrated; {len(bot.tree.get_commands())} commands loaded", flush=True)
-        tracks = await container.music_resolver.search("Beethoven moonlight sonata", 1)
-        assert tracks, "No search results"
-        print(f"Search found: {tracks[0].title}", flush=True)
-        path = Path(await container.music_loader.load(tracks[0]))
-        size = (await asyncio.to_thread(path.stat)).st_size
-        assert size > 0
-        print(f"Downloaded {size} bytes", flush=True)
+        async with (
+            container.database.connection() as db,
+            db.execute("SELECT COUNT(*) FROM schema_migrations") as cursor,
+        ):
+            assert (await cursor.fetchone())[0] > 0
+        print(f"Migrações e {len(bot.tree.get_commands())} comandos carregados; dependências OK.")
     finally:
         await bot.close()
 

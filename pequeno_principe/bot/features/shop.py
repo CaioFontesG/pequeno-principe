@@ -86,8 +86,9 @@ class Shop(commands.Cog):
         await self.bot.wait_until_ready()
         await self.service.effects["apelido"].run()
 
-    def cog_unload(self):
+    async def cog_unload(self):
         self.scheduler.cancel()
+        await asyncio.gather(self.scheduler, return_exceptions=True)
 
     @app_commands.command(name="loja", description="Veja os itens disponíveis na loja")
     @app_commands.guild_only()

@@ -27,6 +27,12 @@ class MusicAutocomplete:
         self.pending: dict[str, asyncio.Task] = {}
         self.users: dict[int, asyncio.Task] = {}
 
+    async def close(self):
+        tasks = set(self.users.values()) | set(self.pending.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
     async def _search(self, key: str) -> Sequence[Track]:
         try:
             await asyncio.sleep(self.debounce)

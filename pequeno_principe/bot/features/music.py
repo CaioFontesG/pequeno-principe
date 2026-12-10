@@ -97,6 +97,7 @@ class Music(commands.Cog):
         self.panel = PanelController(self, container.music_panels)
 
     async def cog_unload(self):
+        await self.autocomplete.close()
         await self.player.shutdown()
         await self.panel.close()
 

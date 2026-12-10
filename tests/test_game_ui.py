@@ -45,7 +45,7 @@ async def test_trivia_uses_injected_random_and_cleans_up_cancelled_task():
     cog.tasks.add(task)
     task.add_done_callback(cog.tasks.discard)
     await asyncio.sleep(0)
-    cog.cog_unload()
+    await cog.cog_unload()
     await asyncio.gather(task, return_exceptions=True)
     await asyncio.sleep(0)
     assert not cog.tasks

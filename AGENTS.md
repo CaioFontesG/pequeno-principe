@@ -32,4 +32,4 @@ A VPS usa Docker Compose compartilhada com outros serviços de produção. A ima
    - SQLite em WAL, índices nas consultas frequentes, conexão reaproveitada, escrita em lote para contadores (XP, estatísticas);
    - caches em memória com limite e expiração: nada que cresça sem fim;
    - trabalho bloqueante fora do event loop; downloads limitados por semáforo; imagem Docker enxuta.
-3. As decisões acima serão documentadas numa seção curta do README (etapa final).
+3. Mantenha as decisões acima documentadas na seção de UX e eficiência do README.

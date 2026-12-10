@@ -110,9 +110,11 @@ class Trivia(commands.Cog):
         self.random = container.random
         self.tasks = set()
 
-    def cog_unload(self):
-        for task in self.tasks:
+    async def cog_unload(self):
+        tasks = list(self.tasks)
+        for task in tasks:
             task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     @trivia.command(name="jogar", description="Comece uma rodada de trivia neste canal")
     async def play(self, interaction: discord.Interaction):
