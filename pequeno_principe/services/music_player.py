@@ -241,7 +241,7 @@ class MusicPlayerService:
         if old and old.radio_seed_title and (skipped or failed) and p.radio:
             p.radio.reject(old)
         # Failed tracks must not re-enter a queue loop, or repeat a track loop.
-        if failed or (old and old.radio_seed_title and p.queue.loop != LoopMode.OFF):
+        if failed or (skipped and old and old.radio_seed_title):
             if failed:
                 p.failures += 1
             p.queue.loop, mode = LoopMode.OFF, p.queue.loop
@@ -254,7 +254,7 @@ class MusicPlayerService:
             p.queue.current = None
         retained = (
             not failed
-            and not (old and old.radio_seed_title)
+            and not (skipped and old and old.radio_seed_title)
             and (p.queue.loop == LoopMode.QUEUE or (p.queue.loop == LoopMode.TRACK and not skipped))
         )
         if old is not None and not retained:
@@ -424,6 +424,12 @@ class MusicPlayerService:
                         self._start(guild_id, p)
                     self._prefetch(p)
                 self._notify("state_changed", guild_id)
+        except Exception as exc:
+            log.warning("Falha ao preparar rádio: %s", type(exc).__name__)
+            async with self._lock(guild_id):
+                if self._players.get(guild_id) is p:
+                    p.radio.exhausted = True
+                    self._notify("state_changed", guild_id)
         finally:
             if p.radio_task is asyncio.current_task():
                 p.radio_task = None

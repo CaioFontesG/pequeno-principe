@@ -2,7 +2,7 @@ import logging
 from collections import deque
 from dataclasses import replace
 
-from pequeno_principe.domain.radio import artist_key, eligible, title_key
+from pequeno_principe.domain.radio import eligible, title_key, track_artist
 
 log = logging.getLogger(__name__)
 
@@ -59,15 +59,19 @@ class RadioSession:
                     continue
                 if any(
                     (t.extractor, t.id) == (track.extractor, track.id)
-                    or (title_key(t) and title_key(t) == title_key(track))
+                    or (
+                        title_key(t)
+                        and title_key(t) == title_key(track)
+                        and track_artist(t) == track_artist(track)
+                    )
                     for t in self.recent
                 ):
                     continue
-                artist = artist_key(track.artist)
+                artist = track_artist(track)
                 if (
                     artist
                     and len(self.recent) >= 2
-                    and all(artist_key(t.artist) == artist for t in list(self.recent)[-2:])
+                    and all(track_artist(t) == artist for t in list(self.recent)[-2:])
                 ):
                     continue
                 return replace(track, requester_id=0, radio_seed_title=seed.title)

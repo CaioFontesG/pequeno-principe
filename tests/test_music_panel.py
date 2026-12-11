@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -182,3 +183,55 @@ async def test_panel_click_defers_and_refreshes_without_followup():
     interaction.response.defer.assert_awaited_once_with()
     interaction.followup.send.assert_not_awaited()
     controller.refresh.assert_awaited_once_with(1)
+
+
+async def test_radio_panel_states_and_suggestion_edits():
+    human = Track("Human", "https://example.com", 1)
+    suggestion = replace(human, title="Suggestion", radio_seed_title="*Seed*")
+    base = snapshot(human)
+    assert "Desligado" in str(render_panel(base).to_dict())
+    assert "Ligado" in str(render_panel(replace(base, radio_enabled=True)).to_dict())
+    waiting = replace(base, radio_enabled=True, loop=LoopMode.TRACK)
+    assert "loop tem prioridade" in str(render_panel(waiting).to_dict())
+    searching = replace(base, current=None, radio_enabled=True, radio_state="procurando")
+    assert "escolhendo" in str(render_panel(searching).to_dict())
+    assert "sem sugestões" in str(
+        render_panel(replace(searching, radio_state="sem sugestões")).to_dict()
+    )
+    assert "Sugerida pelo rádio" in str(render_panel(replace(base, current=suggestion)).to_dict())
+    channel, repo = Channel(), Repository()
+    state = SimpleNamespace(value=base)
+    music = SimpleNamespace(
+        player=SimpleNamespace(snapshot=lambda _: asyncio.sleep(0, result=state.value)),
+        channels={1: channel},
+    )
+    panel = PanelController(music, repo)
+    await panel.refresh(1)
+    state.value = replace(base, current=suggestion)
+    await panel.refresh(1)
+    assert len(channel.messages) == 1 and not channel.messages[0].deleted
+    await panel.close()
+
+
+async def test_radio_command_and_silent_suggestion_error():
+    from pequeno_principe.bot.features.music import Music
+
+    player = SimpleNamespace(
+        snapshot=AsyncMock(return_value=None),
+        get_radio_enabled=AsyncMock(return_value=False),
+        set_radio_enabled=AsyncMock(),
+    )
+    channel = SimpleNamespace(send=AsyncMock())
+    music = SimpleNamespace(player=player, channels={1: channel}, voice_check=AsyncMock())
+    interaction = SimpleNamespace(
+        guild_id=1,
+        is_expired=lambda: False,
+        response=SimpleNamespace(send_message=AsyncMock(), is_done=lambda: False),
+    )
+    await Music.radio.callback(
+        music, interaction, discord.app_commands.Choice(name="ligar", value="ligar")
+    )
+    player.set_radio_enabled.assert_awaited_once_with(1, True)
+    music.voice_check.assert_not_awaited()
+    await Music.error(music, 1, Track("s", "", 0, radio_seed_title="seed"), ValueError())
+    channel.send.assert_not_awaited()

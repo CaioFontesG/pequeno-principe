@@ -9,7 +9,7 @@ from discord.ext import commands
 from pequeno_principe.bot.music_panel import PanelController, PanelView, time_text
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.domain.music_errors import MusicError
-from pequeno_principe.domain.music_queue import parse_position
+from pequeno_principe.domain.music_queue import LoopMode, parse_position
 from pequeno_principe.services.music_autocomplete import MusicAutocomplete
 from pequeno_principe.services.music_player import ConsecutivePlaybackFailures
 
@@ -59,7 +59,8 @@ class QueueView(discord.ui.View):
     def page_embed(self):
         start = self.page * 10
         lines = [
-            f"{i + 1}. {track.title[:150]}"
+            f"{i + 1}. {'🎲 ' if track.radio_seed_title else ''}"
+            f"{discord.utils.escape_markdown(track.title[:150])}"
             for i, track in enumerate(self.tracks[start : start + 10], start)
         ]
         return embed(
@@ -119,6 +120,8 @@ class Music(commands.Cog):
 
     async def error(self, guild_id, track, error):
         log.warning("Falha ao reproduzir música", exc_info=error)
+        if track.radio_seed_title and not isinstance(error, ConsecutivePlaybackFailures):
+            return
         channel = self.channels.get(guild_id)
         if channel:
             with contextlib.suppress(discord.HTTPException):
@@ -293,6 +296,27 @@ class Music(commands.Cog):
         await self.ready(interaction)
         await self.player.set_loop(interaction.guild_id, modo.value)
         await respond(interaction, f"Repetição: {modo.value}.")
+
+    @app_commands.command(name="radio", description="Veja ou altere o modo rádio")
+    @app_commands.choices(
+        modo=[app_commands.Choice(name=x, value=x) for x in ("ligar", "desligar")]
+    )
+    async def radio(
+        self, interaction: discord.Interaction, modo: app_commands.Choice[str] | None = None
+    ):
+        snapshot = await self.player.snapshot(interaction.guild_id)
+        enabled = await self.player.get_radio_enabled(interaction.guild_id)
+        if modo is not None:
+            if snapshot:
+                await self.voice_check(interaction)
+            enabled = modo.value == "ligar"
+            await self.player.set_radio_enabled(interaction.guild_id, enabled)
+        message = f"Rádio {'ligado' if enabled else 'desligado'}."
+        if modo is None:
+            message += " O rádio sugere músicas após os pedidos, usando uma semente do YouTube."
+        if enabled and snapshot and snapshot.loop != LoopMode.OFF:
+            message += " O loop tem prioridade."
+        await respond(interaction, message)
 
     @app_commands.command(name="embaralhar", description="Embaralhe a fila")
     async def shuffle(self, interaction: discord.Interaction):

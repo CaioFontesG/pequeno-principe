@@ -5,29 +5,48 @@ import unicodedata
 
 from pequeno_principe.domain.music_queue import Track
 
+NOISE = (
+    r"\b(?:official music video|official video|video oficial|official audio|visualizer|"
+    r"clipe oficial|lyrics|legendado|audio|remaster(?:ed)?|hd)\b"
+)
+
 
 def normalize(value: str) -> str:
     value = unicodedata.normalize("NFKD", value.casefold())
     value = "".join(c for c in value if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", value).split())
+    return " ".join(re.sub(r"[^\w]+|_", " ", value).split())
 
 
 def artist_key(artist: str) -> str:
-    return re.sub(r"\s+(?:topic|vevo)$", "", normalize(artist)).strip()
+    return re.sub(r"(?:\s+topic|\s*vevo)$", "", normalize(artist)).strip()
+
+
+def track_artist(track: Track) -> str:
+    artist = artist_key(track.artist)
+    parts = re.split(r"\s+(?:-|–|—|\|)\s+", track.title, maxsplit=1)
+    if len(parts) == 2:
+        left, right = (re.sub(NOISE, " ", normalize(part)).strip() for part in parts)
+        if artist and (left == artist or right == artist):
+            return artist
+        return left
+    return artist
 
 
 def title_key(track: Track) -> str:
     title = re.sub(r"\([^)]*\)|\[[^]]*\]", " ", track.title)
+    parts = re.split(r"\s+(?:-|–|—|\|)\s+", title, maxsplit=1)
+    artist = track_artist(track)
+    if len(parts) == 2:
+        left, right = (re.sub(NOISE, " ", normalize(part)).strip() for part in parts)
+        if left == artist:
+            title = parts[1]
+        elif right == artist:
+            title = parts[0]
+        else:
+            title = parts[1]
     title = normalize(title)
-    artist = artist_key(track.artist)
-    if artist:
-        title = re.sub(r"\b" + re.escape(artist) + r"\b", " ", title)
     title = re.sub(r"\b(?:feat|ft)\b.*$", " ", title)
-    title = re.sub(
-        r"\b(?:official video|clipe oficial|lyrics|legendado|audio|remaster(?:ed)?|hd)\b",
-        " ",
-        title,
-    )
+    title = re.sub(NOISE, " ", title)
     return " ".join(title.split())
 
 

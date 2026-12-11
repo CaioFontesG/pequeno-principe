@@ -206,7 +206,7 @@ async def test_failed_search_retries_only_after_new_human():
 
 
 @pytest.mark.asyncio
-async def test_loop_does_not_repeat_current_suggestion():
+async def test_loop_repeats_current_suggestion():
     rec = Recommender([track("suggest", "Suggestion", "Else")])
     player, output = service(rec), Output()
     await player.enqueue(1, track("seed"), output)
@@ -218,7 +218,56 @@ async def test_loop_does_not_repeat_current_suggestion():
     output.plays[-1][1]["after"](None)
     await settle()
     snap = await player.snapshot(1)
-    assert snap.current is None and not snap.queue
+    assert snap.current.id == "suggest" and not snap.queue
+    await player.skip(1)
+    assert (await player.snapshot(1)).current is None
+    await player.shutdown()
+
+
+def test_song_identity_including_unicode_and_artist():
+    from pequeno_principe.domain.radio import track_artist
+
+    a = track("a", "Queen - Bohemian Rhapsody (Lyrics)", "Canal qualquer")
+    b = track("b", "Bohemian Rhapsody", "QueenVEVO")
+    assert (title_key(a), track_artist(a)) == (title_key(b), track_artist(b))
+    for title in (
+        "Queen | Bohemian Rhapsody official music video",
+        "Bohemian Rhapsody – Queen official audio",
+    ):
+        item = track("c", title, "Queen - Topic")
+        assert title_key(item) == "bohemian rhapsody"
+    assert title_key(track("d", "宇宙の歌", "歌手")) == "宇宙の歌"
+
+
+@pytest.mark.asyncio
+async def test_unexpected_radio_error_is_contained():
+    player = service(Recommender([track("suggest", "Suggestion", "Else")]))
+    original = player.cache.pin
+
+    async def pin(item):
+        if item.id == "suggest":
+            raise RuntimeError("failed")
+        await original(item)
+
+    player.cache.pin = pin
+    await player.enqueue(1, track("seed"), Output())
+    await settle()
+    assert (await player.snapshot(1)).radio_state == "sem sugestões"
+    await player.shutdown()
+
+
+async def test_previous_move_shuffle_keep_suggestion_last():
+    player = service(Recommender([track("suggest", "Suggestion", "Else")]))
+    await player.enqueue(1, track("seed"), Output())
+    await settle()
+    await player.enqueue(1, [track("human1"), track("human2")])
+    await player.move(1, 2, 0)
+    await player.shuffle(1)
+    assert (await player.snapshot(1)).queue[-1].id == "suggest"
+    await player.skip(1)
+    await settle()
+    await player.previous(1)
+    assert (await player.snapshot(1)).queue[-1].id == "suggest"
     await player.shutdown()
 
 

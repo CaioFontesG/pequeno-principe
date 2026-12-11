@@ -7,7 +7,7 @@ from pequeno_principe.domain.guide import paginate
 AREAS = {
     "Música": (
         "tocar pular voltar pausar continuar parar fila tocando volume loop embaralhar "
-        "remover mover limpar avancar cache"
+        "remover mover limpar avancar cache radio"
     ),
     "Economia e apostas": "daily saldo perfil ranking pix aposta",
     "Loja": "loja comprar",
@@ -21,7 +21,9 @@ INTRO = {
     "Música": (
         "Entre em um canal de voz e use /tocar para começar. Para os botões, fique na mesma call.\n"
         "⏮ Voltar\n⏯ Pausar ou continuar\n⏭ Pular\n⏹ Parar (com confirmação)\n"
-        "🔁 Alternar repetição\n🔀 Embaralhar\n🔉 Diminuir volume\n🔊 Aumentar volume\n📜 Ver fila"
+        "🔁 Alternar repetição\n🔀 Embaralhar\n🔉 Diminuir volume\n🔊 Aumentar volume\n"
+        "📜 Ver fila\n"
+        "♾️ Liga ou desliga o rádio, que sugere músicas depois dos pedidos."
     ),
     "Economia e apostas": (
         "Use /daily uma vez por dia; dias seguidos aumentam a recompensa.\n"
@@ -109,6 +111,7 @@ EXAMPLES = {
     "tocando": "",
     "volume": "valor:50",
     "loop": "modo:fila",
+    "radio": "modo:ligar",
     "embaralhar": "",
     "remover": "posicao:1",
     "mover": "origem:1 destino:2",

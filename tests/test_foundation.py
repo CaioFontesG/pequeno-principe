@@ -160,6 +160,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "tocando",
             "volume",
             "loop",
+            "radio",
             "embaralhar",
             "remover",
             "mover",

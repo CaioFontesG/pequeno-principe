@@ -28,6 +28,10 @@ def progress_bar(position, duration):
 
 def render_panel(snapshot):
     if not snapshot or not snapshot.current:
+        if snapshot and snapshot.radio_state == "procurando":
+            return embed("🎲 O rádio está escolhendo a próxima…", title="Rádio")
+        if snapshot and snapshot.radio_state == "sem sugestões":
+            return embed("O rádio ficou sem sugestões", title="Rádio")
         return embed("A fila acabou. Peça outra música com `/tocar`! ✨", title="Até a próxima")
     track = snapshot.current
     state = "Carregando" if snapshot.loading else "Pausado" if snapshot.paused else "Tocando"
@@ -41,16 +45,30 @@ def render_panel(snapshot):
     result.add_field(name="Estado", value=state, inline=True)
     result.add_field(name="Volume", value=f"{snapshot.volume}%", inline=True)
     result.add_field(name="Loop", value=str(snapshot.loop).capitalize(), inline=True)
+    radio = (
+        "Desligado"
+        if not snapshot.radio_enabled
+        else ("Em espera: o loop tem prioridade" if snapshot.loop != LoopMode.OFF else "Ligado")
+    )
+    result.add_field(name="Rádio", value=radio, inline=True)
     result.add_field(
-        name="Pedido por",
-        value="Rádio" if track.radio_seed_title else f"<@{track.requester_id}>",
+        name="Rádio" if track.radio_seed_title else "Pedido por",
+        value=(
+            "🎲 Sugerida pelo rádio (baseada em "
+            f"{discord.utils.escape_markdown(track.radio_seed_title[:300])})"
+            if track.radio_seed_title
+            else f"<@{track.requester_id}>"
+        ),
         inline=False,
     )
     upcoming = "\n".join(
-        f"`{i}.` {discord.utils.escape_markdown(t.title[:150])}"
+        f"`{i}.` {'🎲 ' if t.radio_seed_title else ''}"
+        f"{discord.utils.escape_markdown(t.title[:150])}"
         for i, t in enumerate(snapshot.queue[:3], 1)
     )
     result.add_field(name="A seguir", value=upcoming or "A fila está vazia.", inline=False)
+    if snapshot.radio_state == "sem sugestões":
+        result.description += "\n\nO rádio ficou sem sugestões"
     if track.thumbnail.startswith(("https://", "http://")):
         result.set_image(url=track.thumbnail)
     result.set_footer(text="Pequeno Príncipe • música para compartilhar")
@@ -58,7 +76,7 @@ def render_panel(snapshot):
 
 
 class PanelView(discord.ui.View):
-    def __init__(self, music):
+    def __init__(self, music, radio_enabled=False):
         super().__init__(timeout=None)
         self.music = music
         for emoji, action in (
@@ -71,8 +89,14 @@ class PanelView(discord.ui.View):
             ("🔉", "down"),
             ("🔊", "up"),
             ("📜", "queue"),
+            ("♾️", "radio"),
         ):
-            button = discord.ui.Button(emoji=emoji, custom_id=f"music_panel:{action}")
+            style = (
+                discord.ButtonStyle.success
+                if action == "radio" and radio_enabled
+                else discord.ButtonStyle.secondary
+            )
+            button = discord.ui.Button(emoji=emoji, custom_id=f"music_panel:{action}", style=style)
             button.callback = self.callback_for(action)
             self.add_item(button)
 
@@ -94,8 +118,24 @@ class PanelView(discord.ui.View):
             try:
                 player = self.music.player
                 snapshot = await player.snapshot(interaction.guild_id)
-                if not snapshot or not snapshot.current:
+                if not snapshot:
                     raise ValueError("Não há música tocando agora.")
+                if action == "radio":
+                    enabled = not snapshot.radio_enabled
+                    await player.set_radio_enabled(interaction.guild_id, enabled)
+                    await controller.refresh(interaction.guild_id)
+                    suffix = (
+                        " O loop tem prioridade."
+                        if enabled and snapshot.loop != LoopMode.OFF
+                        else ""
+                    )
+                    return await interaction.followup.send(
+                        f"Rádio {'ligado' if enabled else 'desligado'}.{suffix}", ephemeral=True
+                    )
+                if not snapshot.current and action != "stop":
+                    raise ValueError(
+                        "O rádio está escolhendo a próxima música. Aguarde um instante."
+                    )
                 if action == "queue":
                     from pequeno_principe.bot.features.music import QueueView
 
@@ -219,7 +259,11 @@ class PanelController:
             channel = self.music.channels.get(guild_id)
             message = self.messages.get(guild_id)
             changed = track is not None and self.tracks.get(guild_id) is not track
-            if message and (repost or changed or (channel and message.channel.id != channel.id)):
+            if message and (
+                repost
+                or (changed and not track.radio_seed_title)
+                or (channel and message.channel.id != channel.id)
+            ):
                 try:
                     await message.delete()
                 except discord.HTTPException:
@@ -228,7 +272,11 @@ class PanelController:
                 self.messages.pop(guild_id, None)
                 await self.repository.delete(guild_id)
                 message = None
-            view = PanelView(self.music) if track else None
+            view = (
+                PanelView(self.music, snapshot.radio_enabled)
+                if snapshot and (track or snapshot.radio_state == "procurando")
+                else None
+            )
             try:
                 if message:
                     await message.edit(
