@@ -5,25 +5,14 @@ tag=$2
 cookies=$3
 repo=ghcr.io/caiofontesg/pequeno-principe
 transport=${4:-ssh}
-# Preserve the pre-GHCR image under the new name for rollback.
-old=$(cut -d= -f2 image-tag.env 2>/dev/null || true)
-case "$old" in ''|*[!0-9a-f]*) old=;; esac
-if [ -n "$old" ] && docker image inspect "pequeno-principe:$old" >/dev/null 2>&1; then
-    docker tag "pequeno-principe:$old" "$repo:$old"
-fi
+exec 9>"$1/deploy.lock"
+flock -w 300 9 || { echo 'Deploy ocupado.' >&2; exit 1; }
 if [ "$transport" = ghcr ]; then
-    # A first installation has no active environment yet; Compose requires it.
-    if [ ! -f .env ]; then
-        cp .env.new .env
-        chmod 600 .env
-    fi
-    if ! IMAGE_TAG="$tag" docker compose pull; then
-        echo 'Falha ao baixar a imagem. Se o pacote ainda for privado, torne-o público no GitHub Packages e tente novamente.' >&2
-        exit 1
-    fi
+    docker pull "$repo:$tag"
 else
     docker load -i "image-$tag.tar.gz"
 fi
+docker tag "$repo:$tag" "pequeno-principe:$tag"
 chmod 600 .env.new
 # Compose settings are managed by this script, not the local environment.
 sed '/^[[:space:]]*\(IMAGE_TAG\|COMPOSE_FILE\)[[:space:]]*=/d' .env.new > .env.next

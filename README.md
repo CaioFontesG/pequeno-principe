@@ -85,11 +85,15 @@ No Compose, `DATABASE_PATH` e `MUSIC_CACHE_DIR` apontam para o volume persistent
 
 ## Deploy
 
-A imagem Linux amd64 é construída no PC e publicada no GHCR: apenas camadas alteradas são enviadas e baixadas. Não há clone nem build na VPS. O projeto tem rede própria, não publica portas e mantém banco e cache no volume `pequeno-principe_dados`.
+O vigia busca a main a cada cinco minutos e constrói a imagem Linux amd64 na VPS; após o merge, aguarde até cinco minutos mais o tempo do build. O projeto tem rede própria, não publica portas e mantém banco e cache no volume `pequeno-principe_dados`.
 
-Pré-requisitos: Docker Desktop em execução no Windows, Git, SSH e SCP disponíveis, acesso ao Docker na VPS e alias SSH `vps-razao` configurado para `caio`. Crie e preencha o `.env` local conforme a seção anterior. O script exige árvore Git limpa para que a tag identifique o código construído.
+Instale ou atualize a partir do Windows com `./scripts/install-watch.ps1`. O instalador exige git, flock, Docker com buildx e crontab acessíveis ao usuário remoto. Ele instala o Compose e os scripts locais, preserva o `.env` e executa um ciclo. Mudanças no Compose ou no vigia exigem executar o instalador novamente; o checkout nunca instala esses arquivos automaticamente.
 
-Antes do primeiro envio, somente o usuário deve executar:
+Use `./scripts/install-watch.ps1 -Pause`, `-Resume`, `-Status` ou `-Log` para controlar e acompanhar. Um build que falhou não é repetido para o mesmo commit: após corrigir a causa, remova `watch.failed` no diretório remoto para tentar novamente, ou faça outro commit. O log gira em 256 KiB. O builder dedicado tem limite de 1 GiB e meio CPU, build limitado a 30 minutos e exige 2 GiB livres; seu cache é limitado a aproximadamente 1,5 GB. O builder é parado após o ciclo, preservando o cache. Falha no deploy ou na saúde tenta restaurar a imagem anterior. Deploy manual ou rollback permanece até o próximo commit na main; pause o vigia para mantê-lo por mais tempo.
+
+Para deploy manual: Docker Desktop em execução no Windows, Git, SSH e SCP disponíveis, acesso ao Docker na VPS e alias SSH `vps-razao` configurado para `caio`. Crie e preencha o `.env` local conforme a seção anterior. O script exige árvore Git limpa para que a tag identifique o código construído.
+
+Para usar a opção GHCR, antes do primeiro envio o usuário deve executar:
 
 ```powershell
 gh auth refresh -s write:packages
@@ -98,14 +102,14 @@ gh auth token | docker login ghcr.io -u CaioFontesG --password-stdin
 
 Após o primeiro push, torne o pacote público em GitHub → Packages → pequeno-principe → Package settings → Change visibility. No primeiro deploy, o pull falhará enquanto o pacote estiver privado; torne-o público e execute novamente. A VPS não precisa de login.
 
-Na primeira instalação e nas atualizações, execute:
+Para um deploy manual, execute:
 
 ```powershell
 .\scripts\deploy.ps1
 # Opcionalmente: .\scripts\deploy.ps1 -SshHost usuario@host -RemoteDir /caminho/absoluto
 ```
 
-O script publica as tags com o SHA curto e `latest`, copia Compose e `.env`, baixa a imagem na VPS e inicia o serviço. Como alternativa, use `.\scripts\deploy.ps1 -Transport ssh` para compactar e transferir a imagem por SSH. Guarda a tag ativa em `.env` e `image-tag.env` para `docker compose up -d` manual usar a mesma imagem. Mantém a tag ativa e a anterior; limpeza é limitada ao repositório de imagens do bot.
+O padrão `ssh` compacta e transfere a imagem; `-Transport ghcr` publica e baixa a imagem pelo GHCR. A VPS retagueia a imagem como `pequeno-principe:<sha>`. Guarda a tag ativa em `.env` e `image-tag.env` para `docker compose up -d` manual usar a mesma imagem. Mantém a tag ativa e a anterior; limpeza é limitada ao repositório de imagens do bot.
 
 ```powershell
 .\scripts\rollback.ps1  # volta à tag anterior

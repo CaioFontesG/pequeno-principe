@@ -22,7 +22,7 @@ Dependências apontam para dentro: bot → services → ports/domain; infra → 
 
 ## Deploy
 
-A VPS usa Docker Compose compartilhada com outros serviços de produção. A imagem é construída no PC Windows e publicada no GHCR; a VPS baixa as camadas alteradas. O transporte SSH é alternativa; não há build nem clone na VPS. O bot tem projeto próprio (`name: pequeno-principe`), rede própria, nenhuma porta publicada, limites de memória e CPU, rotação de logs e volume nomeado do projeto. Só registre comandos de funcionalidades já implementadas.
+A VPS usa Docker Compose compartilhada com outros serviços de produção. O vigia usa clone HTTPS dedicado e build limitado na VPS; o deploy manual também aceita imagem enviada por SSH ou GHCR. O bot tem projeto próprio (`name: pequeno-principe`), rede própria, nenhuma porta publicada, limites de memória e CPU, rotação de logs e volume nomeado do projeto. Só registre comandos de funcionalidades já implementadas.
 
 ## Princípios do projeto
 

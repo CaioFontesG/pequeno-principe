@@ -1,7 +1,7 @@
 param(
     [string]$SshHost = 'vps-razao',
     [string]$RemoteDir = '/home/caio/pequeno-principe',
-    [ValidateSet('ghcr', 'ssh')][string]$Transport = 'ghcr'
+    [ValidateSet('ghcr', 'ssh')][string]$Transport = 'ssh'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -33,7 +33,7 @@ try {
     if ($Transport -eq 'ghcr') {
         foreach ($imageTag in @($tag, 'latest')) {
             docker push "ghcr.io/caiofontesg/pequeno-principe:$imageTag"
-            if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar a imagem. Confira login e permissões. Execute:`ngh auth refresh -s write:packages`ngh auth token | docker login ghcr.io -u CaioFontesG --password-stdin" }
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar a imagem. Confira login e permissoes. Execute:`ngh auth refresh -s write:packages`ngh auth token | docker login ghcr.io -u CaioFontesG --password-stdin" }
         }
     } else {
     docker save -o $localTar "ghcr.io/caiofontesg/pequeno-principe:$tag" 'ghcr.io/caiofontesg/pequeno-principe:latest'
