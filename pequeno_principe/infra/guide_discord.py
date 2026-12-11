@@ -7,6 +7,10 @@ from pequeno_principe.domain.guide import GuideError, find_info_category
 log = logging.getLogger(__name__)
 
 CHANNEL_NAME = "📖・guia-do-bot"
+CATEGORY_TIP = (
+    "Na categoria info, adicione o cargo do bot nas permissões e libere: Ver canais, "
+    "Enviar mensagens, Inserir links, Ver histórico de mensagens e Gerenciar permissões."
+)
 EVERYONE = {
     "view_channel": True,
     "read_message_history": True,
@@ -45,6 +49,25 @@ class DiscordGuideTransport:
         self.guild = guild
         self.embed_factory = embed_factory
         self.channels = {}
+
+    def _can_override_category(self, channel):
+        return any(
+            channel.overwrites_for(target).manage_roles is True
+            for target in (self.guild.me, *self.guild.me.roles)
+        )
+
+    def _check_category(self, category, source, changes):
+        if category is None or self._can_override_category(source):
+            return
+        permissions = category.permissions_for(self.guild.me)
+        if any(
+            value is True
+            and getattr(existing, name) is not True
+            and not getattr(permissions, name, False)
+            for existing, desired in changes
+            for name, value in desired.items()
+        ):
+            raise GuideError(CATEGORY_TIP)
 
     def _failure(self, exc, stage, channel_id=None, overwrite=None):
         missing = []
@@ -108,9 +131,24 @@ class DiscordGuideTransport:
             try:
                 await channel.set_permissions(target, overwrite=overwrite)
             except discord.HTTPException as exc:
-                error = self._failure(exc, stage, channel.id, overwrite)
                 if isinstance(exc, discord.Forbidden) and exc.code == 50013 and level < 3:
+                    self._failure(exc, stage, channel.id, overwrite)
                     continue
+                error = self._failure(exc, stage, channel.id, overwrite)
+                if exc.code == 50013:
+                    tip = CATEGORY_TIP
+                    if label == "@everyone" and channel.category is not None:
+                        permissions = channel.category.permissions_for(self.guild.me)
+                        missing = [
+                            NAMES[name]
+                            for name, value in desired.items()
+                            if getattr(existing, name) != value
+                            and not getattr(permissions, name, False)
+                            and value is False
+                        ]
+                        if missing:
+                            tip += " Libere também: " + ", ".join(missing) + "."
+                    error = GuideError(f"Falha na etapa {stage} (código 50013). {tip}")
                 raise error from exc
             log.info(
                 "Guia: permissões de %s aplicadas no nível %s guild_id=%s canal_id=%s",
@@ -151,6 +189,17 @@ class DiscordGuideTransport:
                 check_permissions(
                     category.permissions_for(self.guild.me), {"view_channel", "manage_channels"}
                 )
+                self._check_category(
+                    category,
+                    category,
+                    [
+                        (category.overwrites_for(target), desired)
+                        for target, desired in (
+                            (self.guild.me, BOT),
+                            (self.guild.default_role, EVERYONE),
+                        )
+                    ],
+                )
                 try:
                     channel = await self.guild.create_text_channel(CHANNEL_NAME, category=category)
                 except discord.HTTPException as exc:
@@ -178,6 +227,11 @@ class DiscordGuideTransport:
             if any(getattr(overwrite, name) != value for name, value in desired.items()):
                 changes.append((target, desired, label))
         if changes:
+            self._check_category(
+                channel.category,
+                channel,
+                [(channel.overwrites_for(target), desired) for target, desired, _ in changes],
+            )
             check_permissions(self.guild.me.guild_permissions, {"manage_roles", *EVERYONE, *BOT})
             effective = channel.permissions_for(self.guild.me)
             if not effective.view_channel:

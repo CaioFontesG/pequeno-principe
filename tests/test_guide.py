@@ -12,6 +12,7 @@ from pequeno_principe.domain.guide import GuideEmbed, GuideError, find_info_cate
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.guide_discord import (
     BOT,
+    CATEGORY_TIP,
     CHANNEL_NAME,
     EVERYONE,
     DiscordGuideTransport,
@@ -74,10 +75,10 @@ class FakeGuild:
     def __init__(self):
         self.id = 10
         self.default_role = object()
-        self.me = type("Member", (), {"guild_permissions": discord.Permissions.all()})()
-        self.context = discord.Permissions(
-            view_channel=True, manage_channels=True, manage_roles=True
-        )
+        self.me = type(
+            "Member", (), {"guild_permissions": discord.Permissions.all(), "roles": []}
+        )()
+        self.context = discord.Permissions(**BOT, manage_channels=True, manage_roles=True)
         self.category = SimpleNamespace(
             id=11,
             name="info",
@@ -88,6 +89,9 @@ class FakeGuild:
             },
         )
         self.category.permissions_for = lambda member: self.context
+        self.category.overwrites_for = lambda target: discord.PermissionOverwrite(
+            **self.category.overwrites.get(target, {})
+        )
         self.categories = [self.category]
         self.created = []
 
@@ -109,7 +113,6 @@ async def test_discord_guide_creation_and_retry(monkeypatch):
     channel = guild.created[0]
     assert channel.calls == [guild.me, guild.default_role]
     assert channel.overwrites_for(guild.me).attach_files is True
-    assert not channel.permissions_for(guild.me).send_messages
     assert channel.overwrites_for(guild.me).send_messages is None
     assert channel.applied[guild.me].send_messages is True
     assert await transport.send(123, [GuideEmbed("a", "b")]) == 42
@@ -165,6 +168,57 @@ async def test_discord_guide_reuses_after_failure(monkeypatch):
         await transport.channel(None)
     assert await transport.channel(None) == 123
     assert len(guild.created) == 1
+
+
+@pytest.mark.parametrize("existing", [False, True])
+async def test_read_only_category_stops_before_changes(monkeypatch, existing):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    guild.context.send_messages = False
+    channel = FakeChannel(guild, guild.category)
+    if existing:
+        guild.category.text_channels.append(channel)
+    with pytest.raises(GuideError, match=re.escape(CATEGORY_TIP)):
+        await DiscordGuideTransport(guild, None).channel(None)
+    assert not guild.created and not channel.calls
+
+
+@pytest.mark.parametrize("manage_roles", [False, True])
+@pytest.mark.parametrize("existing", [False, True])
+async def test_bot_role_category_permissions_allow_publication(monkeypatch, manage_roles, existing):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    role = object()
+    guild.me.roles = [role]
+    guild.category.overwrites[role] = {"manage_roles": manage_roles}
+    if manage_roles:
+        guild.context.send_messages = False
+    if existing:
+        guild.category.text_channels.append(FakeChannel(guild, guild.category))
+    assert await DiscordGuideTransport(guild, None).channel(None) == 123
+
+
+async def test_permission_failure_has_category_tip_and_extra_names(monkeypatch):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = FakeGuild()
+    channel = FakeChannel(guild, guild.category)
+    channel.overwrites[guild.me] = discord.PermissionOverwrite(**BOT)
+    channel.overwrites[guild.default_role].create_public_threads = None
+    guild.category.text_channels.append(channel)
+    calls = []
+
+    async def fail(target, *, overwrite):
+        calls.append(target)
+        raise forbidden()
+
+    channel.set_permissions = fail
+    with pytest.raises(GuideError) as error:
+        await DiscordGuideTransport(guild, None).channel(None)
+    assert len(calls) == 3
+    assert "configurar permissões de @everyone (código 50013)" in str(error.value)
+    assert CATEGORY_TIP in str(error.value)
+    assert "Libere também: " in str(error.value)
+    assert "Criar tópicos públicos" in str(error.value)
 
 
 def forbidden(code=50013):
