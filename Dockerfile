@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libopus0 ffmpeg
     && mkdir -p /data && chown prince:prince /data
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
-COPY main.py ./
-COPY pequeno_principe ./pequeno_principe
+COPY --chmod=755 main.py ./
+COPY --chmod=755 pequeno_principe ./pequeno_principe
 USER prince
 CMD ["python", "main.py"]

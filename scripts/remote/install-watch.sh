@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 022
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH GIT_TERMINAL_PROMPT=0
 dir=${1:-/home/caio/pequeno-principe}

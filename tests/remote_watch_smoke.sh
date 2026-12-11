@@ -21,6 +21,9 @@ cat > /usr/local/bin/docker <<'EOF'
 echo "$*" >> "$TEST_ROOT/calls"
 case "$*" in
     'buildx build '*) [ ! -e "$TEST_ROOT/fail-build" ];;
+    'buildx prune --help') if [ ! -e "$TEST_ROOT/old-buildx" ]; then echo --max-used-space; else echo --keep-storage; fi;;
+    'buildx prune '*) [ ! -e "$TEST_ROOT/fail-prune" ];;
+    'compose up -d') stat -c '%a %a' "$TEST_ROOT/project/.env" "$TEST_ROOT/project/.env.watch-backup" >> "$TEST_ROOT/secret-modes";;
     'compose ps -q bot') echo bot-id;;
     *'HostConfig.CpuPeriod'*) echo '100000 50000 1073741824 1073741824 128';;
     'inspect -f '*) if [ -e "$TEST_ROOT/fail-health" ]; then echo 'restarting 1'; else echo 'running 0'; fi;;
@@ -45,11 +48,24 @@ test ! -e "$tmp/calls"
 sh "$watch" resume >/dev/null
 flock "$tmp/project/deploy.lock" sh -c 'sh "$1"' _ "$watch"
 test ! -e "$tmp/calls"
-sh "$watch"
+(umask 077; sh "$watch")
 grep -q '^buildx build ' "$tmp/calls"
 grep -q '^compose up -d' "$tmp/calls"
 grep -q '^image rm pequeno-principe:cccccccccccc' "$tmp/calls"
 if grep -q '^image rm pequeno-principe:aaaaaaaaaaaa' "$tmp/calls"; then exit 1; fi
+test "$(cat "$tmp/project/image-tag.previous")" = IMAGE_TAG=aaaaaaaaaaaa
+test "$(cat "$tmp/secret-modes")" = "600 600
+600 600"
+grep -q 'buildx prune .*--max-used-space 1500mb' "$tmp/calls"
+rm "$tmp/project/watch.deployed"
+touch "$tmp/old-buildx" "$tmp/fail-prune"
+: > "$tmp/calls"
+sh "$watch"
+test "$(cat "$tmp/project/image-tag.previous")" = IMAGE_TAG=aaaaaaaaaaaa
+if grep -q '^image rm pequeno-principe:aaaaaaaaaaaa' "$tmp/calls"; then exit 1; fi
+grep -q 'buildx prune .*--keep-storage 1500mb' "$tmp/calls"
+grep -q 'falha ao limitar cache do builder' "$tmp/project/watch.log"
+rm "$tmp/old-buildx" "$tmp/fail-prune"
 echo cccccccccccc > "$tmp/sha"
 touch "$tmp/fail-build"
 : > "$tmp/calls"
@@ -72,7 +88,7 @@ chmod +x /usr/local/bin/crontab
 mkdir "$tmp/install"
 cp scripts/remote/install-watch.sh scripts/remote/watch.sh scripts/remote/rollback.sh scripts/remote/logs.sh docker-compose.yml "$tmp/install/"
 touch "$tmp/project/watch.paused"
-sh "$tmp/install/install-watch.sh" "$tmp/project" >/dev/null
+(umask 077; sh "$tmp/install/install-watch.sh" "$tmp/project" >/dev/null)
 sh "$tmp/install/install-watch.sh" "$tmp/project" >/dev/null
 test "$(grep -c 'pequeno-principe-watch' "$tmp/crontab")" = 1
 echo 'watch smoke tests passed'

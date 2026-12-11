@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 022
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH GIT_TERMINAL_PROMPT=0
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
@@ -53,13 +54,13 @@ if ! $priority timeout 1800 docker buildx build --builder pequeno-principe-build
 fi
 duration=$(($(date +%s) - start))
 old=$(cut -d= -f2 image-tag.env 2>/dev/null || :)
-cp .env .env.watch-backup
+previous=$(cut -d= -f2 image-tag.previous 2>/dev/null || :)
+rm -f .env.watch-backup .env.next
+(umask 077; cp .env .env.watch-backup; sed '/^[[:space:]]*IMAGE_TAG[[:space:]]*=/d' .env > .env.next; printf '\nIMAGE_TAG=%s\n' "$sha" >> .env.next)
 [ ! -f image-tag.env ] || cp image-tag.env image-tag.watch-backup
 [ ! -f image-tag.previous ] || cp image-tag.previous image-tag.previous.watch-backup
-sed '/^[[:space:]]*IMAGE_TAG[[:space:]]*=/d' .env > .env.next
-printf '\nIMAGE_TAG=%s\n' "$sha" >> .env.next
-chmod 600 .env.next; mv .env.next .env
-[ ! -f image-tag.env ] || cp image-tag.env image-tag.previous
+mv .env.next .env
+if [ -f image-tag.env ] && [ "$old" != "$sha" ]; then cp image-tag.env image-tag.previous; previous=$old; fi
 printf 'IMAGE_TAG=%s\n' "$sha" > image-tag.env
 healthy() {
     sample=$(docker compose ps -q bot)
@@ -84,8 +85,9 @@ rm -f .env.watch-backup image-tag.watch-backup image-tag.previous.watch-backup w
 echo "$sha" > watch.deployed
 log "$sha implantado (${duration}s)"
 docker image ls pequeno-principe --format '{{.Tag}}' | while IFS= read -r candidate; do
-    case "$candidate" in "$sha"|"$old"|'<none>') continue;; esac
+    case "$candidate" in "$sha"|"$previous"|'<none>') continue;; esac
     [ -z "$(docker ps -aq --filter "ancestor=pequeno-principe:$candidate")" ] || continue
     docker image rm "pequeno-principe:$candidate" >/dev/null 2>&1 || :
 done
-docker buildx prune --builder pequeno-principe-builder --max-used-space 1500mb -f >/dev/null 2>&1 || :
+if docker buildx prune --help 2>&1 | grep -q -- '--max-used-space'; then prune_option=--max-used-space; else prune_option=--keep-storage; fi
+docker buildx prune --builder pequeno-principe-builder "$prune_option" 1500mb -f >/dev/null 2>&1 || log "$sha falha ao limitar cache do builder"
