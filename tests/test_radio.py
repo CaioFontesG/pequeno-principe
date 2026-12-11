@@ -1,0 +1,288 @@
+import asyncio
+from dataclasses import replace
+
+import pytest
+from test_music_player import Cache, Clock, Listener, Loader, Output, Random, settle
+
+from pequeno_principe.domain.music_queue import LoopMode, Track
+from pequeno_principe.domain.radio import eligible, title_key
+from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
+from pequeno_principe.infra.music_radio import YouTubeMixRecommender
+from pequeno_principe.infra.music_ytdlp import YTDLPResolver
+from pequeno_principe.services.music_player import MusicPlayerService
+from pequeno_principe.services.radio import RadioSession
+
+
+def track(identifier, title=None, artist="Artista"):
+    return Track(
+        title or identifier,
+        "https://www.youtube.com/watch?v=" + identifier,
+        1,
+        "youtube",
+        identifier,
+        200,
+        artist,
+    )
+
+
+class Preferences:
+    def __init__(self):
+        self.enabled = True
+
+    async def get_radio_enabled(self, guild_id):
+        return self.enabled
+
+    async def set_radio_enabled(self, guild_id, enabled):
+        self.enabled = enabled
+
+
+class Recommender:
+    def __init__(self, tracks):
+        self.tracks = tracks
+        self.calls = 0
+        self.wait = None
+
+    async def recommend(self, seed):
+        self.calls += 1
+        if self.wait:
+            await self.wait.wait()
+        return self.tracks
+
+
+def service(recommender):
+    return MusicPlayerService(
+        Loader(),
+        Cache(),
+        Clock(),
+        Random(),
+        Listener(),
+        recommender=recommender,
+        radio_preferences=Preferences(),
+    )
+
+
+def test_filters_and_normalization():
+    a = track("a", "Beyoncé - Halo (Official Video)", "Beyoncé - Topic")
+    b = track("b", "Halo [lyrics]", "Beyoncé")
+    assert title_key(a) == title_key(b) == "halo"
+    assert eligible(track("c", "Song remix ao vivo"), 1800)
+    for title in ("Full album", "10 hours song", "my mix", "24/7 music", "live stream"):
+        assert not eligible(track("c", title), 1800)
+    assert not eligible(replace(b, duration=None), 1800)
+    assert not eligible(replace(b, duration=89), 1800)
+
+
+@pytest.mark.asyncio
+async def test_session_history_artist_avoid_and_exhaustion():
+    seed = track("seed", "First")
+    duplicate = track("dupe", "First (Official Video)")
+    same_artist = track("same", "Other")
+    other = track("other", "Different", "Else")
+    recommender = Recommender([duplicate, same_artist, other])
+    session = RadioSession(recommender, 1800)
+    session.started(seed)
+    session.started(track("seed2", "Second"))
+    assert (await session.choose()).id == "other"
+    session.reject(other)
+    assert await session.choose() is None
+    assert await session.choose() is None
+    assert recommender.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_priority_loop_and_skip():
+    rec = Recommender([track("suggest", "Suggestion", "Else"), track("next", "Next", "Else")])
+    player = service(rec)
+    output = Output()
+    await player.enqueue(1, track("seed", "Seed"), output)
+    await settle()
+    assert (await player.snapshot(1)).queue[0].id == "suggest"
+    assert await player.enqueue(1, track("human", "Human")) == 1
+    assert [t.id for t in (await player.snapshot(1)).queue] == ["human", "suggest"]
+    await player.set_loop(1, LoopMode.QUEUE)
+    assert [t.id for t in (await player.snapshot(1)).queue] == ["human"]
+    await player.set_loop(1, LoopMode.OFF)
+    await player.skip(1)
+    await settle()
+    assert (await player.snapshot(1)).queue[0].id == "suggest"
+    await player.remove(1, 0)
+    await settle()
+    assert (await player.snapshot(1)).queue[0].id == "next"
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_waiting_for_mix_and_stop_cancels():
+    rec = Recommender([track("suggest", "Suggestion", "Else")])
+    rec.wait = asyncio.Event()
+    player, output = service(rec), Output()
+    await player.enqueue(1, track("seed"), output)
+    await settle()
+    output.plays[-1][1]["after"](None)
+    await settle()
+    snap = await player.snapshot(1)
+    assert snap.current is None and snap.radio_state == "procurando"
+    rec.wait.set()
+    await settle()
+    assert (await player.snapshot(1)).current.id == "suggest"
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_listener_and_bitrate_changes():
+    rec = Recommender([track("suggest", "Suggestion", "Else")])
+    player, output = service(rec), Output()
+    output.channel_bitrate = 96000
+    output.bitrate = lambda: output.channel_bitrate
+    await player.enqueue(1, [track("seed"), track("human")], output)
+    await settle()
+    assert output.plays[-1][1]["bitrate"] == 96000
+    output.channel_bitrate = 64000
+    await player.set_listeners(1, 0)
+    await player.skip(1)
+    await settle()
+    assert output.plays[-1][1]["bitrate"] == 64000
+    assert rec.calls == 0
+    await player.set_listeners(1, 1)
+    await settle()
+    assert rec.calls == 1
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_stop_cancels_search():
+    rec = Recommender([])
+    rec.wait = asyncio.Event()
+    player = service(rec)
+    await player.enqueue(1, track("seed"), Output())
+    await settle()
+    task = player._players[1].radio_task
+    await player.stop(1)
+    await settle()
+    assert task.cancelled()
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_human_request_during_search_starts_immediately():
+    rec = Recommender([track("suggest", "Suggestion", "Else")])
+    rec.wait = asyncio.Event()
+    player, output = service(rec), Output()
+    await player.enqueue(1, track("seed"), output)
+    await settle()
+    output.plays[-1][1]["after"](None)
+    await settle()
+    await player.enqueue(1, track("human"))
+    await settle()
+    assert (await player.snapshot(1)).current.id == "human"
+    assert output.plays[-1][0] == "human"
+    rec.wait.set()
+    await settle()
+    assert len((await player.snapshot(1)).queue) <= 1
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_failed_search_retries_only_after_new_human():
+    class Failing(Recommender):
+        async def recommend(self, seed):
+            self.calls += 1
+            raise OSError("offline")
+
+    rec = Failing([])
+    player = service(rec)
+    await player.enqueue(1, track("seed"), Output())
+    await settle()
+    assert (await player.snapshot(1)).radio_state == "sem sugestões"
+    await player.set_listeners(1, 1)
+    await settle()
+    assert rec.calls == 1
+    await player.enqueue(1, track("second"))
+    await player.skip(1)
+    await settle()
+    assert rec.calls == 3
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_loop_does_not_repeat_current_suggestion():
+    rec = Recommender([track("suggest", "Suggestion", "Else")])
+    player, output = service(rec), Output()
+    await player.enqueue(1, track("seed"), output)
+    await settle()
+    await player.skip(1)
+    await settle()
+    assert (await player.snapshot(1)).current.id == "suggest"
+    await player.set_loop(1, LoopMode.TRACK)
+    output.plays[-1][1]["after"](None)
+    await settle()
+    snap = await player.snapshot(1)
+    assert snap.current is None and not snap.queue
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_suggestion_waits_when_listeners_leave():
+    rec = Recommender([track("suggest", "Suggestion", "Else")])
+    player, output = service(rec), Output()
+    await player.enqueue(1, track("seed"), output)
+    await settle()
+    await player.set_listeners(1, 0)
+    output.plays[-1][1]["after"](None)
+    await settle()
+    assert (await player.snapshot(1)).current is None
+    await player.set_listeners(1, 1)
+    await settle()
+    assert (await player.snapshot(1)).current.id == "suggest"
+    await player.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_preference_migration(tmp_path):
+    db = Database(tmp_path / "radio.db")
+    await db.open()
+    await db.migrate()
+    await db.migrate()
+    repo = SQLiteGuildSettingsRepository(db)
+    assert not await repo.get_radio_enabled(1)
+    await repo.set_radio_enabled(1, True)
+    assert await repo.get_radio_enabled(1)
+    assert not await repo.get_radio_enabled(2)
+    await db.close()
+
+
+@pytest.mark.asyncio
+async def test_recommender_factory():
+    calls = []
+
+    class Factory:
+        def __init__(self, options):
+            calls.append(options)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def extract_info(self, url, download):
+            calls.append(url)
+            return {
+                "entries": [
+                    {
+                        "id": "abcdefghijk",
+                        "url": "https://youtube.com/watch?v=abcdefghijk&list=RDx",
+                        "title": "Song",
+                        "duration": 200,
+                        "channel": "Artist",
+                    }
+                ]
+            }
+
+    result = await YouTubeMixRecommender(YTDLPResolver(factory=Factory)).recommend(
+        track("dQw4w9WgXcQ")
+    )
+    assert result[0].url == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert result[0].requester_id == 0 and result[0].artist == "Artist"
+    assert calls[0]["playlistend"] == 25 and calls[0]["extract_flat"] is True

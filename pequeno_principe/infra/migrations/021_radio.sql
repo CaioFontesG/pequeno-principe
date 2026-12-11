@@ -1,0 +1,1 @@
+ALTER TABLE guild_settings ADD COLUMN radio_enabled INTEGER NOT NULL DEFAULT 0;

@@ -19,6 +19,7 @@ class Track:
     duration: float | None = None
     artist: str = ""
     thumbnail: str = ""
+    radio_seed_title: str = ""
 
 
 class ResolvedTracks(list[Track]):

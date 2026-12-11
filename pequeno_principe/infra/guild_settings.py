@@ -6,6 +6,24 @@ class SQLiteGuildSettingsRepository:
     def __init__(self, database: Database):
         self.database = database
 
+    async def get_radio_enabled(self, guild_id: int) -> bool:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT radio_enabled FROM guild_settings WHERE guild_id = ?", (guild_id,)
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+        return bool(row[0]) if row else False
+
+    async def set_radio_enabled(self, guild_id: int, enabled: bool) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO guild_settings (guild_id, radio_enabled) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET radio_enabled = excluded.radio_enabled",
+                (guild_id, int(enabled)),
+            )
+
     async def get(self, guild_id: int) -> GuildSettings:
         async with (
             self.database.connection() as db,

@@ -41,7 +41,11 @@ def render_panel(snapshot):
     result.add_field(name="Estado", value=state, inline=True)
     result.add_field(name="Volume", value=f"{snapshot.volume}%", inline=True)
     result.add_field(name="Loop", value=str(snapshot.loop).capitalize(), inline=True)
-    result.add_field(name="Pedido por", value=f"<@{track.requester_id}>", inline=False)
+    result.add_field(
+        name="Pedido por",
+        value="Rádio" if track.radio_seed_title else f"<@{track.requester_id}>",
+        inline=False,
+    )
     upcoming = "\n".join(
         f"`{i}.` {discord.utils.escape_markdown(t.title[:150])}"
         for i, t in enumerate(snapshot.queue[:3], 1)

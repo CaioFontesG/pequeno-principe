@@ -43,6 +43,9 @@ class DiscordAudioOutput:
     def __init__(self, voice):
         self.voice = voice
 
+    def bitrate(self):
+        return getattr(getattr(self.voice, "channel", None), "bitrate", None)
+
     async def play(self, source, *, seek, volume, bitrate, after):
         state = getattr(self.voice, "_connection", None)
         log.info(

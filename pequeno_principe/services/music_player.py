@@ -7,6 +7,7 @@ from weakref import WeakValueDictionary
 from pequeno_principe.domain.music_queue import LoopMode, MusicQueue, Progress, Track
 from pequeno_principe.ports.core import Clock, RandomProvider
 from pequeno_principe.ports.music import AudioOutput, MusicCacheManager, PlayerListener, TrackLoader
+from pequeno_principe.services.radio import RadioSession
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +26,8 @@ class PlayerSnapshot:
     volume: int
     paused: bool
     loading: bool
+    radio_enabled: bool = False
+    radio_state: str = "inativo"
 
 
 @dataclass(slots=True)
@@ -42,6 +45,9 @@ class _Player:
     idle: asyncio.Task | None = None
     listeners: int | None = None
     failures: int = 0
+    radio_enabled: bool = False
+    radio: RadioSession | None = None
+    radio_task: asyncio.Task | None = None
 
 
 class MusicPlayerService:
@@ -54,9 +60,14 @@ class MusicPlayerService:
         listener: PlayerListener,
         *,
         idle_seconds: float = 180,
+        recommender=None,
+        radio_preferences=None,
+        max_radio_duration: float = 1800,
     ):
         self.loader, self.cache, self.clock = loader, cache, clock
         self.random, self.listener, self.idle_seconds = random, listener, idle_seconds
+        self.recommender, self.radio_preferences = recommender, radio_preferences
+        self.max_radio_duration = max_radio_duration
         self._players: dict[int, _Player] = {}
         self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
         self._tasks: set[asyncio.Task] = set()
@@ -161,8 +172,13 @@ class MusicPlayerService:
                     position,
                     p.volume,
                 )
+                current_bitrate = getattr(p.output, "bitrate", lambda: None)()
                 await p.output.play(
-                    source, seek=position, volume=p.volume, bitrate=p.bitrate, after=after
+                    source,
+                    seek=position,
+                    volume=p.volume,
+                    bitrate=current_bitrate or p.bitrate,
+                    after=after,
                 )
                 if p.paused:
                     await p.output.pause()
@@ -170,6 +186,9 @@ class MusicPlayerService:
                     p.progress.resume(self._now())
                 p.loading = False
                 p.load = None
+                if p.radio and position == 0:
+                    p.radio.started(track)
+                    self._schedule_radio(guild_id, p)
                 self._notify("track_started", guild_id, track)
                 self._notify("state_changed", guild_id)
                 self._timer(guild_id, p)
@@ -219,16 +238,24 @@ class MusicPlayerService:
         if not failed:
             p.failures = 0
         old = p.queue.current
+        if old and old.radio_seed_title and (skipped or failed) and p.radio:
+            p.radio.reject(old)
         # Failed tracks must not re-enter a queue loop, or repeat a track loop.
-        if failed:
-            p.failures += 1
+        if failed or (old and old.radio_seed_title and p.queue.loop != LoopMode.OFF):
+            if failed:
+                p.failures += 1
             p.queue.loop, mode = LoopMode.OFF, p.queue.loop
             p.queue.advance(skipped=True)
             p.queue.loop = mode
         else:
             p.queue.advance(skipped=skipped)
-        retained = not failed and (
-            p.queue.loop == LoopMode.QUEUE or (p.queue.loop == LoopMode.TRACK and not skipped)
+        if p.listeners == 0 and p.queue.current and p.queue.current.radio_seed_title:
+            p.queue.upcoming.insert(0, p.queue.current)
+            p.queue.current = None
+        retained = (
+            not failed
+            and not (old and old.radio_seed_title)
+            and (p.queue.loop == LoopMode.QUEUE or (p.queue.loop == LoopMode.TRACK and not skipped))
         )
         if old is not None and not retained:
             await self.cache.unpin(old)
@@ -237,7 +264,10 @@ class MusicPlayerService:
             self._start(guild_id, p)
         else:
             p.progress = Progress()
-            self._notify("queue_finished", guild_id)
+            if not p.radio_task or p.radio_task.done():
+                self._schedule_radio(guild_id, p)
+            if not p.radio_task or p.radio_task.done():
+                self._notify("queue_finished", guild_id)
             self._timer(guild_id, p)
         self._prefetch(p)
         self._notify("state_changed", guild_id)
@@ -257,12 +287,27 @@ class MusicPlayerService:
             if self._closed:
                 raise RuntimeError("Serviço encerrado.")
             p = self._players.get(guild_id)
-            if len(tracks) + (len(p.queue.upcoming) + bool(p.queue.current) if p else 0) > 500:
+            if (
+                len(tracks)
+                + (
+                    sum(not t.radio_seed_title for t in p.queue.upcoming)
+                    + bool(p.queue.current and not p.queue.current.radio_seed_title)
+                    if p
+                    else 0
+                )
+                > 500
+            ):
                 raise ValueError("A fila comporta no máximo 500 faixas.")
             if p is None:
                 if output is None:
                     raise ValueError("Saída de áudio necessária.")
                 p = self._players[guild_id] = _Player(output, bitrate)
+                if self.recommender and self.radio_preferences:
+                    p.radio = RadioSession(self.recommender, self.max_radio_duration)
+                    p.radio_enabled = await self.radio_preferences.get_radio_enabled(guild_id)
+            if p.radio_task:
+                p.radio_task.cancel()
+                p.radio_task = None
             pinned = []
             try:
                 for track in tracks:
@@ -275,8 +320,14 @@ class MusicPlayerService:
                 if not p.queue.current and not p.queue.upcoming:
                     self._players.pop(guild_id, None)
                 raise
-            position = len(p.queue.upcoming) + (1 if p.queue.current else 0)
-            p.queue.upcoming.extend(tracks)
+            position = sum(not t.radio_seed_title for t in p.queue.upcoming) + (
+                1 if p.queue.current else 0
+            )
+            index = next(
+                (i for i, t in enumerate(p.queue.upcoming) if t.radio_seed_title),
+                len(p.queue.upcoming),
+            )
+            p.queue.upcoming[index:index] = tracks
             if p.queue.current is None:
                 p.queue.current = p.queue.upcoming.pop(0)
                 self._start(guild_id, p)
@@ -298,7 +349,84 @@ class MusicPlayerService:
                 p.volume,
                 p.paused,
                 p.loading,
+                p.radio_enabled,
+                "procurando"
+                if p.radio_task and not p.radio_task.done()
+                else "sem sugestões"
+                if p.radio_enabled and p.radio and p.radio.exhausted
+                else "inativo",
             )
+
+    async def get_radio_enabled(self, guild_id):
+        return (
+            await self.radio_preferences.get_radio_enabled(guild_id)
+            if self.radio_preferences
+            else False
+        )
+
+    async def set_radio_enabled(self, guild_id, enabled):
+        if not self.radio_preferences:
+            raise RuntimeError("Rádio indisponível.")
+        await self.radio_preferences.set_radio_enabled(guild_id, enabled)
+        async with self._lock(guild_id):
+            p = self._players.get(guild_id)
+            if not p:
+                return
+            p.radio_enabled = enabled
+            if enabled and p.radio:
+                p.radio.exhausted = False
+                p.radio.cache.clear()
+                self._schedule_radio(guild_id, p)
+            else:
+                await self._discard_radio(p)
+            self._notify("state_changed", guild_id)
+
+    async def _discard_radio(self, p):
+        if p.radio_task:
+            p.radio_task.cancel()
+            p.radio_task = None
+        for track in list(p.queue.upcoming):
+            if track.radio_seed_title:
+                p.queue.upcoming.remove(track)
+                await self.cache.unpin(track)
+        self._prefetch(p)
+
+    def _schedule_radio(self, guild_id, p):
+        if (
+            not p.radio
+            or not p.radio_enabled
+            or p.radio.exhausted
+            or p.listeners == 0
+            or p.queue.loop != LoopMode.OFF
+            or p.queue.upcoming
+            or (p.radio_task and not p.radio_task.done())
+        ):
+            return
+        p.radio_task = self._spawn(self._find_radio(guild_id, p))
+
+    async def _find_radio(self, guild_id, p):
+        try:
+            track = await p.radio.choose()
+            async with self._lock(guild_id):
+                if (
+                    self._players.get(guild_id) is not p
+                    or not p.radio_enabled
+                    or p.queue.loop != LoopMode.OFF
+                    or p.listeners == 0
+                    or p.queue.upcoming
+                ):
+                    return
+                if track:
+                    await self.cache.pin(track)
+                    p.queue.upcoming.append(track)
+                    if p.queue.current is None:
+                        p.queue.current = p.queue.upcoming.pop(0)
+                        self._start(guild_id, p)
+                    self._prefetch(p)
+                self._notify("state_changed", guild_id)
+        finally:
+            if p.radio_task is asyncio.current_task():
+                p.radio_task = None
 
     def _require_player(self, guild_id):
         p = self._players.get(guild_id)
@@ -342,13 +470,21 @@ class MusicPlayerService:
             p = self._require_player(guild_id)
             if not p.queue.history:
                 return
-            if p.queue.current and len(p.queue.upcoming) + 1 >= 500:
+            if p.queue.current and p.queue.current.radio_seed_title:
+                await self._discard_radio(p)
+            human_total = sum(not track.radio_seed_title for track in p.queue.upcoming)
+            human_total += bool(p.queue.current and not p.queue.current.radio_seed_title)
+            human_total += not p.queue.history[-1].radio_seed_title
+            if human_total > 500:
                 raise ValueError("A fila comporta no máximo 500 faixas.")
             await self.cache.pin(p.queue.history[-1])
             log.info("Interrompendo faixa: guild=%s motivo=anterior", guild_id)
             self._invalidate(p)
             await p.output.stop()
             p.queue.previous()
+            if p.queue.loop != LoopMode.OFF:
+                await self._discard_radio(p)
+            p.queue.upcoming.sort(key=lambda t: bool(t.radio_seed_title))
             p.paused = False
             self._start(guild_id, p)
             self._prefetch(p)
@@ -385,7 +521,10 @@ class MusicPlayerService:
         async with self._lock(guild_id):
             p = self._require_player(guild_id)
             track = p.queue.remove(position)
+            if track.radio_seed_title and p.radio:
+                p.radio.reject(track)
             await self.cache.unpin(track)
+            self._schedule_radio(guild_id, p)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
             return track
@@ -394,6 +533,7 @@ class MusicPlayerService:
         async with self._lock(guild_id):
             p = self._require_player(guild_id)
             p.queue.move(source, destination)
+            p.queue.upcoming.sort(key=lambda t: bool(t.radio_seed_title))
             self._prefetch(p)
             self._notify("state_changed", guild_id)
 
@@ -401,7 +541,8 @@ class MusicPlayerService:
         async with self._lock(guild_id):
             p = self._require_player(guild_id)
             # Fisher-Yates using the existing small RandomProvider port.
-            for i in range(len(p.queue.upcoming) - 1, 0, -1):
+            human_count = sum(not t.radio_seed_title for t in p.queue.upcoming)
+            for i in range(human_count - 1, 0, -1):
                 j = self.random.choice(range(i + 1))
                 p.queue.upcoming[i], p.queue.upcoming[j] = p.queue.upcoming[j], p.queue.upcoming[i]
             self._prefetch(p)
@@ -412,12 +553,18 @@ class MusicPlayerService:
             p = self._require_player(guild_id)
             for track in p.queue.clear():
                 await self.cache.unpin(track)
+            self._schedule_radio(guild_id, p)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
 
     async def set_loop(self, guild_id, mode):
         async with self._lock(guild_id):
-            self._require_player(guild_id).queue.loop = LoopMode(mode)
+            p = self._require_player(guild_id)
+            p.queue.loop = LoopMode(mode)
+            if p.queue.loop != LoopMode.OFF:
+                await self._discard_radio(p)
+            else:
+                self._schedule_radio(guild_id, p)
             self._notify("state_changed", guild_id)
 
     async def set_listeners(self, guild_id, count):
@@ -428,12 +575,22 @@ class MusicPlayerService:
             if p is None:
                 return
             p.listeners = count
+            if count:
+                if not p.queue.current and p.queue.upcoming:
+                    p.queue.current = p.queue.upcoming.pop(0)
+                    self._start(guild_id, p)
+                self._schedule_radio(guild_id, p)
+            elif p.radio_task:
+                p.radio_task.cancel()
+                p.radio_task = None
             self._timer(guild_id, p)
 
     async def _remove_player(self, guild_id, p, reason="inatividade ou falhas"):
         log.info("Desconectando player: guild=%s motivo=%s", guild_id, reason)
         self._players.pop(guild_id, None)
         self._invalidate(p)
+        if p.radio_task:
+            p.radio_task.cancel()
         if p.idle:
             p.idle.cancel()
         for task in p.prefetch:

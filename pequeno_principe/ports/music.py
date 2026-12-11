@@ -13,6 +13,16 @@ class TrackResolver(Protocol):
     async def stream_url(self, track: Track) -> str: ...
 
 
+class RecommendationStrategy(Protocol):
+    async def recommend(self, seed: Track) -> Sequence[Track]: ...
+
+
+class RadioPreferences(Protocol):
+    async def get_radio_enabled(self, guild_id: int) -> bool: ...
+
+    async def set_radio_enabled(self, guild_id: int, enabled: bool) -> None: ...
+
+
 class SpotifyLookup(Protocol):
     async def query(self, url: str) -> str: ...
 
@@ -42,6 +52,7 @@ class MusicCacheManager(Protocol):
 
 
 class AudioOutput(Protocol):
+    def bitrate(self) -> int | None: ...
     async def play(
         self,
         source: str,

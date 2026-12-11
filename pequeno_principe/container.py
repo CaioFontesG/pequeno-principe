@@ -17,6 +17,7 @@ from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
 from pequeno_principe.infra.music_discord import DiscordAudioOutput
 from pequeno_principe.infra.music_loaders import DownloadTrackLoader, StreamTrackLoader
 from pequeno_principe.infra.music_panel import SQLiteMusicPanels
+from pequeno_principe.infra.music_radio import YouTubeMixRecommender
 from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
@@ -103,14 +104,14 @@ class Container:
             min_free_bytes=int(settings.music_cache_min_free_gb * 1024**3),
         )
         self.spotify = SpotifyClient()
-        self.music_resolver = MusicResolver(
-            YTDLPResolver(
-                playlist_limit=settings.music_playlist_limit,
-                max_track_minutes=settings.music_max_track_minutes,
-                cookies=settings.ytdlp_cookies,
-            ),
-            self.spotify,
+        self.ytdlp = YTDLPResolver(
+            playlist_limit=settings.music_playlist_limit,
+            max_track_minutes=settings.music_max_track_minutes,
+            cookies=settings.ytdlp_cookies,
         )
+        self.music_resolver = MusicResolver(self.ytdlp, self.spotify)
+        self.radio_recommender = YouTubeMixRecommender(self.ytdlp)
+        self.radio_preferences = SQLiteGuildSettingsRepository(self.database)
         self.music_stream = StreamTrackLoader(self.music_resolver)
         self.music_loader = (
             DownloadTrackLoader(self.music_cache, self.music_stream, cookies=settings.ytdlp_cookies)
@@ -131,7 +132,14 @@ class Container:
 
     def create_music_player(self, listener):
         return MusicPlayerService(
-            self.music_loader, self.music_cache, self.clock, self.random, listener
+            self.music_loader,
+            self.music_cache,
+            self.clock,
+            self.random,
+            listener,
+            recommender=self.radio_recommender,
+            radio_preferences=self.radio_preferences,
+            max_radio_duration=self.ytdlp.max_duration,
         )
 
     def create_audio_output(self, voice):
