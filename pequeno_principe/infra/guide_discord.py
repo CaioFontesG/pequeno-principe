@@ -188,7 +188,8 @@ class DiscordGuideTransport:
             check_permissions(effective, {"manage_roles"})
             for target, desired, label in changes:
                 await self._set_permissions(channel, target, desired, label)
-        check_permissions(channel.permissions_for(self.guild.me), BOT)
+        else:
+            check_permissions(channel.permissions_for(self.guild.me), BOT)
         self.channels[channel.id] = channel
         return channel.id
 

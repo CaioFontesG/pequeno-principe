@@ -49,6 +49,7 @@ class FakeChannel:
             for target, values in category.overwrites.items()
         }
         self.calls = []
+        self.applied = {}
         self.fail = False
 
     def overwrites_for(self, target):
@@ -63,10 +64,7 @@ class FakeChannel:
         if self.fail:
             self.fail = False
             raise RuntimeError("falha")
-        self.overwrites[target] = overwrite
-        if target is self.guild.me:
-            for name in BOT:
-                setattr(self.guild.context, name, getattr(overwrite, name))
+        self.applied[target] = overwrite
 
     async def send(self, **kwargs):
         return SimpleNamespace(id=42)
@@ -111,6 +109,9 @@ async def test_discord_guide_creation_and_retry(monkeypatch):
     channel = guild.created[0]
     assert channel.calls == [guild.me, guild.default_role]
     assert channel.overwrites_for(guild.me).attach_files is True
+    assert not channel.permissions_for(guild.me).send_messages
+    assert channel.overwrites_for(guild.me).send_messages is None
+    assert channel.applied[guild.me].send_messages is True
     assert await transport.send(123, [GuideEmbed("a", "b")]) == 42
     assert await transport.channel(None) == 123
     assert len(guild.created) == 1
@@ -220,9 +221,10 @@ async def test_discord_guide_filters_overwrites(monkeypatch, caplog):
     transport = DiscordGuideTransport(guild, None)
     assert await transport.channel(None) == 123
     assert channel.calls == [guild.me, guild.default_role]
-    assert channel.overwrites_for(guild.me).send_messages is True
-    assert channel.overwrites_for(guild.default_role).send_messages is False
+    assert channel.applied[guild.me].send_messages is True
+    assert channel.applied[guild.default_role].send_messages is False
     assert "attach_files" in caplog.text and "manage_messages" in caplog.text
+    channel.overwrites.update(channel.applied)  # CHANNEL_UPDATE refreshes the cache later.
     assert await transport.channel(None) == 123
     assert len(channel.calls) == 2
 
