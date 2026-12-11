@@ -589,6 +589,7 @@ class MusicPlayerService:
             elif p.radio_task:
                 p.radio_task.cancel()
                 p.radio_task = None
+                self._notify("state_changed", guild_id)
             self._timer(guild_id, p)
 
     async def _remove_player(self, guild_id, p, reason="inatividade ou falhas"):

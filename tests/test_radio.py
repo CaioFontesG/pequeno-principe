@@ -239,6 +239,48 @@ def test_song_identity_including_unicode_and_artist():
     assert title_key(track("d", "宇宙の歌", "歌手")) == "宇宙の歌"
 
 
+def test_official_channel_and_version_suffix_identity():
+    from pequeno_principe.domain.radio import track_artist
+
+    def identity(item):
+        return track_artist(item), title_key(item)
+
+    queen = track("a", "Queen - Bohemian Rhapsody (Official Video)", "Queen Official")
+    for suffix in (
+        "Remastered 2011",
+        "Remaster",
+        "Live",
+        "Version",
+        "Versão",
+        "Radio Edit",
+        "2011",
+    ):
+        assert identity(track("b", f"Bohemian Rhapsody - {suffix}", "Queen - Topic")) == identity(
+            queen
+        )
+        assert identity(track("b", f"Bohemian Rhapsody - {suffix}", "Queen")) == identity(queen)
+    live = track("c", "Evidências - Ao Vivo", "Chitãozinho & Xororó - Topic")
+    original = track("d", "Chitãozinho & Xororó - Evidências", "Chitãozinho & Xororó - Topic")
+    assert identity(live) == identity(original)
+    assert identity(queen) != identity(track("e", "Queen - Don't Stop Me Now", "Queen Official"))
+
+
+@pytest.mark.asyncio
+async def test_listener_departure_notifies_cancelled_search():
+    rec = Recommender([])
+    rec.wait = asyncio.Event()
+    player = service(rec)
+    await player.enqueue(1, track("seed"), Output())
+    await settle()
+    assert (await player.snapshot(1)).radio_state == "procurando"
+    player.listener.events.clear()
+    await player.set_listeners(1, 0)
+    await settle()
+    assert ("state_changed", (1,)) in player.listener.events
+    assert (await player.snapshot(1)).radio_state != "procurando"
+    await player.shutdown()
+
+
 @pytest.mark.asyncio
 async def test_unexpected_radio_error_is_contained():
     player = service(Recommender([track("suggest", "Suggestion", "Else")]))

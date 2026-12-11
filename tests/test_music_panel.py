@@ -198,6 +198,10 @@ async def test_radio_panel_states_and_suggestion_edits():
     assert "sem sugestões" in str(
         render_panel(replace(searching, radio_state="sem sugestões")).to_dict()
     )
+    assert "/tocar" in str(render_panel(replace(searching, radio_state="sem sugestões")).to_dict())
+    assert "Sugestão" in [
+        field.name for field in render_panel(replace(base, current=suggestion)).fields
+    ]
     assert "Sugerida pelo rádio" in str(render_panel(replace(base, current=suggestion)).to_dict())
     channel, repo = Channel(), Repository()
     state = SimpleNamespace(value=base)

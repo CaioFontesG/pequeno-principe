@@ -31,7 +31,7 @@ def render_panel(snapshot):
         if snapshot and snapshot.radio_state == "procurando":
             return embed("🎲 O rádio está escolhendo a próxima…", title="Rádio")
         if snapshot and snapshot.radio_state == "sem sugestões":
-            return embed("O rádio ficou sem sugestões", title="Rádio")
+            return embed("O rádio ficou sem sugestões. Peça uma música com /tocar.", title="Rádio")
         return embed("A fila acabou. Peça outra música com `/tocar`! ✨", title="Até a próxima")
     track = snapshot.current
     state = "Carregando" if snapshot.loading else "Pausado" if snapshot.paused else "Tocando"
@@ -52,7 +52,7 @@ def render_panel(snapshot):
     )
     result.add_field(name="Rádio", value=radio, inline=True)
     result.add_field(
-        name="Rádio" if track.radio_seed_title else "Pedido por",
+        name="Sugestão" if track.radio_seed_title else "Pedido por",
         value=(
             "🎲 Sugerida pelo rádio (baseada em "
             f"{discord.utils.escape_markdown(track.radio_seed_title[:300])})"

@@ -18,7 +18,20 @@ def normalize(value: str) -> str:
 
 
 def artist_key(artist: str) -> str:
-    return re.sub(r"(?:\s+topic|\s*vevo)$", "", normalize(artist)).strip()
+    return re.sub(r"(?:\s+topic|\s*vevo|\s+official|\s+oficial)$", "", normalize(artist)).strip()
+
+
+def _version(value: str) -> bool:
+    return bool(
+        re.fullmatch(
+            r"(?:remaster(?:ed)?(?:\s+\d{4})?|ao vivo|live|version|versao|radio edit|\d{4})",
+            normalize(value),
+        )
+    )
+
+
+def _trusted(artist: str) -> bool:
+    return bool(re.search(r"(?:-\s*topic|vevo|\b(?:official|oficial))\s*$", artist, re.I))
 
 
 def track_artist(track: Track) -> str:
@@ -26,7 +39,9 @@ def track_artist(track: Track) -> str:
     parts = re.split(r"\s+(?:-|–|—|\|)\s+", track.title, maxsplit=1)
     if len(parts) == 2:
         left, right = (re.sub(NOISE, " ", normalize(part)).strip() for part in parts)
-        if artist and (left == artist or right == artist):
+        if artist and (
+            _trusted(track.artist) or left == artist or right == artist or _version(parts[1])
+        ):
             return artist
         return left
     return artist
@@ -40,7 +55,7 @@ def title_key(track: Track) -> str:
         left, right = (re.sub(NOISE, " ", normalize(part)).strip() for part in parts)
         if left == artist:
             title = parts[1]
-        elif right == artist:
+        elif right == artist or _version(parts[1]) or _trusted(track.artist):
             title = parts[0]
         else:
             title = parts[1]
