@@ -1,3 +1,5 @@
+import logging
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -5,6 +7,8 @@ from discord.ext import commands
 from pequeno_principe.bot.guide_content import build_guide
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.domain.guide import GuideError
+
+log = logging.getLogger(__name__)
 
 
 @app_commands.guild_only()
@@ -27,11 +31,13 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
         except GuideError as exc:
             await respond(interaction, str(exc))
         except discord.Forbidden:
+            log.exception("Falha inesperada ao publicar guia guild_id=%s", interaction.guild_id)
             await respond(
                 interaction,
                 "Não consegui publicar o guia. Confira as permissões do meu cargo e do canal.",
             )
         except discord.HTTPException:
+            log.exception("Falha inesperada ao publicar guia guild_id=%s", interaction.guild_id)
             await respond(
                 interaction,
                 "O Discord não conseguiu atualizar o guia agora. Tente novamente em instantes.",

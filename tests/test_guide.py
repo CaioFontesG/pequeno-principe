@@ -74,12 +74,14 @@ class FakeChannel:
 
 class FakeGuild:
     def __init__(self):
+        self.id = 10
         self.default_role = object()
         self.me = type("Member", (), {"guild_permissions": discord.Permissions.all()})()
         self.context = discord.Permissions(
             view_channel=True, manage_channels=True, manage_roles=True
         )
         self.category = SimpleNamespace(
+            id=11,
             name="info",
             text_channels=[],
             overwrites={
@@ -162,6 +164,84 @@ async def test_discord_guide_reuses_after_failure(monkeypatch):
         await transport.channel(None)
     assert await transport.channel(None) == 123
     assert len(guild.created) == 1
+
+
+def forbidden(code=50013):
+    response = SimpleNamespace(status=403, reason="Forbidden")
+    return discord.Forbidden(response, {"code": code, "message": "Forbidden"})
+
+
+class StrictGuild(FakeGuild):
+    def __init__(self):
+        super().__init__()
+        self.me.guild_permissions = discord.Permissions(
+            **{name: True for name in {*BOT, *EVERYONE, "manage_roles", "manage_channels"}}
+        )
+        self.category.overwrites[self.me]["attach_files"] = True
+        self.category.overwrites[self.default_role]["manage_messages"] = False
+
+    async def create_text_channel(self, name, **kwargs):
+        if "overwrites" not in kwargs:
+            raise forbidden()
+        channel = FakeChannel(self, self.category)
+        channel.overwrites = kwargs["overwrites"]
+        self.created.append(channel)
+        return channel
+
+
+async def test_discord_guide_fallback_creation(monkeypatch, caplog):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = StrictGuild()
+    guild.context.update(**BOT)
+    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    assert await transport.channel(None) == 123
+    assert await transport.send(123, [GuideEmbed("a", "b")]) == 42
+    assert "criar canal sincronizado" in caplog.text and "50013" in caplog.text
+    assert not guild.created[0].calls
+
+
+async def test_discord_guide_filters_overwrites(monkeypatch, caplog):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = StrictGuild()
+    guild.context.update(**BOT)
+    channel = FakeChannel(guild, guild.category)
+    guild.category.text_channels.append(channel)
+    original = channel.set_permissions
+
+    async def strict_set(target, *, overwrite):
+        if any(
+            value is not None and not getattr(guild.me.guild_permissions, name)
+            for name, value in overwrite
+        ):
+            raise forbidden()
+        await original(target, overwrite=overwrite)
+
+    channel.set_permissions = strict_set
+    transport = DiscordGuideTransport(guild, None)
+    assert await transport.channel(None) == 123
+    assert channel.calls == [guild.me, guild.default_role]
+    assert channel.overwrites_for(guild.me).send_messages is True
+    assert channel.overwrites_for(guild.default_role).send_messages is False
+    assert "attach_files" in caplog.text and "manage_messages" in caplog.text
+    assert await transport.channel(None) == 123
+    assert len(channel.calls) == 2
+
+
+@pytest.mark.parametrize("code", [50013, 60003])
+async def test_discord_guide_failure_reports_stage(monkeypatch, caplog, code):
+    monkeypatch.setattr(discord, "TextChannel", FakeChannel)
+    guild = StrictGuild()
+
+    async def fail(*args, **kwargs):
+        raise forbidden(code)
+
+    guild.create_text_channel = fail
+    with pytest.raises(GuideError) as error:
+        await DiscordGuideTransport(guild, None).channel(None)
+    assert str(code) in str(error.value) and "criar canal" in str(error.value)
+    assert str(code) in caplog.text and "criar canal" in caplog.text
+    if code == 60003:
+        assert "2FA" in str(error.value)
 
 
 class Transport:

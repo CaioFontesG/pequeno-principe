@@ -1,6 +1,10 @@
+import logging
+
 import discord
 
 from pequeno_principe.domain.guide import GuideError, find_info_category
+
+log = logging.getLogger(__name__)
 
 CHANNEL_NAME = "📖・guia-do-bot"
 EVERYONE = {
@@ -42,8 +46,82 @@ class DiscordGuideTransport:
         self.embed_factory = embed_factory
         self.channels = {}
 
+    def _failure(self, exc, stage, channel_id=None, overwrite=None):
+        missing = []
+        if overwrite is not None:
+            permissions = self.guild.me.guild_permissions
+            missing = sorted(
+                name
+                for name, value in overwrite
+                if value is not None and not getattr(permissions, name, False)
+            )
+        log.warning(
+            "Guia: etapa=%s status=%s code=%s text=%s guild_id=%s canal_id=%s "
+            "permissoes_ausentes=%s",
+            stage,
+            exc.status,
+            exc.code,
+            exc.text,
+            self.guild.id,
+            channel_id,
+            missing,
+        )
+        tips = {
+            50013: "Confira as permissões do cargo do bot e do canal.",
+            50001: "O administrador precisa liberar Ver canal para o bot no canal e na categoria.",
+            60003: (
+                "O servidor exige 2FA: o dono do bot precisa ativar 2FA "
+                "ou o administrador desligar essa exigência."
+            ),
+        }
+        return GuideError(
+            f"Falha na etapa {stage} (código {exc.code}). "
+            + tips.get(exc.code, "Tente novamente ou confira as permissões do bot.")
+        )
+
+    async def _call(self, stage, operation, channel_id=None, overwrite=None):
+        try:
+            return await operation()
+        except discord.NotFound:
+            raise
+        except discord.HTTPException as exc:
+            raise self._failure(exc, stage, channel_id, overwrite) from exc
+
+    async def _set_permissions(self, channel, target, desired, label):
+        existing = channel.overwrites_for(target)
+        permissions = self.guild.me.guild_permissions
+        for level in (1, 2, 3):
+            overwrite = discord.PermissionOverwrite()
+            if level != 3:
+                for name, value in existing:
+                    if value is not None and (
+                        level == 1
+                        or (
+                            getattr(permissions, name, False)
+                            and (name != "manage_roles" or permissions.administrator)
+                        )
+                    ):
+                        setattr(overwrite, name, value)
+            for name, value in desired.items():
+                setattr(overwrite, name, value)
+            stage = f"configurar permissões de {label}"
+            try:
+                await channel.set_permissions(target, overwrite=overwrite)
+            except discord.HTTPException as exc:
+                error = self._failure(exc, stage, channel.id, overwrite)
+                if isinstance(exc, discord.Forbidden) and exc.code == 50013 and level < 3:
+                    continue
+                raise error from exc
+            log.info(
+                "Guia: permissões de %s aplicadas no nível %s guild_id=%s canal_id=%s",
+                label,
+                level,
+                self.guild.id,
+                channel.id,
+            )
+            return
+
     async def channel(self, saved_id):
-        created = False
         channel = (
             (self.channels.get(saved_id) or self.guild.get_channel(saved_id)) if saved_id else None
         )
@@ -73,25 +151,44 @@ class DiscordGuideTransport:
                 check_permissions(
                     category.permissions_for(self.guild.me), {"view_channel", "manage_channels"}
                 )
-                channel = await self.guild.create_text_channel(CHANNEL_NAME, category=category)
+                try:
+                    channel = await self.guild.create_text_channel(CHANNEL_NAME, category=category)
+                except discord.HTTPException as exc:
+                    error = self._failure(exc, "criar canal sincronizado", category.id)
+                    if not isinstance(exc, discord.Forbidden):
+                        raise error from exc
+                    overwrites = {
+                        self.guild.me: discord.PermissionOverwrite(**BOT),
+                        self.guild.default_role: discord.PermissionOverwrite(**EVERYONE),
+                    }
+                    channel = await self._call(
+                        "criar canal com permissões explícitas",
+                        lambda: self.guild.create_text_channel(
+                            CHANNEL_NAME, category=category, overwrites=overwrites
+                        ),
+                        category.id,
+                    )
                 self.channels[channel.id] = channel
-                created = True
         changes = []
-        for target, desired in ((self.guild.me, BOT), (self.guild.default_role, EVERYONE)):
+        for target, desired, label in (
+            (self.guild.me, BOT, "bot"),
+            (self.guild.default_role, EVERYONE, "@everyone"),
+        ):
             overwrite = channel.overwrites_for(target)
-            if created or any(getattr(overwrite, name) != value for name, value in desired.items()):
-                for name, value in desired.items():
-                    setattr(overwrite, name, value)
-                changes.append((target, overwrite))
+            if any(getattr(overwrite, name) != value for name, value in desired.items()):
+                changes.append((target, desired, label))
         if changes:
             check_permissions(self.guild.me.guild_permissions, {"manage_roles", *EVERYONE, *BOT})
-            check_permissions(
-                channel.permissions_for(self.guild.me), {"view_channel", "manage_roles"}
-            )
-            for target, overwrite in changes:
-                await channel.set_permissions(target, overwrite=overwrite)
-        else:
-            check_permissions(channel.permissions_for(self.guild.me), BOT)
+            effective = channel.permissions_for(self.guild.me)
+            if not effective.view_channel:
+                raise GuideError(
+                    "Falha na etapa configurar permissões do bot (código 50001). "
+                    "O administrador precisa liberar Ver canal para o bot no canal e na categoria."
+                )
+            check_permissions(effective, {"manage_roles"})
+            for target, desired, label in changes:
+                await self._set_permissions(channel, target, desired, label)
+        check_permissions(channel.permissions_for(self.guild.me), BOT)
         self.channels[channel.id] = channel
         return channel.id
 
@@ -103,28 +200,48 @@ class DiscordGuideTransport:
 
     async def exists(self, channel_id, message_id):
         try:
-            await self.get_channel(channel_id).fetch_message(message_id)
+            await self._call(
+                "buscar mensagem",
+                lambda: self.get_channel(channel_id).fetch_message(message_id),
+                channel_id,
+            )
             return True
         except discord.NotFound:
             return False
 
     async def edit(self, channel_id, message_id, embeds):
-        message = await self.get_channel(channel_id).fetch_message(message_id)
-        await message.edit(
-            embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
-            allowed_mentions=discord.AllowedMentions.none(),
+        message = await self._call(
+            "buscar mensagem",
+            lambda: self.get_channel(channel_id).fetch_message(message_id),
+            channel_id,
+        )
+        await self._call(
+            "editar mensagem",
+            lambda: message.edit(
+                embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
+                allowed_mentions=discord.AllowedMentions.none(),
+            ),
+            channel_id,
         )
 
     async def send(self, channel_id, embeds):
-        message = await self.get_channel(channel_id).send(
-            embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
-            allowed_mentions=discord.AllowedMentions.none(),
+        message = await self._call(
+            "enviar mensagem",
+            lambda: self.get_channel(channel_id).send(
+                embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
+                allowed_mentions=discord.AllowedMentions.none(),
+            ),
+            channel_id,
         )
         return message.id
 
     async def delete(self, channel_id, message_id):
         try:
-            message = await self.get_channel(channel_id).fetch_message(message_id)
-            await message.delete()
+            message = await self._call(
+                "buscar mensagem",
+                lambda: self.get_channel(channel_id).fetch_message(message_id),
+                channel_id,
+            )
+            await self._call("excluir mensagem", message.delete, channel_id)
         except discord.NotFound:
             pass
