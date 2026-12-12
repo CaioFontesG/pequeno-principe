@@ -6,6 +6,7 @@ import aiohttp
 from pequeno_principe.domain.achievements import PlayerAccount
 from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.infra import openxbl_mappers as maps
+from pequeno_principe.infra.game_http import retry_after
 from pequeno_principe.infra.request_budget import Priority
 from pequeno_principe.ports.achievements import PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
@@ -47,10 +48,7 @@ class OpenXblProvider:
                     self._budget.observe(response.headers)
                     status = response.status
                     if status == 429:
-                        try:
-                            delay = max(0.0, float(response.headers.get("Retry-After", 600)))
-                        except TypeError, ValueError:
-                            delay = 600
+                        delay = retry_after(response.headers, 600)
                         self._budget.defer(delay)
                         raise GameRateLimited(f"{route}: HTTP {status}")
                     if status == 401 or (status == 403 and not player):

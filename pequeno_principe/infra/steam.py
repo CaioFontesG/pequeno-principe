@@ -6,7 +6,7 @@ from types import MappingProxyType
 import aiohttp
 
 from pequeno_principe.domain.steam import IGNORED_ACHIEVEMENT_APP_IDS, parse_profile_reference
-from pequeno_principe.infra.game_http import SlidingWindowLimiter
+from pequeno_principe.infra.game_http import SlidingWindowLimiter, retry_after
 from pequeno_principe.infra.steam_mappers import (
     map_achievement,
     map_definition,
@@ -99,10 +99,7 @@ class SteamWebApiProvider:
             if status == 404:
                 raise GameNotFound("Registro Steam não encontrado")
             if status == 429:
-                try:
-                    delay = max(0.0, float(headers.get("Retry-After", "1")))
-                except ValueError, TypeError:
-                    delay = 1.0
+                delay = retry_after(headers, 1.0)
                 self._limiter.defer(delay)
                 if attempt + 1 == self._attempts:
                     raise GameRateLimited("Limite Steam atingido")

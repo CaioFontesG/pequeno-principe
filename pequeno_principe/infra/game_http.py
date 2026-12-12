@@ -5,6 +5,13 @@ from collections import deque
 import aiohttp
 
 
+def retry_after(headers, default, *, errors=(ValueError, TypeError)):
+    try:
+        return max(0.0, float(headers.get("Retry-After", default)))
+    except errors:
+        return default
+
+
 class SlidingWindowLimiter:
     def __init__(self, clock=time.monotonic, sleep=asyncio.sleep, *, windows=((20, 1), (100, 120))):
         self.clock, self.sleep, self.windows = clock, sleep, tuple(windows)

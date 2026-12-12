@@ -3,7 +3,7 @@ from urllib.parse import quote
 
 import aiohttp
 
-from pequeno_principe.infra.game_http import GameHttpClient, SlidingWindowLimiter
+from pequeno_principe.infra.game_http import GameHttpClient, SlidingWindowLimiter, retry_after
 from pequeno_principe.infra.tft_mappers import map_match, map_ranks
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
@@ -73,10 +73,7 @@ class RiotSource:
             if status in (401, 403):
                 raise GameUnauthorized("Acesso à Riot não autorizado")
             if status == 429:
-                try:
-                    delay = max(0.0, float(headers.get("Retry-After", "1")))
-                except ValueError:
-                    delay = 1.0
+                delay = retry_after(headers, 1.0, errors=(ValueError,))
                 self._limiter.defer(delay)
                 if attempt + 1 == self._attempts:
                     raise GameRateLimited("Limite da Riot atingido")
