@@ -5,17 +5,7 @@ from urllib.parse import quote
 
 import aiohttp
 
-from pequeno_principe.domain.game_stats import (
-    Match,
-    Participant,
-    Queue,
-    Rank,
-    RatedRank,
-    RatedTier,
-    Tier,
-    Trait,
-    Unit,
-)
+from pequeno_principe.infra.tft_mappers import map_match, map_ranks
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameRateLimited,
@@ -147,25 +137,7 @@ class TftRiotSource:
     async def ranks(self, puuid, platform="br1"):
         self._region(platform)
         data = await self._request(platform, f"/tft/league/v1/by-puuid/{quote(puuid, safe='')}")
-        result = {}
-        for item in data or []:
-            try:
-                queue = Queue(item["queueType"])
-                if queue == Queue.RANKED_TFT_TURBO:
-                    result[queue] = RatedRank(
-                        RatedTier(item["ratedTier"]), int(item["ratedRating"])
-                    )
-                    continue
-                tier = Tier(item["tier"])
-                division = (
-                    None
-                    if tier in (Tier.MASTER, Tier.GRANDMASTER, Tier.CHALLENGER)
-                    else item.get("rank")
-                )
-                result[queue] = Rank(tier, division, int(item.get("leaguePoints", 0)))
-            except KeyError, TypeError, ValueError:
-                continue
-        return result
+        return map_ranks(data)
 
     async def match_ids(self, puuid, platform="br1"):
         return (
@@ -180,24 +152,4 @@ class TftRiotSource:
         data = await self._request(
             self._region(platform), f"/tft/match/v1/matches/{quote(match_id, safe='')}"
         )
-        participants = []
-        for p in (data.get("info") or {}).get("participants", []):
-            traits = tuple(
-                Trait(t.get("name", ""), t.get("tier_current", 0), t.get("num_units", 0))
-                for t in p.get("traits", [])
-                if t.get("tier_current", 0) > 0
-            )
-            units = tuple(
-                Unit(u.get("character_id", ""), u.get("tier", 0)) for u in p.get("units", [])
-            )
-            participants.append(
-                Participant(
-                    p.get("puuid", ""),
-                    p.get("placement"),
-                    p.get("level"),
-                    traits,
-                    units,
-                    tuple(p.get("augments", [])),
-                )
-            )
-        return Match((data.get("metadata") or {}).get("match_id", match_id), tuple(participants))
+        return map_match(data, match_id)

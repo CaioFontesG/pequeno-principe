@@ -100,6 +100,7 @@ class Participant:
 class Match:
     id: str
     participants: tuple[Participant, ...]
+    queue: Queue | None = None
 
 
 @dataclass(frozen=True, slots=True)
