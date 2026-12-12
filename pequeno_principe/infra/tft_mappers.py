@@ -23,6 +23,8 @@ def map_ranks(data: list[dict]) -> dict[Queue, Rank | RatedRank]:
     for item in data or []:
         try:
             queue = Queue(item["queueType"])
+            if queue not in RANKED_QUEUES.values():
+                continue
             if queue == Queue.RANKED_TFT_TURBO:
                 result[queue] = RatedRank(RatedTier(item["ratedTier"]), int(item["ratedRating"]))
                 continue

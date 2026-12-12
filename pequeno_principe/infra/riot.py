@@ -33,7 +33,7 @@ PLATFORMS = {
 }
 
 
-class TftRiotSource:
+class RiotSource:
     def __init__(
         self, api_key: str, *, session=None, limiter=None, sleep=asyncio.sleep, attempts=3
     ):
@@ -103,6 +103,8 @@ class TftRiotSource:
             raise GameUnavailable("Resposta Riot incompleta")
         return data["puuid"]
 
+
+class TftRiotSource(RiotSource):
     async def ranks(self, puuid, platform="br1"):
         self._region(platform)
         data = await self._request(platform, f"/tft/league/v1/by-puuid/{quote(puuid, safe='')}")

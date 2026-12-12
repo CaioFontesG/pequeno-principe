@@ -7,7 +7,7 @@ from pequeno_principe.domain.game_events import (
     RankedMatchEvent,
     SnapshotDiff,
 )
-from pequeno_principe.domain.game_stats import Rank, RatedRank, Tier
+from pequeno_principe.domain.game_stats import Participant, Rank, RatedRank, Tier
 
 
 class SnapshotEventEngine:
@@ -45,7 +45,7 @@ class SnapshotEventEngine:
                 participant = next(
                     (p for p in match.participants if p.puuid == snapshot.link.puuid), None
                 )
-                if participant is None or participant.placement is None:
+                if not isinstance(participant, Participant) or participant.placement is None:
                     continue
                 delta = None
                 before = snapshot.previous_ranks.get(match.queue)

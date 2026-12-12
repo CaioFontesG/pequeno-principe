@@ -3,7 +3,7 @@ import time
 from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
-from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank
+from pequeno_principe.domain.game_stats import GameLink, Participant, Queue, Rank, RatedRank
 from pequeno_principe.ports.game_names import GameNameResolver
 from pequeno_principe.ports.game_stats import GameStatsRepository, MatchHistoryProvider
 
@@ -44,7 +44,7 @@ class GameProfileService:
                 self._cache.move_to_end(key)
                 return cached[1]
             ranks = {}
-            for queue in Queue:
+            for queue in (Queue.RANKED_TFT, Queue.RANKED_TFT_DOUBLE_UP, Queue.RANKED_TFT_TURBO):
                 rank = await self.repository.get_rank(link, queue)
                 if rank is not None:
                     ranks[queue] = rank
@@ -53,7 +53,7 @@ class GameProfileService:
             for match_id in (await self.history.match_ids(link.puuid, link.platform))[:10]:
                 match = await self.history.match(match_id, link.platform)
                 participant = next((p for p in match.participants if p.puuid == link.puuid), None)
-                if participant is None:
+                if not isinstance(participant, Participant):
                     continue
                 if participant.placement is not None:
                     placements.append(participant.placement)

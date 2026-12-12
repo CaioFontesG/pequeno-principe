@@ -29,6 +29,7 @@ from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.reminders import SQLiteReminders
 from pequeno_principe.infra.riot import TftRiotSource
+from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
 from pequeno_principe.infra.stats import SQLiteStats
@@ -76,6 +77,9 @@ class Container:
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
+        self.lol_source = (
+            RiotApiLolProvider(settings.riot_lol_api_key) if settings.riot_lol_api_key else None
+        )
         enabled_games = (("tft", "tft", "♟️・tft"),) if self.tft_source else ()
         self.game_channel_specs = (
             (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
@@ -157,7 +161,7 @@ class Container:
     def create_bot(self) -> PrinceBot:
         bot = PrinceBot(self)
         if self.tft_source:
-            queues = tuple(Queue)
+            queues = (Queue.RANKED_TFT, Queue.RANKED_TFT_DOUBLE_UP, Queue.RANKED_TFT_TURBO)
             self.game_poller = GamePoller(
                 "tft",
                 queues,

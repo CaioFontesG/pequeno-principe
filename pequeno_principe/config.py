@@ -29,6 +29,8 @@ class Settings:
     music_max_track_minutes: int = 30
     riot_api_key: str | None = field(default=None, repr=False)
     tft_data_source: str = "riot_api"
+    riot_lol_api_key: str | None = field(default=None, repr=False)
+    lol_data_source: str = "riot_api"
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -76,6 +78,9 @@ class Settings:
         tft_data_source = os.getenv("TFT_DATA_SOURCE", "riot_api").strip().lower()
         if tft_data_source != "riot_api":
             raise ConfigError("TFT_DATA_SOURCE deve ser riot_api.")
+        lol_data_source = os.getenv("LOL_DATA_SOURCE", "riot_api").strip().lower()
+        if lol_data_source != "riot_api":
+            raise ConfigError("LOL_DATA_SOURCE deve ser riot_api.")
         return cls(
             token,
             db,
@@ -93,4 +98,6 @@ class Settings:
             or os.getenv("RIOT_API_KEY", "").strip()
             or None,
             tft_data_source,
+            os.getenv("RIOT_LOL_API_KEY", "").strip() or None,
+            lol_data_source,
         )

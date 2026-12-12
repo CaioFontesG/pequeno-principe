@@ -3,6 +3,8 @@ from enum import StrEnum
 
 
 class Queue(StrEnum):
+    RANKED_SOLO_5x5 = "RANKED_SOLO_5x5"
+    RANKED_FLEX_SR = "RANKED_FLEX_SR"
     RANKED_TFT = "RANKED_TFT"
     RANKED_TFT_DOUBLE_UP = "RANKED_TFT_DOUBLE_UP"
     RANKED_TFT_TURBO = "RANKED_TFT_TURBO"
@@ -97,9 +99,48 @@ class Participant:
 
 
 @dataclass(frozen=True, slots=True)
+class LolParticipant:
+    puuid: str
+    champion: str
+    win: bool
+    kills: int
+    deaths: int
+    assists: int
+    cs: int
+    damage: int
+    vision_score: int
+    duration: int
+    pentakills: int
+    quadrakills: int
+    team: int
+
+
+@dataclass(frozen=True, slots=True)
+class Mastery:
+    champion: int
+    level: int
+    points: int
+
+
+@dataclass(frozen=True, slots=True)
+class Achievement:
+    id: int
+    name: str
+    level: str
+    title: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LiveGame:
+    id: int
+    queue_id: int
+    participants: tuple[LolParticipant, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Match:
     id: str
-    participants: tuple[Participant, ...]
+    participants: tuple[Participant | LolParticipant, ...]
     queue: Queue | None = None
 
 

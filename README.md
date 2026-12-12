@@ -148,6 +148,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+- LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas, e o histórico LoL consulta somente as filas 420 e 440.
+
 ### Fontes de dados de jogos
 
 ```text

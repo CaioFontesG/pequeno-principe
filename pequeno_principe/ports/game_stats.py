@@ -1,7 +1,16 @@
 from typing import Protocol
 
 from pequeno_principe.domain.game_events import EventBatch
-from pequeno_principe.domain.game_stats import GameLink, Match, Queue, Rank, RatedRank
+from pequeno_principe.domain.game_stats import (
+    Achievement,
+    GameLink,
+    LiveGame,
+    Mastery,
+    Match,
+    Queue,
+    Rank,
+    RatedRank,
+)
 
 
 class GameSourceError(Exception):
@@ -35,6 +44,18 @@ class RankProvider(Protocol):
 class MatchHistoryProvider(Protocol):
     async def match_ids(self, puuid: str, platform: str = "br1") -> list[str]: ...
     async def match(self, match_id: str, platform: str = "br1") -> Match: ...
+
+
+class AchievementProvider(Protocol):
+    async def achievements(self, puuid: str, platform: str = "br1") -> tuple[Achievement, ...]: ...
+
+
+class MasteryProvider(Protocol):
+    async def masteries(self, puuid: str, platform: str = "br1") -> tuple[Mastery, ...]: ...
+
+
+class LiveGameProvider(Protocol):
+    async def live_game(self, puuid: str, platform: str = "br1") -> LiveGame | None: ...
 
 
 class GameStatsSource(AccountResolver, RankProvider, MatchHistoryProvider, Protocol):
