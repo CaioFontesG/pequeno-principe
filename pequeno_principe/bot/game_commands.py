@@ -2,6 +2,8 @@ import discord
 from discord import app_commands
 
 from pequeno_principe.bot.confirmation import Confirm
+from pequeno_principe.bot.responses import respond
+from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
 
 
 def parse_riot_id(riot_id):
@@ -9,6 +11,23 @@ def parse_riot_id(riot_id):
     if len(parts) != 2 or not all(part.strip() for part in parts):
         return None
     return tuple(part.strip() for part in parts)
+
+
+async def link_riot_account(interaction, riot_id, region, link, *options):
+    parts = parse_riot_id(riot_id)
+    if parts is None:
+        await respond(interaction, "Informe seu Riot ID no formato Nick#TAG.")
+        return False
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        await link(interaction.guild_id, interaction.user.id, *parts, region, *options)
+    except GameNotFound:
+        await respond(interaction, "Não encontrei esse Riot ID. Confira nome, tag e região.")
+    except GameSourceError:
+        await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+    else:
+        return True
+    return False
 
 
 def paginate_lines(lines):

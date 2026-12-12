@@ -4,14 +4,14 @@ from discord.ext import commands
 
 from pequeno_principe.bot.game_commands import (
     confirm_unlink,
-    parse_riot_id,
+    link_riot_account,
     region_choices,
     register_game,
     riot_ranking_lines,
     unregister_game,
 )
 from pequeno_principe.bot.responses import respond
-from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
+from pequeno_principe.ports.game_stats import GameSourceError
 
 
 class TFT(commands.Cog):
@@ -29,24 +29,7 @@ class TFT(commands.Cog):
     async def link(self, interaction: discord.Interaction, riot_id: str, regiao: str = "br1"):
         if not await self.enabled(interaction):
             return
-        parts = parse_riot_id(riot_id)
-        if parts is None:
-            await respond(interaction, "Informe seu Riot ID no formato Nick#TAG.")
-            return
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            await self.container.tft_links.link(
-                interaction.guild_id,
-                interaction.user.id,
-                parts[0].strip(),
-                parts[1].strip(),
-                regiao,
-            )
-        except GameNotFound:
-            await respond(interaction, "Não encontrei esse Riot ID. Confira nome, tag e região.")
-        except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
-        else:
+        if await link_riot_account(interaction, riot_id, regiao, self.container.tft_links.link):
             await respond(
                 interaction,
                 "Conta vinculada! A participação é voluntária: suas ranqueadas serão postadas "

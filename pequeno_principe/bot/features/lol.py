@@ -4,8 +4,8 @@ from discord.ext import commands
 
 from pequeno_principe.bot.game_commands import (
     confirm_unlink,
+    link_riot_account,
     paginate_lines,
-    parse_riot_id,
     region_choices,
     register_game,
     riot_ranking_lines,
@@ -13,7 +13,7 @@ from pequeno_principe.bot.game_commands import (
 )
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.domain.game_stats import Queue
-from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
+from pequeno_principe.ports.game_stats import GameSourceError
 
 
 class LoL(commands.Cog):
@@ -37,25 +37,9 @@ class LoL(commands.Cog):
     ):
         if not await self.lol_enabled(interaction):
             return
-        parts = parse_riot_id(riot_id)
-        if parts is None:
-            await respond(interaction, "Informe seu Riot ID no formato Nick#TAG.")
-            return
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        try:
-            await self.container.lol_links.link(
-                interaction.guild_id,
-                interaction.user.id,
-                parts[0].strip(),
-                parts[1].strip(),
-                regiao,
-                zoeira,
-            )
-        except GameNotFound:
-            await respond(interaction, "Não encontrei esse Riot ID. Confira nome, tag e região.")
-        except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
-        else:
+        if await link_riot_account(
+            interaction, riot_id, regiao, self.container.lol_links.link, zoeira
+        ):
             self.container.lol_profile.invalidate(interaction.guild_id, interaction.user.id)
             self.container.lol_queries.invalidate(interaction.guild_id, interaction.user.id)
             await respond(
