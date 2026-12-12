@@ -117,4 +117,5 @@ def map_live_game(data):
         number(data.get("gameId")),
         number(data.get("gameQueueConfigId")),
         tuple(participant(p) for p in players if isinstance(p, dict)),
+        number(data.get("gameStartTime")) // 1000,
     )

@@ -105,6 +105,19 @@ class RiotSource:
 
 
 class TftRiotSource(RiotSource):
+    async def live_game(self, puuid, platform="br1"):
+        from pequeno_principe.infra.lol_mappers import map_live_game
+
+        self._region(platform)
+        try:
+            data = await self._request(
+                platform, f"/lol/spectator/tft/v5/active-games/by-puuid/{quote(puuid, safe='')}"
+            )
+        except GameNotFound:
+            return None
+        game = map_live_game(data)
+        return game if game.queue_id in (1100, 1130, 1160) else None
+
     async def ranks(self, puuid, platform="br1"):
         self._region(platform)
         data = await self._request(platform, f"/tft/league/v1/by-puuid/{quote(puuid, safe='')}")

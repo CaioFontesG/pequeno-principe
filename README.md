@@ -174,6 +174,7 @@ respeitam um intervalo entre publicações. A consulta usa caches limitados, or�
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 
 - LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas, e o histórico LoL consulta somente as filas 420 e 440.
+- A base de apostas automáticas registra prazos e participantes no SQLite, impede entradas depois do fechamento e devolve os valores quando não há resultado até o limite. Ela não cria tarefas de consulta em segundo plano.
 
 ### Fontes de dados de jogos
 

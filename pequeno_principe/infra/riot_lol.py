@@ -98,4 +98,5 @@ class RiotApiLolProvider(RiotSource):
             )
         except GameNotFound:
             return None
-        return map_live_game(data)
+        game = map_live_game(data)
+        return game if game.queue_id in (420, 440) else None

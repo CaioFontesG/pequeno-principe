@@ -135,6 +135,7 @@ class LiveGame:
     id: int
     queue_id: int
     participants: tuple[LolParticipant, ...]
+    started_at: int = 0
 
 
 @dataclass(frozen=True, slots=True)

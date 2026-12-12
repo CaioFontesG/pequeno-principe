@@ -1,11 +1,14 @@
+import time
+
 from pequeno_principe.domain.bet import Bet
 from pequeno_principe.domain.betting import parimutuel_payout
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 
 
 class SQLiteBettingRepository:
-    def __init__(self, database):
+    def __init__(self, database, *, clock=time.time):
         self.database = database
+        self.clock = clock
 
     async def _get(self, db, guild_id, bet_id):
         async with db.execute(
@@ -53,6 +56,20 @@ class SQLiteBettingRepository:
     async def join(self, guild_id, bet_id, user, side, amount):
         async with self.database.transaction() as db:
             bet = await self._get(db, guild_id, bet_id)
+            async with db.execute(
+                "SELECT closes_at FROM auto_bets WHERE bet_id=? AND guild_id=?",
+                (bet_id, guild_id),
+            ) as cursor:
+                automatic = await cursor.fetchone()
+            if automatic:
+                if self.clock() >= automatic[0]:
+                    raise ValueError("O prazo para apostar nesta partida terminou.")
+                async with db.execute(
+                    "SELECT 1 FROM auto_bet_players WHERE bet_id=? AND user_id=?",
+                    (bet_id, user),
+                ) as cursor:
+                    if await cursor.fetchone():
+                        raise ValueError("Você está nessa partida, não pode apostar nela.")
             if bet.status != "open":
                 raise ValueError("Essa aposta não está mais aberta.")
             if user in bet.stakes and bet.stakes[user][0] != side:
