@@ -211,7 +211,7 @@ dados associados daquele servidor e interrompe o acompanhamento; mensagens já p
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
-Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox] [steam]`,
+Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
 `/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
@@ -259,7 +259,8 @@ seleciona `SteamWebApiProvider`: os Protocols isolam as capacidades da fonte, os
 as respostas e `SteamAchievementProvider` adapta os dados ao domínio de conquistas. A fonte limita
 requisições a 10 por segundo e 300 por cinco minutos; os caches de esquemas e porcentagens têm
 até 256 entradas, com expiração de sete dias e um dia, respectivamente. Com a chave,
-`/configurar jogos` também prepara `#🎮・steam` e `#🏆・conquistas`.
+`/configurar jogos` prepara `#🏆・conquistas`, onde são publicados conquistas e convites
+de "bora jogar" da Steam.
 
 Os comandos são `/vincular steam perfil`, `/desvincular steam`, `/steam perfil [membro]`
 e `/steam ranking`. Aceitam-se URLs de perfil, caminhos `/id/` e `/profiles/`, vanity e SteamID64.

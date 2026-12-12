@@ -47,7 +47,8 @@ INTRO = {
     "Configuração e admin": (
         "Configure os canais de quotes, boas-vindas e anúncios. "
         "Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher "
-        "nada. Aqui você também encontra as opções do guia."
+        "nada. A Steam usa o canal de conquistas para conquistas e 'bora jogar'. "
+        "Aqui você também encontra as opções do guia."
     ),
     "Outros": "Conheça mais comandos disponíveis no servidor.",
 }

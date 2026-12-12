@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from pequeno_principe.bot.features.config import Config
 from pequeno_principe.bot.features.steam import Steam, link, unlink
 from pequeno_principe.bot.features.tft import TFT
 from pequeno_principe.config import Settings
@@ -86,6 +87,6 @@ def test_steam_channel_specs(tmp_path):
         steam_api_key="key",
     )
     container = Container(settings)
-    assert ("steam", "steam", "🎮・steam") in container.game_channel_specs
-    assert ("achievements", "conquistas", "🏆・conquistas") in container.game_channel_specs
+    assert container.game_channel_specs == (("achievements", "conquistas", "🏆・conquistas"),)
+    assert "steam" not in {parameter.name for parameter in Config.games.parameters}
     assert container.steam_links is not None and container.steam_queries is not None

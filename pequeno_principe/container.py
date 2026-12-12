@@ -119,11 +119,9 @@ class Container:
             enabled_games += (("lol", "lol", "⚔️・lol"),)
         if self.xbox_source:
             enabled_games += (("xbox", "xbox", "🎮・xbox"),)
-        if self.steam_source:
-            enabled_games += (("steam", "steam", "🎮・steam"),)
         self.game_channel_specs = (
             (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
-            if enabled_games
+            if enabled_games or self.steam_source
             else ()
         )
         self.tft_links = (
