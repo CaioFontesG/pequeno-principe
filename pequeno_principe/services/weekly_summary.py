@@ -16,11 +16,10 @@ ZONE = ZoneInfo("America/Sao_Paulo")
 def window(now: datetime) -> tuple[datetime, datetime]:
     local = now.astimezone(ZONE)
     monday = local.date() - timedelta(days=local.weekday())
-    start = datetime.combine(monday, time.min, ZONE)
     end = datetime.combine(monday + timedelta(days=6), time(21), ZONE)
     if local < end:
-        start -= timedelta(days=7)
         end -= timedelta(days=7)
+    start = end - timedelta(days=7)
     return start.astimezone(UTC), end.astimezone(UTC)
 
 
@@ -138,7 +137,7 @@ class WeeklySummary:
         start, end = window(now)
         if now - end >= timedelta(hours=24):
             return
-        iso = start.astimezone(ZONE).isocalendar()
+        iso = (end.astimezone(ZONE).date() - timedelta(days=6)).isocalendar()
         for guild in await self.repository.guilds(start, end):
             try:
                 if await self.repository.delivered(guild, iso.year, iso.week):

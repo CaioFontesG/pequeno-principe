@@ -7,10 +7,12 @@ from pequeno_principe.domain.game_stats import (
     Match,
     Participant,
 )
+from pequeno_principe.domain.rewards import RewardClaim
 from pequeno_principe.infra.auto_betting import SQLiteAutoBetRepository
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.lol_mappers import map_live_game
+from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
@@ -115,6 +117,69 @@ async def test_live_filters_and_start_time():
 
     tft._request = missing
     assert await tft.live_game("p") is None
+
+
+@pytest.mark.parametrize("status", [200, 404])
+async def test_tft_spectator_http(status):
+    calls = []
+
+    class Response:
+        headers = {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def json(self, **kwargs):
+            return {"gameId": 7, "gameQueueConfigId": 1100, "gameStartTime": 1234000}
+
+    class Session:
+        def get(self, url, **kwargs):
+            calls.append((url, kwargs))
+            response = Response()
+            response.status = status
+            return response
+
+    game = await TftRiotSource("key", session=Session()).live_game("p/1")
+    assert (game.id if game else None) == (7 if status == 200 else None)
+    assert (
+        calls[0][0]
+        == "https://br1.api.riotgames.com/lol/spectator/tft/v5/active-games/by-puuid/p%2F1"
+    )
+    assert calls[0][1]["headers"] == {"X-Riot-Token": "key"}
+
+
+async def test_automatic_payout_does_not_consume_achievement_cap(tmp_path):
+    db = Database(tmp_path / "payout.db")
+    await db.open()
+    await db.migrate()
+    now = [1000]
+    wallet = WalletService(SQLiteWalletRepository(db))
+    betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
+    matches = Matches()
+    service = AutoBetService(
+        SQLiteAutoBetRepository(db), betting, Links(), matches, clock=lambda: now[0]
+    )
+    market = await service.open(
+        GameLink(1, 1, "lol", "A", "x", "target"), LiveGame(1, 420, (), 999), 99
+    )
+    await wallet.credit(1, 3, 100, "teste")
+    await wallet.credit(1, 4, 100, "teste")
+    await betting.join(1, market.bet_id, 3, 0, 100)
+    await betting.join(1, market.bet_id, 4, 1, 100)
+    now[0] = 1300
+    matches.result = Match(market.match_id, (player("target", 301, True),))
+    await service.process(market)
+    assert await wallet.balance(1, 3) == 200
+    rewards = SQLiteRewardRepository(db)
+    assert (
+        await rewards.award(RewardClaim(1, 3, "xbox", "a", 300, "conquista"), "2026-01-01", 300)
+        == 300
+    )
+    assert await wallet.balance(1, 3) == 500
+    await db.close()
 
 
 @pytest.mark.parametrize(("placement", "status"), [(4, "resolved_0"), (5, "resolved_1")])

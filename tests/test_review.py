@@ -46,6 +46,37 @@ async def test_lote2_migrations_are_idempotent(tmp_path):
         await db.close()
 
 
+async def test_upgrade_database_from_main(tmp_path):
+    migrations = Path("pequeno_principe/infra/migrations")
+    main_migrations = tmp_path / "main_migrations"
+    main_migrations.mkdir()
+    for path in await asyncio.to_thread(lambda: list(migrations.glob("*.sql"))):
+        if path.name[:3] not in {"032", "033", "034"}:
+            (main_migrations / path.name).write_bytes(path.read_bytes())
+    db = Database(tmp_path / "main.db")
+    await db.open()
+    try:
+        await db.migrate(main_migrations)
+        await db.migrate()
+        await db.migrate()
+        async with db.connection() as conn:
+            async with conn.execute("SELECT version FROM schema_migrations") as cursor:
+                versions = {row[0] for row in await cursor.fetchall()}
+            assert {"032", "033", "034", "035"} <= versions
+            for table in (
+                "auto_bets",
+                "weekly_match_results",
+                "clash_deliveries",
+                "achievement_rewards",
+            ):
+                async with conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,)
+                ) as cursor:
+                    assert await cursor.fetchone()
+    finally:
+        await db.close()
+
+
 async def test_migration_sql_and_duplicate(tmp_path):
     migrations = tmp_path / "migrations"
     migrations.mkdir()

@@ -171,7 +171,7 @@ poetry run ruff format --check .
 
 O Clash é consultado diariamente com a chave LoL para torneios nos próximos sete dias; avisos no canal de conquistas mostram inscritos vinculados, não geram menções e são registrados por torneio e servidor.
 
-- O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings; na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
+- O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings, e cobre desde as 21h do domingo anterior até o horário do envio (exclusivo); na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
 
 As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; remakes de LoL com até cinco minutos também são cancelados e reembolsados. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
 

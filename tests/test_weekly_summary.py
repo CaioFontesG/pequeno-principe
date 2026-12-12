@@ -17,9 +17,10 @@ from pequeno_principe.services.weekly_summary import (
 
 def test_window_timezone_and_year():
     start, end = window(datetime(2026, 1, 5, 0, 0, tzinfo=UTC))
-    assert start == datetime(2025, 12, 29, 3, tzinfo=UTC)
+    assert start == datetime(2025, 12, 29, 0, tzinfo=UTC)
     assert end == datetime(2026, 1, 5, 0, tzinfo=UTC)
     assert window(end - timedelta(seconds=1))[1] == end - timedelta(days=7)
+    assert window(end + timedelta(days=7))[0] == end
 
 
 def test_empty_sections():
@@ -72,4 +73,36 @@ async def test_record_and_send_idempotently(tmp_path):
     await service.tick()
     await service.tick()
     assert publisher.calls == 1
+    await db.close()
+
+
+async def test_sunday_22_match_in_next_summary(tmp_path):
+    db = Database(tmp_path / "sunday.sqlite")
+    await db.open()
+    await db.migrate()
+    repo = SQLiteWeeklyRepository(db)
+    now = datetime(2026, 1, 5, 1, tzinfo=UTC)  # Sunday 22:00 in São Paulo
+
+    class Clock:
+        def now(self):
+            return now
+
+    class Publisher:
+        lines = []
+
+        async def publish_summary(self, guild, lines):
+            self.lines.append(lines)
+            return True
+
+    from pequeno_principe.domain.weekly_summary import WeeklyMatch
+
+    await repo.record([WeeklyMatch(1, 2, "lol", "match", 420, True, None, "Ahri", 0, 0, now)])
+    publisher = Publisher()
+    service = WeeklySummary(repo, publisher, Clock())
+    await service.tick()
+    assert not publisher.lines
+    now = datetime(2026, 1, 12, 0, tzinfo=UTC)
+    await service.tick()
+    assert len(publisher.lines) == 1
+    assert "Ahri" in publisher.lines[0][0][1]
     await db.close()
