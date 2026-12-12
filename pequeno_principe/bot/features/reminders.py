@@ -125,8 +125,18 @@ class Reminders(commands.Cog):
         )
         if channel:
             try:
+                guide = self.bot.get_cog("Guide")
+                ids = await guide.fetch_ids(member.guild) if guide else {}
+                help_command = f"</ajuda:{ids['ajuda']}>" if ids.get("ajuda") else "/ajuda"
+                repository = self.container.guide.repository
+                guide_channel = await repository.channel(member.guild.id)
+                published = guide_channel and await repository.messages(member.guild.id)
+                hint = f"Conheça o bot com {help_command}"
+                if published:
+                    hint += f" ou veja o guia em <#{guide_channel}>"
                 await channel.send(
-                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id),
+                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id)
+                    + f"\n{hint}.",
                     allowed_mentions=discord.AllowedMentions(
                         everyone=False,
                         roles=False,

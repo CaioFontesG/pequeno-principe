@@ -66,8 +66,8 @@ class Stats(commands.Cog):
             sections.append(f"**{label} — top 5**\n" + ("\n".join(lines) or "Ainda sem atividade."))
         return "\n\n".join(sections)
 
-    async def show(self, interaction, member, period):
-        await interaction.response.defer(thinking=True)
+    async def show(self, interaction, member, period, publico=True):
+        await interaction.response.defer(thinking=True, ephemeral=not publico)
         await self.flush(interaction.guild_id)
         total, tops, person = await self.service.stats(
             interaction.guild_id,
@@ -96,18 +96,20 @@ class Stats(commands.Cog):
             f"{intro}\n\n{self.tops(interaction.guild, tops)}\n\n"
             "Contagem desde que entrei no servidor.",
             title=title,
-            ephemeral=False,
+            ephemeral=not publico,
         )
 
     @stats_group.command(name="usuario", description="Veja as estatísticas de uma pessoa")
     @app_commands.choices(periodo=PERIODS)
+    @app_commands.describe(publico="Compartilhar o resultado no canal")
     async def user(
         self,
         interaction: discord.Interaction,
         usuario: discord.Member | None = None,
         periodo: app_commands.Choice[str] | None = None,
+        publico: bool = False,
     ):
-        await self.show(interaction, usuario or interaction.user, periodo)
+        await self.show(interaction, usuario or interaction.user, periodo, publico)
 
     @stats_group.command(name="servidor", description="Veja as estatísticas do servidor")
     @app_commands.choices(periodo=PERIODS)
@@ -118,13 +120,15 @@ class Stats(commands.Cog):
 
     @app_commands.command(name="wrapped", description="Veja sua retrospectiva do ano")
     @app_commands.guild_only()
+    @app_commands.describe(publico="Compartilhar o resultado no canal")
     async def wrapped(
         self,
         interaction: discord.Interaction,
         ano: app_commands.Range[int, 1, 9999] | None = None,
         usuario: discord.Member | None = None,
+        publico: bool = False,
     ):
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer(thinking=True, ephemeral=not publico)
         await self.flush(interaction.guild_id)
         year = ano or self.clock.now().astimezone(self.service.timezone).year
         member = usuario or interaction.user
@@ -147,7 +151,7 @@ class Stats(commands.Cog):
             "Dia e mês mais ativos consideram mensagens e, em caso de empate, tempo em call. "
             "A contagem começa quando entrei no servidor.",
             title=f"✨ Wrapped {year} • {member.display_name}"[:256],
-            ephemeral=False,
+            ephemeral=not publico,
         )
 
 
