@@ -113,6 +113,14 @@ Para um deploy manual, execute:
 
 O padrão `ssh` compacta e transfere a imagem; `-Transport ghcr` publica e baixa a imagem pelo GHCR. A VPS retagueia a imagem como `pequeno-principe:<sha>`. Guarda a tag ativa em `.env` e `image-tag.env` para `docker compose up -d` manual usar a mesma imagem. Mantém a tag ativa e a anterior; limpeza é limitada ao repositório de imagens do bot.
 
+### Configurar chaves na VPS
+
+No PowerShell local, execute `scripts/set-secrets.ps1` e escolha as chaves a atualizar. Para escolher diretamente, use `scripts/set-secrets.ps1 -Keys RIOT_TFT_API_KEY,OPENXBL_API_KEY`. Os valores são solicitados de forma oculta e enviados pelo stdin do SSH; não são aceitos como argumentos. A validação consulta as APIs correspondentes e permite decidir se uma chave rejeitada deve ser gravada. Inclua `-IncludeDiscordToken` para habilitar a seleção de `DISCORD_TOKEN`, que não é validado.
+
+Use `-WhatIf` para visualizar a operação sem solicitar valores nem conectar, ou `-NoRestart` para não recriar o bot. A atualização preserva as outras configurações, usa o lock do deploy e grava o arquivo com permissão 600. Por padrão, recria apenas o serviço `bot` com a imagem configurada e verifica seu estado. O Compose atual não configura healthcheck; nesse caso o script informa quando o container está em execução, sem afirmar que está saudável. O serviço recebe as variáveis por `env_file: .env`.
+
+O script gerencia os nomes indicados acima; ele não altera `RIOT_API_KEY`, que é uma variável distinta.
+
 ```powershell
 .\scripts\rollback.ps1  # volta à tag anterior
 .\scripts\logs.ps1      # acompanha os logs
