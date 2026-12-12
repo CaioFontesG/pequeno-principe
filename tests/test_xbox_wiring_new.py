@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -17,6 +18,8 @@ from pequeno_principe.domain.achievements import (
 )
 from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.domain.play_together import PlayInvite
+from pequeno_principe.ports.game_stats import GameRateLimited, GameUnavailable
+from pequeno_principe.services.achievement_logging import AchievementWarnings
 from pequeno_principe.services.achievement_poller import AchievementPoller
 
 
@@ -108,7 +111,9 @@ async def test_game_pass_isolates_guild_failures(publisher, caplog):
 
 
 async def test_poller_continues_and_cancels():
-    cycle = SimpleNamespace(run=AsyncMock(side_effect=[ValueError("secret"), None]))
+    cycle = SimpleNamespace(
+        platform="xbox", run=AsyncMock(side_effect=[ValueError("secret"), None])
+    )
     digest = SimpleNamespace(run=AsyncMock())
     sleep = AsyncMock(side_effect=[None, asyncio.CancelledError()])
     poller = AchievementPoller(cycle, digest, object(), sleep=sleep, jitter=lambda a, b: 30)
@@ -116,3 +121,49 @@ async def test_poller_continues_and_cancels():
         await poller.run()
     assert cycle.run.await_count == digest.run.await_count == 2
     sleep.assert_awaited_with(630)
+
+
+@pytest.mark.parametrize(
+    ("error", "delay"),
+    [
+        (GameUnavailable("gamepass/all: HTTP 404"), 21600),
+        (GameRateLimited("gamepass/all: HTTP 429"), 3600),
+    ],
+)
+async def test_digest_backoff_keeps_cycle_running(error, delay):
+    now = [0]
+    cycle = SimpleNamespace(platform="steam", run=AsyncMock())
+    digest = SimpleNamespace(run=AsyncMock(side_effect=[error, None]))
+
+    async def sleep(_):
+        if now[0] == 0:
+            now[0] = delay - 1
+        elif now[0] == delay - 1:
+            now[0] = delay
+        else:
+            raise asyncio.CancelledError
+
+    poller = AchievementPoller(cycle, digest, sleep=sleep, monotonic=lambda: now[0])
+    with pytest.raises(asyncio.CancelledError):
+        await poller.run()
+    assert cycle.run.await_count == 3
+    assert digest.run.await_count == 2
+
+
+def test_warning_deduplication_and_safe_details(caplog):
+    now = [0]
+    warnings = AchievementWarnings(lambda: now[0])
+    logger = logging.getLogger("test-achievement-warnings")
+    for _ in range(2):
+        warnings.log(logger, logging.WARNING, "xbox", "coleta", GameUnavailable("search: HTTP 404"))
+        warnings.log(logger, logging.WARNING, "xbox", "publicação", ValueError("secret"))
+    assert len(caplog.records) == 2
+    assert "xbox: coleta: GameUnavailable: search: HTTP 404" in caplog.text
+    assert "xbox: publicação: ValueError" in caplog.text
+    assert "secret" not in caplog.text
+    now[0] = 21600
+    warnings.log(logger, logging.WARNING, "xbox", "coleta", GameUnavailable("search: HTTP 404"))
+    assert len(caplog.records) == 3
+    for i in range(200):
+        warnings.log(logger, logging.WARNING, "xbox", str(i), ValueError())
+    assert len(warnings.seen) <= 128

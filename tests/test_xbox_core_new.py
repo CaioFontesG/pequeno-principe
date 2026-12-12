@@ -47,10 +47,65 @@ class Session:
         self.responses, self.calls = list(responses), []
 
     def get(self, url, **kwargs):
-        self.calls.append((url, kwargs))
+        self.calls.append((url, kwargs, "GET"))
         return self.responses.pop(0)
 
-    post = get
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs, "POST"))
+        return self.responses.pop(0)
+
+
+async def test_provider_operation_urls_and_methods():
+    session = Session(
+        [
+            Response(x)
+            for x in (
+                {"people": [{"xuid": "1", "gamertag": "User"}]},
+                {"profileUsers": [{}]},
+                {"titles": []},
+                {"achievements": []},
+                [],
+                [],
+                {"Products": []},
+            )
+        ]
+    )
+    provider = OpenXblProvider("secret", RequestBudget(), session=session)
+    await provider.resolve("User")
+    await provider.profile("1")
+    await provider.recent_games("1")
+    await provider.achievements("1", "2")
+    await provider.presences(["1"])
+    await provider.catalog()
+    await provider.names(["3"])
+    assert [(url, method) for url, _, method in session.calls] == [
+        ("https://api.xbl.io/v2/search/User", "GET"),
+        ("https://api.xbl.io/v2/account/1", "GET"),
+        ("https://api.xbl.io/v2/player/titleHistory/1", "GET"),
+        ("https://api.xbl.io/v2/achievements/player/1/2", "GET"),
+        ("https://api.xbl.io/v2/1/presence", "GET"),
+        ("https://api.xbl.io/v2/gamepass/all", "GET"),
+        ("https://api.xbl.io/v2/marketplace/details", "POST"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("operation", "args", "route"),
+    [
+        ("resolve", ("secret-tag",), "search"),
+        ("profile", ("secret-id",), "account"),
+        ("recent_games", ("secret-id",), "titleHistory"),
+        ("achievements", ("secret-id", "secret-title"), "achievements"),
+        ("presences", (["secret-id"],), "presence"),
+        ("catalog", (), "gamepass/all"),
+        ("names", (["secret-product"],), "marketplace/details"),
+    ],
+)
+async def test_provider_error_contains_only_route_and_status(operation, args, route):
+    provider = OpenXblProvider("secret-key", RequestBudget(), session=Session([Response({}, 404)]))
+    with pytest.raises(GameNotFound) as caught:
+        await getattr(provider, operation)(*args)
+    assert str(caught.value) == f"{route}: HTTP 404"
 
 
 @pytest.mark.asyncio

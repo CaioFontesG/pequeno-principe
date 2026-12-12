@@ -134,7 +134,7 @@ async def test_presence_limit_and_safe_logging(caplog):
         error = GameRateLimited
 
         async def presences(self, ids):
-            raise self.error("sensitive")
+            raise self.error("presence: HTTP 429")
 
     class Collector:
         calls = 0
@@ -161,7 +161,7 @@ async def test_presence_limit_and_safe_logging(caplog):
     await cycle.run()
     assert collector.calls == 1
     assert (
-        sum(r.levelname == "ERROR" and r.message == "GameUnauthorized" for r in caplog.records) == 1
+        sum(r.levelname == "ERROR" and "GameUnauthorized" in r.message for r in caplog.records) == 1
     )
 
 

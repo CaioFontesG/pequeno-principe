@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import timedelta
 from typing import Protocol
 
@@ -11,6 +12,7 @@ from pequeno_principe.domain.achievements import (
 )
 from pequeno_principe.domain.play_together import NowPlaying, PlayInvite
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
+from pequeno_principe.services.achievement_logging import AchievementWarnings
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +25,18 @@ class AchievementPublisher(Protocol):
 
 
 class AchievementCycle:
-    def __init__(self, platform, provider, repository, collector, play_together, publisher, clock):
+    def __init__(
+        self,
+        platform,
+        provider,
+        repository,
+        collector,
+        play_together,
+        publisher,
+        clock,
+        *,
+        monotonic=time.monotonic,
+    ):
         self.platform, self.provider, self.repository = platform, provider, repository
         self.collector, self.play_together, self.publisher, self.clock = (
             collector,
@@ -33,6 +46,7 @@ class AchievementCycle:
         )
         self._last_poll = {}
         self._previous_playing = set()
+        self.warnings = AchievementWarnings(monotonic)
 
     async def run(self):
         now = self.clock.now()
@@ -45,10 +59,10 @@ class AchievementCycle:
             presence = await self.provider.presences(ids) if ids else {}
         except GameUnauthorized as exc:
             presence, presence_ok, stopped = {}, False, True
-            logger.error("%s", type(exc).__name__)
+            self.warnings.log(logger, logging.ERROR, self.platform, "presença", exc)
         except Exception as exc:
             presence, presence_ok = {}, False
-            logger.warning("%s", type(exc).__name__)
+            self.warnings.log(logger, logging.WARNING, self.platform, "presença", exc)
         active = {key for key, title in presence.items() if title}
         cache = {}
         ordered = sorted(
@@ -78,13 +92,13 @@ class AchievementCycle:
                 attempted.add(player.player_id)
             except GameUnauthorized as exc:
                 stopped = True
-                logger.error("%s", type(exc).__name__)
+                self.warnings.log(logger, logging.ERROR, self.platform, "coleta", exc)
             except GameRateLimited as exc:
                 stopped = True
-                logger.warning("%s", type(exc).__name__)
+                self.warnings.log(logger, logging.WARNING, self.platform, "coleta", exc)
             except Exception as exc:
                 attempted.add(player.player_id)
-                logger.warning("%s", type(exc).__name__)
+                self.warnings.log(logger, logging.WARNING, self.platform, "coleta", exc)
         for player_id in attempted:
             self._last_poll[player_id] = now
         if presence_ok:
@@ -102,7 +116,7 @@ class AchievementCycle:
             try:
                 await self.publisher.publish_invite(invite)
             except Exception as exc:
-                logger.warning("%s", type(exc).__name__)
+                self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                 continue
         pending = await self.repository.pending(self.platform)
         ready = []
@@ -114,7 +128,7 @@ class AchievementCycle:
                 try:
                     await self.publisher.publish_session(session)
                 except Exception as exc:
-                    logger.warning("%s", type(exc).__name__)
+                    self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
                 for event in session.events:
                     await self.repository.mark_delivered(event)
@@ -123,7 +137,7 @@ class AchievementCycle:
                 try:
                     await self.publisher.publish_milestone(event)
                 except Exception as exc:
-                    logger.warning("%s", type(exc).__name__)
+                    self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
                 await self.repository.mark_delivered(event)
         return invites, ready
