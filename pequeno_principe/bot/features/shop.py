@@ -134,10 +134,17 @@ class Shop(commands.Cog):
             f"Pessoa: **{discord.utils.escape_markdown(target.display_name)}**\n" if target else ""
         )
         view = PurchaseConfirmation(self.service, request)
+        if balance < item.price:
+            view.confirm.disabled = True
+            status = f"Faltam {item.price - balance} moedas (saldo {balance}, preço {item.price})."
+        else:
+            status = (
+                f"Saldo após a compra: **{balance - item.price} moedas**.\n\nConfirma a compra?"
+            )
         view.message = await interaction.followup.send(
             embed=embed(
                 f"**{item.name}**: {safe_value}\n{target_line}Preço: **{item.price} moedas**\n"
-                f"Seu saldo: **{balance} moedas**\n\nConfirma a compra?",
+                f"Seu saldo: **{balance} moedas**\n\n{status}",
                 title="Confirmar compra 🛍️",
             ),
             view=view,

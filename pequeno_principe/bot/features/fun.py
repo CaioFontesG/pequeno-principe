@@ -191,11 +191,19 @@ class Fun(commands.Cog):
     async def draw(
         self, interaction: discord.Interaction, origem: app_commands.Choice[str], opcoes: str = ""
     ):
-        await interaction.response.defer(thinking=True)
         if origem.value == "lista":
             values = [v.strip() for v in opcoes.split(",") if v.strip()]
+            if not values:
+                return await respond(
+                    interaction,
+                    "Separe as opções por vírgula, por exemplo: pizza, sushi, hambúrguer.",
+                )
         elif origem.value == "call":
             voice = interaction.user.voice
+            if not voice or not voice.channel:
+                return await respond(
+                    interaction, "Entre em um canal de voz para sortear alguém da sua call."
+                )
             values = (
                 [m.display_name for m in voice.channel.members if not m.bot]
                 if voice and voice.channel
@@ -204,8 +212,9 @@ class Fun(commands.Cog):
         else:
             values = [m.display_name for m in interaction.guild.members if not m.bot]
         if not values:
-            await respond(interaction, "Não encontrei opções para sortear.", ephemeral=False)
+            await respond(interaction, "Não encontrei pessoas para sortear. Tente outra origem.")
             return
+        await interaction.response.defer(thinking=True)
         result = discord.utils.escape_mentions(self.service.random.choice(values))
         await respond(
             interaction,

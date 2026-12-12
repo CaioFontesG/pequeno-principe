@@ -6,25 +6,6 @@ from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.domain.game_following import MAX_MESSAGE, normalize_name
 
 
-class LeaveConfirmation(discord.ui.View):
-    def __init__(self, service, user_id, name):
-        super().__init__(timeout=60)
-        self.service, self.user_id, self.name = service, user_id, name
-
-    @discord.ui.button(label="Sim, deixar de seguir", style=discord.ButtonStyle.danger)
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            return await respond(interaction, "Essa confirmação é de outra pessoa.")
-        await interaction.response.defer(ephemeral=True)
-        removed = await self.service.leave(interaction.guild_id, self.user_id, self.name)
-        self.stop()
-        await interaction.edit_original_response(view=None)
-        await respond(
-            interaction,
-            "Pronto, você deixou de seguir!" if removed else "Você não seguia esse jogo.",
-        )
-
-
 @app_commands.guild_only()
 class GameFollowing(
     commands.GroupCog, group_name="jogo", group_description="Encontre companhia para jogar"
@@ -48,6 +29,23 @@ class GameFollowing(
             if key in game_key
         ][:25]
 
+    async def followed_autocomplete(self, interaction: discord.Interaction, current: str):
+        try:
+            search = normalize_name(current)[0] if current.strip() else ""
+        except ValueError:
+            return []
+        games = await self.service.repository.list_games(interaction.guild_id)
+        result = []
+        for key, name, _ in games:
+            if search not in key:
+                continue
+            followers = await self.service.repository.followers(interaction.guild_id, key)
+            if interaction.user.id in followers:
+                result.append(app_commands.Choice(name=name, value=name))
+                if len(result) == 25:
+                    break
+        return result
+
     @app_commands.command(name="seguir", description="Receba chamados para um jogo")
     @app_commands.autocomplete(nome=autocomplete)
     async def follow(self, interaction: discord.Interaction, nome: str):
@@ -67,16 +65,16 @@ class GameFollowing(
         )
 
     @app_commands.command(name="deixar", description="Deixe de seguir um jogo")
-    @app_commands.autocomplete(nome=autocomplete)
+    @app_commands.autocomplete(nome=followed_autocomplete)
     async def leave(self, interaction: discord.Interaction, nome: str):
+        await interaction.response.defer(ephemeral=True)
         try:
-            normalize_name(nome)
+            removed = await self.service.leave(interaction.guild_id, interaction.user.id, nome)
         except ValueError as exc:
             return await respond(interaction, str(exc))
-        await interaction.response.send_message(
-            embed=embed("Quer deixar de seguir esse jogo?"),
-            view=LeaveConfirmation(self.service, interaction.user.id, nome),
-            ephemeral=True,
+        await respond(
+            interaction,
+            "Pronto, você deixou de seguir!" if removed else "Você não segue esse jogo.",
         )
 
     @app_commands.command(name="lista", description="Veja os jogos deste servidor")
