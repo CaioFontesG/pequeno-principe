@@ -11,7 +11,7 @@ AREAS = {
     ),
     "Economia e apostas": "daily saldo perfil ranking pix aposta",
     "Loja": "loja comprar",
-    "Jogos": "velha duelo trivia forca termo chutar desistir",
+    "Jogos": "velha duelo trivia forca termo chutar desistir vincular desvincular tft",
     "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
     "Organização": "jogo evento aniversario",
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
@@ -30,7 +30,8 @@ INTRO = {
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
         "Escolha um jogo para brincar no canal ou desafiar alguém. "
-        "Nos jogos de palavras, use um palpite para continuar."
+        "Nos jogos de palavras, use um palpite para continuar. No TFT, vincule sua conta "
+        "voluntariamente para compartilhar resultados; desvincule quando quiser."
     ),
     "Diversão": (
         "Compartilhe frases e escolha uma brincadeira para a turma. "
@@ -69,6 +70,10 @@ ESSENTIAL = {
         "forca": "Comece uma partida de forca.",
         "termo": "Adivinhe a palavra de 5 letras em 6 tentativas.",
         "chutar": "Dê um palpite no jogo de palavras.",
+        "vincular tft": "Participe vinculando seu Riot ID.",
+        "desvincular tft": "Pare de compartilhar seus resultados neste servidor.",
+        "tft perfil": "Veja o perfil de uma conta vinculada.",
+        "tft ranking": "Veja o ranking de contas vinculadas do servidor.",
     },
     "Diversão": {
         "quote": "Veja uma frase guardada.",

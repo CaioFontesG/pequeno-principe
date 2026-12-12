@@ -33,7 +33,9 @@ async def test_publisher_groups_and_deduplicates_with_limits():
     repo.channels[1, "tft"] = 10
     channel = SimpleNamespace(send=AsyncMock())
     guild = SimpleNamespace(get_channel=lambda channel_id: channel if channel_id == 10 else None)
-    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: guild), repo, None)
+    publisher = DiscordGamePublisher(
+        SimpleNamespace(get_guild=lambda _: guild), repo, None, game_label="TFT"
+    )
     link = GameLink(1, 2, "tft", "Jogador", "BR", "puuid")
     result = MatchResult(link, 2, 8, (), (), None)
     matches = tuple(
@@ -52,7 +54,9 @@ async def test_publisher_groups_and_deduplicates_with_limits():
 
 async def test_missing_channel_does_not_record_delivery():
     repo = Repository()
-    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: None), repo, None)
+    publisher = DiscordGamePublisher(
+        SimpleNamespace(get_guild=lambda _: None), repo, None, game_label="TFT"
+    )
     link = GameLink(1, 2, "tft", "Nome", "BR", "puuid")
     match = RankedMatchEvent(
         "tft", 1, Queue.RANKED_TFT, "a", (MatchResult(link, 1, 8, (), (), None),)

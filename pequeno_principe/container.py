@@ -153,7 +153,9 @@ class Container:
                 self.tft_source,
                 self.game_stats_repository,
                 SnapshotEventEngine("tft", queues),
-                DiscordGamePublisher(bot, self.game_stats_repository, self.game_names),
+                DiscordGamePublisher(
+                    bot, self.game_stats_repository, self.game_names, game_label="TFT"
+                ),
             )
         else:
             self.game_poller = None

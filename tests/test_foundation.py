@@ -135,10 +135,19 @@ async def test_sync_decision():
 
 async def test_features_are_registered_without_network(tmp_path, monkeypatch):
     monkeypatch.setenv("DISCORD_TOKEN", "test")
+    monkeypatch.delenv("RIOT_TFT_API_KEY", raising=False)
+    monkeypatch.delenv("RIOT_API_KEY", raising=False)
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
     bot = Container(Settings.from_env(load_file=False)).create_bot()
     try:
         await bot.setup_hook()
+        assert bot.container.tft_source is None
+        assert bot.container.game_poller is None
+        from pequeno_principe.bot.features.general import help_pages
+
+        help_text = "\n".join(page.description for page in help_pages(bot.tree.get_commands(), 0))
+        for name in ("vincular tft", "desvincular tft", "tft perfil", "tft ranking"):
+            assert f"/{name}" in help_text
         assert {command.name for command in bot.tree.get_commands()} == {
             "vincular",
             "desvincular",

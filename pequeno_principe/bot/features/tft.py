@@ -87,9 +87,7 @@ class TFT(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         member = membro or interaction.user
-        link = await self.container.game_stats_repository.get_link(
-            interaction.guild_id, member.id, "tft"
-        )
+        link = await self.container.tft_links.get_link(interaction.guild_id, member.id)
         if not link:
             await respond(interaction, "Esse membro ainda não vinculou uma conta de TFT.")
             return

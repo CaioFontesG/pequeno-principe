@@ -143,29 +143,46 @@ poetry run ruff format --check .
 ### Fontes de dados de jogos
 
 ```text
-Discord → serviços → ports → domínio
-                       ↑
-                 infraestrutura
-                       ↑
-                  container.py
+bot → services → ports → domain
+                   ↑        ↑
+                 infra ─────┘
+container.py monta as implementações
 ```
 
 Serviços recebem protocolos pequenos, como `AccountResolver`, `RankProvider`,
 `MatchHistoryProvider` e `GameNameResolver`; respostas de jogo são dataclasses de domínio.
 A fonte TFT oficial fica em `infra/riot.py` e seus mapeadores em `infra/tft_mappers.py`.
-Para adicionar outra fonte, implemente os protocolos necessários, acrescente a seleção no
-composition root e um parâmetro no teste de contrato em `tests/test_game_provider_contract.py`.
-Uma fonte baseada em scraping seguiria o mesmo contrato; nenhuma está implementada. A opção
-`TFT_DATA_SOURCE` aceita atualmente apenas `riot_api`.
+Para adicionar uma fonte ou substituir a API por scraping, implemente em `infra` os protocolos
+necessários, converta as respostas para dataclasses de domínio, configure a seleção em
+`container.py` e adicione a implementação ao contrato em `tests/test_game_provider_contract.py`.
+Reutilize o poller, o motor de eventos, o publicador, o repositório e o cliente HTTP quando
+aplicável; mantenha regras específicas do jogo isoladas. Nenhum scraper está implementado.
+`TFT_DATA_SOURCE` aceita apenas `riot_api`; valores desconhecidos geram erro de configuração.
 
 O perfil reutiliza os elos persistidos e mantém resultados por 60 segundos, com limite de 128
 entradas. Os nomes localizados usam dados estáticos do CommunityDragon, cache no diretório de
 dados e memória limitada; quando indisponíveis, apresentam o identificador formatado.
 
-- A integração TFT é opcional: configure `RIOT_TFT_API_KEY` ou, como alternativa,
-  `RIOT_API_KEY`. Use `/configurar jogos` para os canais e `/vincular tft` para participar
-  voluntariamente. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita
-  requisições, respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
+### Integração TFT e privacidade
+
+Para obter uma Personal API Key, entre no [Riot Developer Portal](https://developer.riotgames.com/),
+registre o produto com uma descrição detalhada e solicite uma chave pessoal para TFT; aguarde a
+aprovação. Consulte a [documentação de chaves](https://developer.riotgames.com/docs/portal) e as
+[políticas de TFT](https://developer.riotgames.com/docs/tft). A chave deste projeto tem acesso
+apenas a TFT e riot/account-v1; não pressupõe acesso a LoL ou VALORANT.
+
+Configure `RIOT_TFT_API_KEY` no ambiente; `RIOT_API_KEY` é alternativa de compatibilidade. Nunca
+compartilhe a chave. Sem ela, a integração fica desativada e os comandos informam isso em privado.
+Um administrador usa `/configurar jogos [conquistas] [tft]` para selecionar ou criar canais de
+conquistas e partidas. O bot precisa ter permissão para enviar mensagens nesses canais.
+
+Cada pessoa participa voluntariamente com `/vincular tft` em cada servidor. O bot armazena Riot ID,
+identificador da conta, região, elos e identificadores de partidas para montar perfis, ranking e
+anúncios nesse servidor; membros com acesso aos canais podem ver as publicações. O primeiro ciclo
+estabelece uma referência sem publicar partidas antigas. `/desvincular tft` remove o vínculo e seus
+dados associados daquele servidor e interrompe o acompanhamento; mensagens já publicadas continuam
+nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
+respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
 Comandos de jogos: `/configurar jogos [conquistas] [tft]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e

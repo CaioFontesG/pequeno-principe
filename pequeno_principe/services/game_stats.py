@@ -19,6 +19,9 @@ class GameLinkService:
     async def unlink(self, guild_id: int, user_id: int) -> bool:
         return await self.repository.delete_link(guild_id, user_id, self.game)
 
+    async def get_link(self, guild_id: int, user_id: int) -> GameLink | None:
+        return await self.repository.get_link(guild_id, user_id, self.game)
+
 
 class ServerRankingService:
     def __init__(self, repository: GameStatsRepository, game: str, queue: Queue):

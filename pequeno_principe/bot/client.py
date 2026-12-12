@@ -50,10 +50,6 @@ class PrinceBot(commands.Bot):
 
     async def sync_guild(self, guild, *, force=False):
         try:
-            if self._game_poller_task:
-                self._game_poller_task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await self._game_poller_task
             self.tree.copy_global_to(guild=guild)
             payload = [
                 command.to_dict(self.tree) for command in self.tree.get_commands(guild=guild)
@@ -97,6 +93,10 @@ class PrinceBot(commands.Bot):
 
     async def close(self):
         try:
+            if self._game_poller_task:
+                self._game_poller_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._game_poller_task
             if self._music_cleanup_task:
                 self._music_cleanup_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

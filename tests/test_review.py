@@ -159,6 +159,22 @@ async def test_shutdown_waits_for_tasks_and_flushes_counters(tmp_path, monkeypat
         await db.close()
 
 
+async def test_game_poller_survives_sync_and_stops_on_close(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "test")
+    monkeypatch.setenv("RIOT_TFT_API_KEY", "test-key")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
+    container = Container(Settings.from_env(load_file=False))
+    bot = container.create_bot()
+    await bot.setup_hook()
+    task = bot._game_poller_task
+    container.command_sync.sync = AsyncMock()
+    guild = discord.Object(id=1)
+    await bot.sync_guild(guild)
+    assert task is not None and not task.done()
+    await bot.close()
+    assert task.done()
+
+
 def test_invite_permissions_cover_bot_operations():
     permissions = discord.Permissions(563225271192640)
     for permission in (

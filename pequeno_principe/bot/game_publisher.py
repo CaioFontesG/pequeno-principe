@@ -5,8 +5,9 @@ from pequeno_principe.domain.game_events import match_delivery_key, promotion_de
 
 
 class DiscordGamePublisher:
-    def __init__(self, bot, repository, names):
+    def __init__(self, bot, repository, names, *, game_label):
         self.bot, self.repository, self.names = bot, repository, names
+        self.game_label = game_label
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
@@ -67,7 +68,7 @@ class DiscordGamePublisher:
 
             async def flush():
                 if fields:
-                    message = embed("", title="♟️ Ranqueadas de TFT")
+                    message = embed("", title=f"♟️ Ranqueadas de {self.game_label}")
                     for name, value in fields:
                         message.add_field(name=name, value=value, inline=False)
                     await self.send(matches_channel, guild_id, game, keys, message)
