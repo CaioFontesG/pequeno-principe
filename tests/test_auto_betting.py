@@ -16,7 +16,13 @@ from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
-from pequeno_principe.ports.game_stats import GameNotFound
+from pequeno_principe.ports.game_stats import (
+    GameNotFound,
+    GameRateLimited,
+    GameSourceError,
+    GameUnauthorized,
+    GameUnavailable,
+)
 from pequeno_principe.services.auto_betting import AutoBetService
 from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.wallet import WalletService
@@ -34,6 +40,44 @@ class Matches:
         if self.result is None:
             raise GameNotFound()
         return self.result
+
+
+@pytest.mark.parametrize(
+    "error", [GameSourceError, GameRateLimited, GameUnauthorized, GameUnavailable]
+)
+async def test_source_failure_refunds_at_deadline(tmp_path, error):
+    db = Database(tmp_path / "failure.db")
+    await db.open()
+    await db.migrate()
+    now = [1000]
+    betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
+    wallet = WalletService(SQLiteWalletRepository(db))
+    repo = SQLiteAutoBetRepository(db)
+
+    class FailingMatches:
+        async def match(self, match_id, platform):
+            raise error()
+
+    service = AutoBetService(repo, betting, Links(), FailingMatches(), clock=lambda: now[0])
+    market = await service.open(
+        GameLink(1, 1, "lol", "A", "x", "target"), LiveGame(1, 420, (), 999), 99
+    )
+    for user in (3, 4):
+        await wallet.credit(1, user, 100, "teste")
+        await betting.join(1, market.bet_id, user, user - 3, 30)
+    now[0] = market.give_up_at - 1
+    with pytest.raises(error):
+        await service.process(market)
+    assert (await betting.repository.get(1, market.bet_id)).status == "closed"
+    assert await wallet.balance(1, 3) == 70
+    assert await repo.pending()
+    now[0] = market.give_up_at
+    await service.process(market)
+    await service.process(market)
+    assert (await betting.repository.get(1, market.bet_id)).status == "cancelled"
+    assert [await wallet.balance(1, user) for user in (3, 4)] == [100, 100]
+    assert not await repo.pending()
+    await db.close()
 
 
 def player(puuid, duration=0, win=False):

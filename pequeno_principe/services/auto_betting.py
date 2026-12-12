@@ -5,6 +5,7 @@ from pequeno_principe.domain.game_stats import LolParticipant, Participant
 from pequeno_principe.ports.auto_betting import AutoBetRepository
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
+    GameSourceError,
     GameStatsRepository,
     MatchHistoryProvider,
 )
@@ -90,6 +91,10 @@ class AutoBetService:
         try:
             match = await self.matches.match(market.match_id, market.platform)
         except GameNotFound:
+            match = None
+        except GameSourceError:
+            if now < market.give_up_at:
+                raise
             match = None
         target = (
             next((p for p in match.participants if p.puuid == market.puuid), None)

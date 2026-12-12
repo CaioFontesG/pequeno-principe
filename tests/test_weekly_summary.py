@@ -1,10 +1,12 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
+from pequeno_principe.domain.achievements import AchievementEvent, AchievementKind, LinkedPlayer
 from pequeno_principe.domain.game_events import EventBatch, LolMatchResult, RankedMatchEvent
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Queue
 from pequeno_principe.domain.weekly_summary import WeeklyAchievement
+from pequeno_principe.infra.achievements import SQLiteAchievements
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.weekly_summary import SQLiteWeeklyRepository
 from pequeno_principe.services.weekly_summary import (
@@ -28,6 +30,46 @@ def test_empty_sections():
     lines = summarize([], [WeeklyAchievement(1, "steam", "Jogo", "Rara", None, 0.5)])
     assert len(lines) == 1
     assert "Rara" in lines[0][1]
+
+
+async def test_recorded_achievement_appears_in_summary(tmp_path):
+    db = Database(tmp_path / "achievements.sqlite")
+    await db.open()
+    await db.migrate()
+    now = datetime(2026, 1, 5, 0, tzinfo=UTC)
+    player = LinkedPlayer(1, 2, "xbox", "player", "Nome", now)
+    achievements = SQLiteAchievements(db)
+    await achievements.save_link(player)
+    event = AchievementEvent(
+        AchievementKind.ACHIEVEMENT,
+        player,
+        "key",
+        datetime(2026, 1, 4, 15, tzinfo=timezone(timedelta(hours=-3))),
+        "title",
+        "Jogo",
+        "Rara",
+        10,
+        0.5,
+    )
+    assert await achievements.insert_event(event)
+
+    class Clock:
+        def now(self):
+            return now
+
+    class Publisher:
+        lines = []
+
+        async def publish_summary(self, guild, lines):
+            self.lines.append((guild, lines))
+            return True
+
+    publisher = Publisher()
+    await WeeklySummary(SQLiteWeeklyRepository(db), publisher, Clock()).tick()
+    assert len(publisher.lines) == 1
+    assert publisher.lines[0][0] == 1
+    assert "Rara" in publisher.lines[0][1][0][1]
+    await db.close()
 
 
 @pytest.mark.asyncio
