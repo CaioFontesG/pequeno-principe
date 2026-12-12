@@ -1,0 +1,56 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from pequeno_principe.bot.features.tft import TFT
+from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Match, Queue, Rank, Tier
+from pequeno_principe.services.lol_profile import LolProfileService
+
+
+async def test_lol_profile_calculates_and_caches_recent_matches():
+    link = GameLink(1, 2, "lol", "name", "tag", "player")
+    repository = SimpleNamespace(
+        get_rank=AsyncMock(
+            side_effect=lambda link, queue: (
+                Rank(Tier.GOLD, "II", 10) if queue == Queue.RANKED_SOLO_5x5 else None
+            )
+        )
+    )
+
+    def participant(champion, win):
+        return LolParticipant("player", champion, win, 2, 3, 4, 10, 100, 5, 1000, 0, 0, 1)
+
+    history = SimpleNamespace(
+        match_ids=AsyncMock(return_value=["a", "b"]),
+        match=AsyncMock(
+            side_effect=[
+                Match("a", (participant("Ahri", True),)),
+                Match("b", (participant("Ahri", False),)),
+            ]
+        ),
+    )
+    service = LolProfileService(repository, history)
+    profile = await service.profile(link)
+    assert profile.winrate == 50
+    assert profile.champions == (("Ahri", 2),)
+    assert len(profile.matches) == 2
+    assert profile.ranks[Queue.RANKED_SOLO_5x5] == Rank(Tier.GOLD, "II", 10)
+    assert await service.profile(link) == profile
+    history.match_ids.assert_awaited_once()
+    service.invalidate(1, 2)
+    assert not service._cache
+
+
+async def test_lol_commands_share_existing_link_groups_and_disabled_message():
+    assert {command.name for command in TFT.vincular.commands} >= {"tft", "lol"}
+    assert {command.name for command in TFT.desvincular.commands} >= {"tft", "lol"}
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(is_done=lambda: False, send_message=AsyncMock()),
+        is_expired=lambda: False,
+    )
+    cog = TFT(SimpleNamespace(lol_source=None))
+    assert not await cog.lol_enabled(interaction)
+    assert (
+        interaction.response.send_message.await_args.kwargs["embed"].description
+        == "Integração com o LoL não configurada."
+    )
+    assert interaction.response.send_message.await_args.kwargs["ephemeral"]

@@ -11,7 +11,7 @@ AREAS = {
     ),
     "Economia e apostas": "daily saldo perfil ranking pix aposta",
     "Loja": "loja comprar",
-    "Jogos": "velha duelo trivia forca termo chutar desistir vincular desvincular tft",
+    "Jogos": "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol",
     "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
     "Organização": "jogo evento aniversario",
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",

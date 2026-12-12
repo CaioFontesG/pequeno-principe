@@ -16,6 +16,8 @@ class TFT(commands.Cog):
     )
     tft = app_commands.Group(name="tft", description="Estatísticas de TFT", guild_only=True)
 
+    lol = app_commands.Group(name="lol", description="Estatísticas de LoL", guild_only=True)
+
     def __init__(self, container):
         self.container = container
 
@@ -141,6 +143,160 @@ class TFT(commands.Cog):
             interaction,
             "\n".join(lines) or "Ainda não há jogadores ranqueados.",
             title="Ranking TFT",
+        )
+
+    async def lol_enabled(self, interaction):
+        if self.container.lol_source is None:
+            await respond(interaction, "Integração com o LoL não configurada.")
+            return False
+        return True
+
+    @vincular.command(name="lol", description="Vincule seu Riot ID ao LoL")
+    @app_commands.guild_only()
+    @app_commands.choices(
+        regiao=[
+            app_commands.Choice(name=n, value=v)
+            for n, v in [
+                ("Brasil", "br1"),
+                ("América do Norte", "na1"),
+                ("América Latina Norte", "la1"),
+                ("América Latina Sul", "la2"),
+                ("Europa Oeste", "euw1"),
+                ("Europa Nordeste", "eun1"),
+                ("Coreia", "kr"),
+                ("Japão", "jp1"),
+                ("Oceania", "oc1"),
+            ]
+        ]
+    )
+    async def link_lol(
+        self,
+        interaction: discord.Interaction,
+        riot_id: str,
+        regiao: str = "br1",
+        zoeira: bool = False,
+    ):
+        if not await self.lol_enabled(interaction):
+            return
+        parts = riot_id.rsplit("#", 1)
+        if len(parts) != 2 or not all(part.strip() for part in parts):
+            await respond(interaction, "Informe seu Riot ID no formato Nick#TAG.")
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            await self.container.lol_links.link(
+                interaction.guild_id,
+                interaction.user.id,
+                parts[0].strip(),
+                parts[1].strip(),
+                regiao,
+                zoeira,
+            )
+        except GameNotFound:
+            await respond(interaction, "Não encontrei esse Riot ID. Confira nome, tag e região.")
+        except GameSourceError:
+            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+        else:
+            self.container.lol_profile.invalidate(interaction.guild_id, interaction.user.id)
+            await respond(
+                interaction,
+                "Conta de LoL vinculada! Suas partidas poderão ser compartilhadas neste servidor. "
+                "Use /desvincular lol para sair.",
+            )
+
+    @desvincular.command(name="lol", description="Desvincule sua conta de LoL")
+    @app_commands.guild_only()
+    async def unlink_lol(self, interaction: discord.Interaction):
+        if not await self.lol_enabled(interaction):
+            return
+
+        async def action(confirmation):
+            removed = await self.container.lol_links.unlink(
+                confirmation.guild_id, confirmation.user.id
+            )
+            self.container.lol_profile.invalidate(confirmation.guild_id, confirmation.user.id)
+            await respond(
+                confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
+            )
+
+        view = Confirm(interaction.user.id, action)
+        await interaction.response.send_message(
+            "Desvincular sua conta e apagar seus dados de LoL neste servidor?",
+            ephemeral=True,
+            view=view,
+        )
+        view.message = await interaction.original_response()
+
+    @lol.command(name="perfil", description="Veja o perfil de LoL")
+    @app_commands.guild_only()
+    async def lol_profile(
+        self, interaction: discord.Interaction, membro: discord.Member | None = None
+    ):
+        if not await self.lol_enabled(interaction):
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        link = await self.container.lol_links.get_link(
+            interaction.guild_id, (membro or interaction.user).id
+        )
+        if not link:
+            await respond(interaction, "Esse membro ainda não vinculou uma conta de LoL.")
+            return
+        try:
+            profile = await self.container.lol_profile.profile(link)
+        except GameSourceError:
+            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+            return
+        from pequeno_principe.domain.game_stats import Queue
+
+        ranks = []
+        for queue, label in ((Queue.RANKED_SOLO_5x5, "Solo"), (Queue.RANKED_FLEX_SR, "Flex")):
+            rank = profile.ranks.get(queue)
+            ranks.append(
+                f"{label}: {rank.tier.value} {rank.division or ''} · {rank.points} PdL"
+                if rank
+                else f"{label}: sem ranque"
+            )
+        matches = (
+            "\n".join(
+                f"{'Vitória' if p.win else 'Derrota'} · "
+                f"{discord.utils.escape_markdown(p.champion)[:60]} · "
+                f"{p.kills}/{p.deaths}/{p.assists}"
+                for p in profile.matches
+            )
+            or "Nenhuma partida recente."
+        )
+        champions = (
+            ", ".join(
+                f"{discord.utils.escape_markdown(name)[:60]} ({count})"
+                for name, count in profile.champions[:5]
+            )
+            or "—"
+        )
+        winrate = f"{profile.winrate:.0f}%" if profile.winrate is not None else "—"
+        await respond(
+            interaction,
+            f"**{discord.utils.escape_markdown(link.name)[:60]}#{discord.utils.escape_markdown(link.tag)[:20]}**\n"
+            + "\n".join(ranks)
+            + f"\nWinrate recente: {winrate}\nCampeões: {champions}"
+            + f"\n\nÚltimas partidas:\n{matches}",
+        )
+
+    @lol.command(name="ranking", description="Veja o ranking solo de LoL do servidor")
+    @app_commands.guild_only()
+    async def lol_ranking(self, interaction: discord.Interaction):
+        if not await self.lol_enabled(interaction):
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        ranking = await self.container.lol_ranking.ranking(interaction.guild_id)
+        lines = [
+            f"{i}º · {discord.utils.escape_markdown(link.name)[:60]} · "
+            f"{rank.tier.value} {rank.division or ''} · {rank.points} PdL"
+            for i, (link, rank) in enumerate(ranking[:25], 1)
+        ]
+        await respond(
+            interaction,
+            "\n".join(lines) or "Ainda não há jogadores ranqueados.",
+            title="Ranking LoL · Solo",
         )
 
 
