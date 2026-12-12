@@ -5,7 +5,8 @@ param(
     [string[]]$Keys,
     [switch]$IncludeDiscordToken,
     [switch]$NoRestart,
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [Parameter(DontShow)] [string]$SshExecutable = 'ssh'
 )
 $ErrorActionPreference = 'Stop'
 if ($SshHost -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._@-]*$' -or $RemoteDir -notmatch '^(/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)+$' -or $RemoteDir -match '(^|/)\.\.(/|$)') { throw 'Host ou diretorio invalido.' }
@@ -70,7 +71,8 @@ $encoded = [Convert]::ToBase64String($script)
 $restart = if ($NoRestart) { 'no' } else { 'yes' }
 $command = 'eval "$(printf %s ' + $encoded + ' | base64 -d)"'
 $info = New-Object Diagnostics.ProcessStartInfo
-$info.FileName = 'ssh'; $info.Arguments = "$SshHost sh -c '$command' -- $RemoteDir $restart"
+$command = $command.Replace('"', '\"')
+$info.FileName = $SshExecutable; $info.Arguments = "$SshHost sh -c '$command' -- $RemoteDir $restart"
 $info.UseShellExecute = $false; $info.RedirectStandardInput = $true
 $process = [Diagnostics.Process]::Start($info)
 try {

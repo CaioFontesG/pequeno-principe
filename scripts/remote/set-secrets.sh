@@ -47,6 +47,18 @@ awk '
 chmod 600 "$tmp"
 mv -f "$tmp" .env
 if [ "$restart" = no ]; then exit 0; fi
+id=$(docker compose ps -q bot)
+if [ -z "$id" ]; then
+    echo 'Chaves gravadas; container nao encontrado. Reinicie o bot depois.' >&2
+    exit 0
+fi
+image=$(docker inspect -f '{{.Config.Image}}' "$id")
+case "$image" in
+    pequeno-principe:*) IMAGE_TAG=${image#pequeno-principe:} ;;
+    *) echo 'Imagem atual inesperada; reinicio cancelado.' >&2; exit 1 ;;
+esac
+case "$IMAGE_TAG" in ''|*[!a-zA-Z0-9_.-]*) echo 'Tag atual invalida; reinicio cancelado.' >&2; exit 1;; esac
+export IMAGE_TAG
 docker compose up -d --no-build --no-deps --force-recreate bot >/dev/null
 id=$(docker compose ps -q bot)
 [ -n "$id" ] || { echo 'Container nao encontrado.' >&2; exit 1; }
