@@ -1,3 +1,6 @@
+import asyncio
+import contextlib
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -20,9 +23,15 @@ def render(game, rewarded=False):
         )
     else:
         squares = ("⬛", "🟨", "🟩")
+        markers = ("-", "P", "C")
         body = (
+            "5 letras, 6 tentativas\n🟩 letra certa no lugar certo, "
+            "🟨 está na palavra em outro lugar, ⬛ não está.\n"
+            "C = certo, P = presente, - = ausente.\n\n"
+        ) + (
             "\n".join(
-                f"{''.join(squares[n] for n in scores)}  `{word.upper()}`"
+                f"{''.join(squares[n] for n in scores)}  "
+                f"`{word.upper()} {''.join(markers[n] for n in scores)}`"
                 for word, scores in game.guesses
             )
             or "Ainda não houve palpites."
@@ -32,7 +41,7 @@ def render(game, rewarded=False):
             for letter, value in zip(word, scores, strict=True):
                 keys[letter] = max(keys.get(letter, 0), value)
         body += "\n\nTeclado: " + (
-            " ".join(f"{k.upper()}{squares[v]}" for k, v in sorted(keys.items()))
+            " ".join(f"{k.upper()}{squares[v]} `{markers[v]}`" for k, v in sorted(keys.items()))
             or "nenhuma letra usada"
         )
     if game.finished:
@@ -41,6 +50,8 @@ def render(game, rewarded=False):
             body += f"\n🏆 <@{game.winner}> acertou! " + (
                 "Ganhou 10 moedas!" if rewarded else "Limite diário de prêmios atingido."
             )
+        elif getattr(game, "expired", False):
+            body += "\n⏰ Partida encerrada por inatividade"
         else:
             body += "\nQue pena! As tentativas acabaram."
     else:
@@ -53,9 +64,9 @@ def render(game, rewarded=False):
 
 
 class ConfirmGiveUp(discord.ui.View):
-    def __init__(self, service, game, guild_id, channel_id, user_id):
+    def __init__(self, cog, game, guild_id, channel_id, user_id):
         super().__init__(timeout=60)
-        self.service, self.game = service, game
+        self.cog, self.service, self.game = cog, cog.service, game
         self.guild_id, self.channel_id, self.user_id = guild_id, channel_id, user_id
 
     @discord.ui.button(label="Desistir", style=discord.ButtonStyle.danger)
@@ -67,15 +78,13 @@ class ConfirmGiveUp(discord.ui.View):
                 embed=embed("Essa partida já terminou."), view=None
             )
         self.service.games.finish(self.guild_id, self.channel_id, self.game)
+        self.game.expiry_task.cancel()
         self.stop()
         await interaction.response.edit_message(
             embed=embed(f"Partida encerrada! A palavra era **{self.game.word.upper()}**."),
             view=None,
         )
-        await interaction.channel.send(
-            embed=embed(f"A partida foi encerrada. A palavra era **{self.game.word.upper()}**."),
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
+        await self.cog.update_board(self.game, interaction.channel)
 
     @discord.ui.button(label="Continuar")
     async def cancel(self, interaction, button):
@@ -90,6 +99,34 @@ class ConfirmGiveUp(discord.ui.View):
 class WordGamesCog(commands.Cog):
     def __init__(self, bot, container):
         self.service = container.word_games
+        self.tasks = set()
+
+    async def cog_unload(self):
+        for task in self.tasks:
+            task.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+
+    async def update_board(self, game, channel, rewarded=False):
+        try:
+            await game.board.edit(
+                embed=render(game, rewarded), allowed_mentions=discord.AllowedMentions.none()
+            )
+        except discord.NotFound:
+            game.board = await channel.send(
+                embed=render(game, rewarded), allowed_mentions=discord.AllowedMentions.none()
+            )
+
+    async def expire(self, guild_id, channel_id, game, channel):
+        loop = asyncio.get_running_loop()
+        while True:
+            await asyncio.sleep(max(0, game.deadline - loop.time()))
+            if loop.time() < game.deadline:
+                continue
+            game.expired = True
+            self.service.games.finish(guild_id, channel_id, game)
+            with contextlib.suppress(discord.HTTPException):
+                await self.update_board(game, channel)
+            return
 
     async def start_game(self, interaction, kind):
         game = self.service.start(
@@ -104,6 +141,14 @@ class WordGamesCog(commands.Cog):
             await interaction.response.send_message(
                 embed=render(game), allowed_mentions=discord.AllowedMentions.none()
             )
+            game.board = await interaction.original_response()
+            game.deadline = asyncio.get_running_loop().time() + self.service.duration
+            task = asyncio.create_task(
+                self.expire(interaction.guild_id, interaction.channel_id, game, interaction.channel)
+            )
+            game.expiry_task = task
+            self.tasks.add(task)
+            task.add_done_callback(self.tasks.discard)
         except Exception:
             self.service.games.finish(interaction.guild_id, interaction.channel_id, game)
             raise
@@ -121,16 +166,18 @@ class WordGamesCog(commands.Cog):
     @app_commands.command(name="chutar", description="Dê um palpite na partida deste canal")
     @app_commands.guild_only()
     async def chutar(self, interaction: discord.Interaction, palpite: str):
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             game, rewarded = await self.service.play(
                 interaction.guild_id, interaction.channel_id, interaction.user.id, palpite
             )
         except ValueError as exc:
             return await respond(interaction, str(exc))
-        await interaction.followup.send(
-            embed=render(game, rewarded), allowed_mentions=discord.AllowedMentions.none()
-        )
+        game.deadline = asyncio.get_running_loop().time() + self.service.duration
+        if game.finished:
+            game.expiry_task.cancel()
+        await self.update_board(game, interaction.channel, rewarded)
+        await respond(interaction, "Palpite registrado no tabuleiro!")
 
     @app_commands.command(name="desistir", description="Encerre sua partida de palavras")
     @app_commands.guild_only()
@@ -145,7 +192,7 @@ class WordGamesCog(commands.Cog):
         await interaction.response.send_message(
             embed=embed("Quer mesmo encerrar a partida?"),
             view=ConfirmGiveUp(
-                self.service,
+                self,
                 game,
                 interaction.guild_id,
                 interaction.channel_id,
@@ -167,9 +214,10 @@ class WordGamesCog(commands.Cog):
             )
         except ValueError:
             return
-        await message.channel.send(
-            embed=render(game, rewarded), allowed_mentions=discord.AllowedMentions.none()
-        )
+        game.deadline = asyncio.get_running_loop().time() + self.service.duration
+        if game.finished:
+            game.expiry_task.cancel()
+        await self.update_board(game, message.channel, rewarded)
 
 
 async def setup(bot, container):

@@ -25,7 +25,7 @@ INTRO = {
     ),
     "Economia e apostas": (
         "Pegue sua recompensa diária e acompanhe suas moedas. "
-        "Nas apostas, escolha um lado e informe o valor."
+        "Nas apostas, escolha um lado e informe o valor; novos valores são somados."
     ),
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
@@ -67,7 +67,7 @@ ESSENTIAL = {
         "velha": "Desafie alguém para uma partida.",
         "trivia jogar": "Responda a uma pergunta pelos botões.",
         "forca": "Comece uma partida de forca.",
-        "termo": "Comece uma partida de palavras.",
+        "termo": "Adivinhe a palavra de 5 letras em 6 tentativas.",
         "chutar": "Dê um palpite no jogo de palavras.",
     },
     "Diversão": {
@@ -85,7 +85,7 @@ ESSENTIAL = {
         "aniversario definir": "Cadastre um aniversário.",
     },
     "Stats e lembretes": {
-        "lembrar": "Crie um lembrete. Ex.: `/lembrar tempo:2h30m`",
+        "lembrar": "Receba um lembrete por DM; se recusada, no canal. Ex.: `/lembrar tempo:2h30m`",
         "lembretes": "Veja seus lembretes.",
         "stats usuario": "Veja a atividade de uma pessoa.",
         "stats servidor": "Veja a atividade do servidor.",
