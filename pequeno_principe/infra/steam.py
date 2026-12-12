@@ -165,6 +165,8 @@ class SteamWebApiProvider:
             await self._request("IPlayerService/GetRecentlyPlayedGames/v1/", {"steamid": steamid}),
             "response",
         )
+        if not data:
+            raise SteamPrivateProfile("Perfil Steam privado")
         return [map_game(item) for item in self._list(data, "games")]
 
     async def owned_games(self, steamid):
@@ -207,7 +209,10 @@ class SteamWebApiProvider:
         items = self._list(data, "achievements")
         if not all(isinstance(item, dict) for item in items):
             raise GameUnavailable("Resposta Steam inválida")
-        return [map_achievement(item, appid) for item in items if item.get("achieved") == 1]
+        game_name = str(data.get("gameName") or "")
+        return [
+            map_achievement(item, appid, game_name) for item in items if item.get("achieved") == 1
+        ]
 
     async def achievement_definitions(self, appid):
         cached = self._schemas.get(appid)

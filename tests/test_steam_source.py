@@ -87,7 +87,7 @@ def test_source_contract(kind):
     else:
         session = Session(
             Response(200, {"response": {"players": []}}),
-            Response(200, {"response": {}}),
+            Response(200, {"response": {"total_count": 0}}),
             Response(200, {"response": {"game_count": 0}}),
             Response(200, {"response": {"player_level": 0}}),
             Response(200, {"playerstats": {"achievements": []}}),

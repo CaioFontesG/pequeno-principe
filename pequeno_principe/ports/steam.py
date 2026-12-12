@@ -7,10 +7,10 @@ from pequeno_principe.domain.steam import (
     SteamGame,
     SteamProfile,
 )
-from pequeno_principe.ports.game_stats import GameSourceError
+from pequeno_principe.ports.achievements import PrivacyRestricted
 
 
-class SteamPrivateProfile(GameSourceError):
+class SteamPrivateProfile(PrivacyRestricted):
     pass
 
 

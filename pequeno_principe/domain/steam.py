@@ -28,6 +28,7 @@ class SteamAchievement:
     appid: int
     apiname: str
     unlocktime: datetime
+    game_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)

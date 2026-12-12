@@ -50,10 +50,10 @@ def map_game(data):
     )
 
 
-def map_achievement(data, appid):
+def map_achievement(data, appid, game_name=""):
     return _map(
         lambda d: SteamAchievement(
-            appid, str(d["apiname"]), datetime.fromtimestamp(int(d["unlocktime"]), UTC)
+            appid, str(d["apiname"]), datetime.fromtimestamp(int(d["unlocktime"]), UTC), game_name
         ),
         data,
     )
