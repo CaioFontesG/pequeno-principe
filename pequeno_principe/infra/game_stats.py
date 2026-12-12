@@ -145,6 +145,12 @@ class SQLiteGameStats:
                 (guild_id, game, key),
             )
 
+    async def clear_deliveries(self, guild_id: int, game: str) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "DELETE FROM game_deliveries WHERE guild_id=? AND game=?", (guild_id, game)
+            )
+
     async def save_rank(self, link: GameLink, queue: Queue, rank: Rank | RatedRank) -> None:
         async with self.database.transaction() as db:
             await db.execute(
@@ -174,7 +180,7 @@ class SQLiteGameStats:
             row = await cursor.fetchone()
             if not row:
                 return None
-            if queue == Queue.RANKED_TFT_TURBO:
+            if row[0] in RatedTier._value2member_map_:
                 return RatedRank(RatedTier(row[0]), row[2])
             return Rank(Tier(row[0]), row[1], row[2])
 

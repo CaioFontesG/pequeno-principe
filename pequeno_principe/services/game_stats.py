@@ -36,3 +36,14 @@ class ServerRankingService:
             if isinstance(rank, Rank):
                 result.append((link, rank))
         return sorted(result, key=lambda entry: entry[1].sort_key, reverse=True)
+
+
+class GameChannelService:
+    def __init__(self, repository):
+        self.repository = repository
+
+    async def get_channel(self, guild_id, key):
+        return await self.repository.get_channel(guild_id, key)
+
+    async def set_channel(self, guild_id, key, channel_id):
+        await self.repository.set_channel(guild_id, key, channel_id)

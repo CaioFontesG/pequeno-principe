@@ -5,9 +5,8 @@ from pequeno_principe.domain.game_events import match_delivery_key, promotion_de
 
 
 class DiscordGamePublisher:
-    def __init__(self, bot, repository, names, *, game_label):
-        self.bot, self.repository, self.names = bot, repository, names
-        self.game_label = game_label
+    def __init__(self, bot, repository, presenter):
+        self.bot, self.repository, self.presenter = bot, repository, presenter
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
@@ -21,7 +20,7 @@ class DiscordGamePublisher:
 
     async def publish(self, guild_id, game, batch):
         achievements = await self.channel(guild_id, "achievements")
-        matches_channel = await self.channel(guild_id, game)
+        matches_channel = await self.channel(guild_id, self.presenter.channel_key)
         if achievements:
             for promotion in batch.promotions:
                 key = promotion_delivery_key(promotion)
@@ -43,19 +42,7 @@ class DiscordGamePublisher:
                 key = "win:" + match_delivery_key(match)
                 if not winners or await self.repository.was_delivered(guild_id, game, key):
                     continue
-                lines = []
-                for result in winners:
-                    traits = [await self.names.resolve("trait", t.name) for t in result.traits[:5]]
-                    units = [
-                        await self.names.resolve("unit", u.name)
-                        for u in result.three_star_units[:10]
-                    ]
-                    lines.append(
-                        f"**{discord.utils.escape_markdown(result.link.name)[:100]}** · "
-                        f"nível {result.level or '?'}\n"
-                        f"Composição: {', '.join(traits) or '—'}\n"
-                        f"3★: {', '.join(units) or '—'}"
-                    )
+                lines = [await self.presenter.winner(result) for result in winners]
                 await self.send(
                     achievements,
                     guild_id,
@@ -68,7 +55,7 @@ class DiscordGamePublisher:
 
             async def flush():
                 if fields:
-                    message = embed("", title=f"♟️ Ranqueadas de {self.game_label}")
+                    message = embed("", title=self.presenter.matches_title)
                     for name, value in fields:
                         message.add_field(name=name, value=value, inline=False)
                     await self.send(matches_channel, guild_id, game, keys, message)
@@ -79,13 +66,9 @@ class DiscordGamePublisher:
                 key = match_delivery_key(match)
                 if await self.repository.was_delivered(guild_id, game, key):
                     continue
-                lines = [
-                    f"{r.placement}º · {discord.utils.escape_markdown(r.link.name)[:100]}"
-                    + (f" · {r.points_change:+} PdL" if r.points_change is not None else "")
-                    for r in match.results
-                ]
+                lines = [self.presenter.result_line(result) for result in match.results]
                 value = "\n".join(lines)[:1024] or "Sem resultados"
-                name = f"Partida {match.match_id}"[:256]
+                name = self.presenter.match_name(match)
                 if fields and (
                     len(fields) >= 20
                     or sum(len(n) + len(v) for n, v in fields) + len(name) + len(value) > 5500

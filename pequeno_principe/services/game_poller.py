@@ -88,6 +88,7 @@ class GamePoller:
                 continue
             for link, current, ids in pending:
                 await self.repository.save_snapshot(link, current, ids)
+            await self.repository.clear_deliveries(guild, self.game)
 
     async def run(self):
         while True:

@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
 
@@ -74,11 +75,22 @@ class TFT(commands.Cog):
     async def unlink(self, interaction: discord.Interaction):
         if not await self.enabled(interaction):
             return
-        await interaction.response.defer(ephemeral=True)
-        removed = await self.container.tft_links.unlink(interaction.guild_id, interaction.user.id)
-        await respond(
-            interaction, "Conta desvinculada." if removed else "Você não tem conta vinculada."
+
+        async def action(confirmation):
+            removed = await self.container.tft_links.unlink(
+                confirmation.guild_id, confirmation.user.id
+            )
+            await respond(
+                confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
+            )
+
+        view = Confirm(interaction.user.id, action)
+        await interaction.response.send_message(
+            "Desvincular sua conta e apagar seus dados de TFT neste servidor?",
+            ephemeral=True,
+            view=view,
         )
+        view.message = await interaction.original_response()
 
     @tft.command(name="perfil", description="Veja o perfil de TFT")
     @app_commands.guild_only()

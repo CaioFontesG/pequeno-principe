@@ -24,7 +24,7 @@ class Config(
     ):
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
-        repository = self.container.game_stats_repository
+        service = self.container.game_channels
         try:
             category = discord.utils.get(guild.categories, name="🎮 Jogos")
             channels = []
@@ -34,7 +34,7 @@ class Config(
             ):
                 channel = supplied
                 if channel is None:
-                    saved = await repository.get_channel(guild.id, key)
+                    saved = await service.get_channel(guild.id, key)
                     channel = guild.get_channel(saved) if saved else None
                 if channel is None:
                     if category is None:
@@ -44,7 +44,7 @@ class Config(
                         channel = await guild.create_text_channel(name, category=category)
                 channels.append((key, channel))
             for key, channel in channels:
-                await repository.set_channel(guild.id, key, channel.id)
+                await service.set_channel(guild.id, key, channel.id)
         except discord.Forbidden:
             await respond(
                 interaction,

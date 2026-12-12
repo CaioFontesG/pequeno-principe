@@ -1,6 +1,7 @@
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.config import Settings
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.infra.betting import SQLiteBettingRepository
@@ -48,7 +49,11 @@ from pequeno_principe.services.game_events import SnapshotEventEngine
 from pequeno_principe.services.game_following import GameFollowingService
 from pequeno_principe.services.game_poller import GamePoller
 from pequeno_principe.services.game_profile import GameProfileService
-from pequeno_principe.services.game_stats import GameLinkService, ServerRankingService
+from pequeno_principe.services.game_stats import (
+    GameChannelService,
+    GameLinkService,
+    ServerRankingService,
+)
 from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
@@ -68,6 +73,7 @@ class Container:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
         self.game_stats_repository = SQLiteGameStats(self.database)
+        self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
         self.tft_links = (
@@ -154,7 +160,7 @@ class Container:
                 self.game_stats_repository,
                 SnapshotEventEngine("tft", queues),
                 DiscordGamePublisher(
-                    bot, self.game_stats_repository, self.game_names, game_label="TFT"
+                    bot, self.game_stats_repository, TftPresenter(self.game_names)
                 ),
             )
         else:

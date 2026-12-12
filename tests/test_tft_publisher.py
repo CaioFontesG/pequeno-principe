@@ -6,6 +6,7 @@ import discord
 from pequeno_principe.bot.features.config import Config
 from pequeno_principe.bot.features.tft import TFT
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
+from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.domain.game_events import EventBatch, MatchResult, RankedMatchEvent
 from pequeno_principe.domain.game_stats import GameLink, Queue
 
@@ -34,7 +35,7 @@ async def test_publisher_groups_and_deduplicates_with_limits():
     channel = SimpleNamespace(send=AsyncMock())
     guild = SimpleNamespace(get_channel=lambda channel_id: channel if channel_id == 10 else None)
     publisher = DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: guild), repo, None, game_label="TFT"
+        SimpleNamespace(get_guild=lambda _: guild), repo, TftPresenter(None)
     )
     link = GameLink(1, 2, "tft", "Jogador", "BR", "puuid")
     result = MatchResult(link, 2, 8, (), (), None)
@@ -55,7 +56,7 @@ async def test_publisher_groups_and_deduplicates_with_limits():
 async def test_missing_channel_does_not_record_delivery():
     repo = Repository()
     publisher = DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: None), repo, None, game_label="TFT"
+        SimpleNamespace(get_guild=lambda _: None), repo, TftPresenter(None)
     )
     link = GameLink(1, 2, "tft", "Nome", "BR", "puuid")
     match = RankedMatchEvent(
@@ -75,6 +76,38 @@ async def test_command_without_key_is_ephemeral():
     sent = interaction.response.send_message.await_args.kwargs
     assert sent["ephemeral"] is True
     assert sent["embed"].description == "Integração com o TFT não configurada."
+
+
+async def test_unlink_requires_confirmation_and_expires():
+    links = SimpleNamespace(unlink=AsyncMock(return_value=True))
+    message = SimpleNamespace(edit=AsyncMock())
+    interaction = SimpleNamespace(
+        guild_id=1,
+        user=SimpleNamespace(id=2),
+        response=SimpleNamespace(send_message=AsyncMock()),
+        original_response=AsyncMock(return_value=message),
+    )
+    cog = TFT(SimpleNamespace(tft_source=object(), tft_links=links))
+    await cog.unlink.callback(cog, interaction)
+    view = interaction.response.send_message.await_args.kwargs["view"]
+    links.unlink.assert_not_awaited()
+    assert interaction.response.send_message.await_args.kwargs["ephemeral"]
+    await view.on_timeout()
+    assert message.edit.await_args.kwargs["content"] == "⏰ Confirmação expirada"
+    assert all(child.disabled for child in view.children)
+
+    await cog.unlink.callback(cog, interaction)
+    view = interaction.response.send_message.await_args.kwargs["view"]
+    confirmation = SimpleNamespace(
+        guild_id=1,
+        user=SimpleNamespace(id=2),
+        response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
+        followup=SimpleNamespace(send=AsyncMock()),
+        edit_original_response=AsyncMock(),
+        is_expired=lambda: False,
+    )
+    await view.confirm.callback(confirmation)
+    links.unlink.assert_awaited_once_with(1, 2)
 
 
 async def test_config_games_is_idempotent():
@@ -100,7 +133,7 @@ async def test_config_games_is_idempotent():
         response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
         followup=SimpleNamespace(send=AsyncMock()),
     )
-    cog = Config(SimpleNamespace(game_stats_repository=repo))
+    cog = Config(SimpleNamespace(game_channels=repo))
     await cog.games.callback(cog, interaction)
     await cog.games.callback(cog, interaction)
     assert guild.create_text_channel.await_count == 2

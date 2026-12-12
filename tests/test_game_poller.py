@@ -145,5 +145,55 @@ async def test_partial_delivery_is_deduplicated_after_restart(setup):
     restarted = GamePoller("tft", [Q], source, source, repo, poller.engine, publisher)
     await restarted.cycle()
     assert len(sent) == 2
+    assert not await repo.was_delivered(1, "tft", promotion_delivery_key(sent[0]))
     await restarted.cycle()
     assert len(sent) == 2
+
+
+async def test_promotion_after_demotion_is_announced_again(setup):
+    repo, source, _, poller = setup
+    link = GameLink(1, 1, "tft", "a", "tag", "a")
+    await repo.save_link(link)
+    await poller.cycle()
+    sent = []
+
+    class DeduplicatingPublisher:
+        async def publish(self, guild_id, game, batch):
+            for promotion in batch.promotions:
+                key = promotion_delivery_key(promotion)
+                if not await repo.was_delivered(guild_id, game, key):
+                    sent.append(promotion)
+                    await repo.mark_delivered(guild_id, game, key)
+
+    poller.publisher = DeduplicatingPublisher()
+    source.rank = Rank(Tier.GOLD, "III", 0)
+    await poller.cycle()
+    source.rank = Rank(Tier.GOLD, "IV", 0)
+    await poller.cycle()
+    source.rank = Rank(Tier.GOLD, "III", 0)
+    await poller.cycle()
+    assert len(sent) == 2
+
+
+async def test_delivery_cleanup_waits_for_snapshots_and_is_scoped(setup):
+    repo, source, _, poller = setup
+    link = GameLink(1, 1, "tft", "a", "tag", "a")
+    await repo.save_link(link)
+    await poller.cycle()
+    await repo.mark_delivered(1, "tft", "pending")
+    await repo.mark_delivered(2, "tft", "other")
+    await repo.mark_delivered(1, "other", "other")
+    save_snapshot = repo.save_snapshot
+
+    async def fail_snapshot(*args):
+        raise RuntimeError("snapshot failed")
+
+    repo.save_snapshot = fail_snapshot
+    with pytest.raises(RuntimeError):
+        await poller.cycle()
+    assert await repo.was_delivered(1, "tft", "pending")
+    repo.save_snapshot = save_snapshot
+    await poller.cycle()
+    assert not await repo.was_delivered(1, "tft", "pending")
+    assert await repo.was_delivered(2, "tft", "other")
+    assert await repo.was_delivered(1, "other", "other")
