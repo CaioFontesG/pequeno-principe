@@ -20,7 +20,8 @@ AREAS = {
 INTRO = {
     "Música": (
         "Entre em um canal de voz e peça uma música; para usar o painel, fique no mesmo canal "
-        "que o bot. O rádio sugere músicas quando a fila acaba; o loop tem prioridade."
+        "que o bot. A pausa guarda a fila por até 30 minutos com ouvintes. Use /tocando "
+        "para encontrar o painel. O rádio precisa de uma faixa do YouTube; o loop tem prioridade."
     ),
     "Economia e apostas": (
         "Pegue sua recompensa diária e acompanhe suas moedas. "

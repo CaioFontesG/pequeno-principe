@@ -20,6 +20,14 @@ class Confirm(discord.ui.View):
     def __init__(self, owner, action):
         super().__init__(timeout=60)
         self.owner, self.action = owner, action
+        self.message = None
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        if self.message:
+            with contextlib.suppress(discord.HTTPException):
+                await self.message.edit(content="⏰ Confirmação expirada", embed=None, view=self)
 
     @discord.ui.button(label="Confirmar", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction, button):
@@ -118,6 +126,12 @@ class Music(commands.Cog):
         self.channels.pop(guild_id, None)
         await self.panel.forget(guild_id)
 
+    async def idle_expired(self, guild_id, reason):
+        channel = self.channels.get(guild_id)
+        if channel:
+            with contextlib.suppress(discord.HTTPException):
+                await channel.send(embed=embed(f"Reprodução encerrada por inatividade: {reason}."))
+
     async def error(self, guild_id, track, error):
         log.warning("Falha ao reproduzir música", exc_info=error)
         if track.radio_seed_title and not isinstance(error, ConsecutivePlaybackFailures):
@@ -125,11 +139,17 @@ class Music(commands.Cog):
         channel = self.channels.get(guild_id)
         if channel:
             with contextlib.suppress(discord.HTTPException):
+                snapshot = await self.player.snapshot(guild_id)
                 detail = (
                     "A reprodução foi encerrada após três falhas consecutivas. "
                     "Tente novamente mais tarde."
                     if isinstance(error, ConsecutivePlaybackFailures)
                     else "Vou tentar a próxima faixa."
+                    if snapshot
+                    and (snapshot.queue or (snapshot.current and snapshot.current != track))
+                    else "O rádio tentará uma sugestão."
+                    if snapshot and snapshot.radio_enabled
+                    else "Aguardando um novo pedido com /tocar."
                 )
                 title = discord.utils.escape_markdown(track.title[:200])
                 await channel.send(
@@ -187,6 +207,11 @@ class Music(commands.Cog):
     @app_commands.command(name="tocar", description="Busque uma música ou adicione uma playlist")
     @app_commands.autocomplete(busca=suggestions)
     async def play(self, interaction: discord.Interaction, busca: str):
+        try:
+            await self.voice_check(interaction)
+        except ValueError as exc:
+            await respond(interaction, str(exc))
+            return
         await interaction.response.defer(thinking=True)
         await interaction.edit_original_response(embed=embed("Buscando…"))
         try:
@@ -261,8 +286,29 @@ class Music(commands.Cog):
     @app_commands.command(name="parar", description="Pare a música e saia do canal")
     async def stop(self, interaction: discord.Interaction):
         await self.ready(interaction)
-        await self.player.stop(interaction.guild_id)
-        await respond(interaction, "Reprodução encerrada.")
+        await self.stop_with_confirmation(
+            interaction, await self.player.snapshot(interaction.guild_id)
+        )
+
+    async def stop_with_confirmation(self, interaction, snapshot):
+        async def action(confirmation):
+            await self.ready(confirmation)
+            await self.player.stop(confirmation.guild_id)
+            await respond(confirmation, "Reprodução encerrada.")
+
+        if len(snapshot.queue) + bool(snapshot.current) <= 1:
+            await action(interaction)
+            return
+        view = Confirm(interaction.user.id, action)
+        if interaction.response.is_done():
+            view.message = await interaction.followup.send(
+                embed=embed("Parar a música e sair do canal?"), view=view, ephemeral=True, wait=True
+            )
+        else:
+            await interaction.response.send_message(
+                embed=embed("Parar a música e sair do canal?"), view=view, ephemeral=True
+            )
+            view.message = await interaction.original_response()
 
     @app_commands.command(name="fila", description="Veja a fila de músicas")
     async def queue(self, interaction: discord.Interaction):
@@ -277,8 +323,20 @@ class Music(commands.Cog):
     async def now_playing(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.ready(interaction)
-        await self.panel.refresh(interaction.guild_id, repost=True)
-        await respond(interaction, "Painel atualizado. ✨")
+        snapshot = await self.player.snapshot(interaction.guild_id)
+        message = await self.panel.refresh(interaction.guild_id, preserve=True)
+        if not message:
+            await respond(
+                interaction,
+                "Não consegui atualizar ou criar o painel. Verifique minhas permissões no canal.",
+            )
+            return
+        title = (
+            discord.utils.escape_markdown(snapshot.current.title[:200])
+            if snapshot.current
+            else "Nenhuma faixa no momento"
+        )
+        await respond(interaction, f"Faixa atual: **{title}**. [Abrir painel]({message.jump_url})")
 
     @app_commands.command(name="volume", description="Ajuste o volume")
     async def volume(
@@ -352,11 +410,13 @@ class Music(commands.Cog):
             await self.player.clear(button_interaction.guild_id)
             await respond(button_interaction, "Fila limpa.")
 
+        view = Confirm(interaction.user.id, action)
         await interaction.response.send_message(
             embed=embed("Limpar as próximas faixas?"),
-            view=Confirm(interaction.user.id, action),
+            view=view,
             ephemeral=True,
         )
+        view.message = await interaction.original_response()
 
     @app_commands.command(name="avancar", description="Vá para uma posição da faixa")
     async def seek(self, interaction: discord.Interaction, tempo: str):
@@ -381,8 +441,9 @@ class Music(commands.Cog):
             f"Faixas: {stats['tracks']}\nTamanho: {stats['bytes'] / 1024**2:.1f} MiB\n"
             f"Espaço livre: {stats['free_bytes'] / 1024**3:.1f} GiB\nLimpar o cache?"
         )
-        await interaction.followup.send(
-            embed=embed(message), view=Confirm(interaction.user.id, action), ephemeral=True
+        view = Confirm(interaction.user.id, action)
+        view.message = await interaction.followup.send(
+            embed=embed(message), view=view, ephemeral=True, wait=True
         )
 
     @commands.Cog.listener()

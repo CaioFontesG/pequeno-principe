@@ -32,6 +32,51 @@ def test_render_limits_and_progress():
     assert len(progress_bar(5, None)) == 12
 
 
+async def test_labels_pause_and_queue_preview():
+    track = Track("Faixa", "https://example.com", 1)
+    state = replace(snapshot(track, paused=True), queue=(track,) * 5)
+    panel = str(render_panel(state).to_dict())
+    assert "até 30 min" in panel
+    assert "+2 na fila" in panel
+    view = PanelView(None, paused=True)
+    assert [button.label for button in view.children] == [
+        "Anterior",
+        "Continuar",
+        "Pular",
+        "Parar",
+        "Repetir",
+        "Misturar",
+        "Vol -",
+        "Vol +",
+        "Fila",
+        "Rádio",
+    ]
+
+
+async def test_radio_reason_messages():
+    track = Track("Faixa", "https://example.com", 1)
+    state = replace(snapshot(track), radio_enabled=True)
+    for reason, phrase in (
+        ("sem referência", "toque uma música do YouTube"),
+        ("falha", "tente de novo em instantes"),
+        ("filtradas", "peça outra música"),
+    ):
+        assert phrase in str(render_panel(replace(state, radio_state=reason)).to_dict())
+
+
+async def test_confirmation_timeouts_disable_buttons_and_edit_message():
+    from pequeno_principe.bot.features.music import Confirm
+    from pequeno_principe.bot.features.shop import PurchaseConfirmation
+
+    for view in (Confirm(1, None), PurchaseConfirmation(None, None)):
+        view.message = SimpleNamespace(edit=AsyncMock())
+        await view.on_timeout()
+        assert all(button.disabled for button in view.children)
+        view.message.edit.assert_awaited_once_with(
+            content="⏰ Confirmação expirada", embed=None, view=view
+        )
+
+
 class Repository:
     def __init__(self):
         self.rows = {}

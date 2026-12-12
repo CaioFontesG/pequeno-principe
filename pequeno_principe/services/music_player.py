@@ -43,6 +43,7 @@ class _Player:
     load: asyncio.Task | None = None
     prefetch: list[asyncio.Task] = field(default_factory=list)
     idle: asyncio.Task | None = None
+    idle_kind: str | None = None
     listeners: int | None = None
     failures: int = 0
     radio_enabled: bool = False
@@ -60,6 +61,7 @@ class MusicPlayerService:
         listener: PlayerListener,
         *,
         idle_seconds: float = 180,
+        max_pause_seconds: float = 1800,
         recommender=None,
         radio_preferences=None,
         max_radio_duration: float = 1800,
@@ -68,6 +70,7 @@ class MusicPlayerService:
         self.random, self.listener, self.idle_seconds = random, listener, idle_seconds
         self.recommender, self.radio_preferences = recommender, radio_preferences
         self.max_radio_duration = max_radio_duration
+        self.max_pause_seconds = max_pause_seconds
         self._players: dict[int, _Player] = {}
         self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
         self._tasks: set[asyncio.Task] = set()
@@ -94,31 +97,37 @@ class MusicPlayerService:
     def _notify(self, name, *args):
         self._spawn(self._event(name, *args))
 
+    def _idle_kind(self, p):
+        if p.listeners == 0:
+            return "sem ouvintes"
+        if p.paused:
+            return "pausa prolongada"
+        if p.queue.current is None and not p.loading and not p.radio_enabled:
+            return "fila encerrada"
+        return None
+
     def _timer(self, guild_id, p):
-        idle = p.listeners == 0 or p.paused or (p.queue.current is None and not p.loading)
-        if idle and p.idle and not p.idle.done():
+        kind = self._idle_kind(p)
+        if kind == p.idle_kind and p.idle and not p.idle.done():
             return
         if p.idle:
             p.idle.cancel()
             p.idle = None
-        if idle:
-            p.idle = self._spawn(self._idle(guild_id, p))
+        p.idle_kind = kind
+        if kind:
+            p.idle = self._spawn(self._idle(guild_id, p, kind))
 
-    async def _idle(self, guild_id, p):
+    async def _idle(self, guild_id, p, kind):
         try:
-            await asyncio.sleep(self.idle_seconds)
+            seconds = self.max_pause_seconds if kind == "pausa prolongada" else self.idle_seconds
+            await asyncio.sleep(seconds)
             async with self._lock(guild_id):
-                if self._players.get(guild_id) is p and (
-                    p.listeners == 0 or p.paused or (p.queue.current is None and not p.loading)
-                ):
-                    log.info(
-                        "Player inativo: guild=%s ouvintes=%s pausado=%s",
-                        guild_id,
-                        p.listeners,
-                        p.paused,
-                    )
+                if self._players.get(guild_id) is p and self._idle_kind(p) == kind:
                     p.idle = None
-                    await self._remove_player(guild_id, p)
+                    callback = getattr(self.listener, "idle_expired", None)
+                    if callback:
+                        await self._event("idle_expired", guild_id, kind)
+                    await self._remove_player(guild_id, p, kind)
         except asyncio.CancelledError:
             pass
 
@@ -352,8 +361,10 @@ class MusicPlayerService:
                 p.radio_enabled,
                 "procurando"
                 if p.radio_task and not p.radio_task.done()
-                else "sem sugestões"
+                else (p.radio.reason or "filtradas")
                 if p.radio_enabled and p.radio and p.radio.exhausted
+                else "sem referência"
+                if p.radio_enabled and p.radio and not p.radio.seeds
                 else "inativo",
             )
 
@@ -379,6 +390,7 @@ class MusicPlayerService:
                 self._schedule_radio(guild_id, p)
             else:
                 await self._discard_radio(p)
+            self._timer(guild_id, p)
             self._notify("state_changed", guild_id)
 
     async def _discard_radio(self, p):
@@ -429,10 +441,12 @@ class MusicPlayerService:
             async with self._lock(guild_id):
                 if self._players.get(guild_id) is p:
                     p.radio.exhausted = True
+                    p.radio.reason = "falha"
                     self._notify("state_changed", guild_id)
         finally:
             if p.radio_task is asyncio.current_task():
                 p.radio_task = None
+                self._notify("state_changed", guild_id)
 
     def _require_player(self, guild_id):
         p = self._players.get(guild_id)

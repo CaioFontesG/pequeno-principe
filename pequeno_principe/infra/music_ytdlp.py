@@ -138,7 +138,10 @@ class YTDLPResolver:
                 replace(track, requester_id=requester_id) for track in await self.search(query, 1)
             )
         if kind not in {LinkKind.TRACK, LinkKind.PLAYLIST}:
-            raise MusicError("Link de música não suportado.")
+            raise MusicError(
+                "Esse link não é suportado. Cole um link do YouTube/SoundCloud "
+                "ou busque pelo título."
+            )
         info = await self.extract(
             query, {"extract_flat": kind == LinkKind.PLAYLIST, "playlistend": self.playlist_limit}
         )

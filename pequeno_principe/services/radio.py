@@ -17,6 +17,7 @@ class RadioSession:
         self.failed = set()
         self.index = 0
         self.exhausted = False
+        self.reason = None
 
     def started(self, track):
         self.recent.append(track)
@@ -40,6 +41,7 @@ class RadioSession:
         seeds = list(self.seeds)
         if not seeds:
             self.exhausted = True
+            self.reason = "sem referência"
             return None
         start = self.index % len(seeds)
         self.index += 1
@@ -76,4 +78,5 @@ class RadioSession:
                     continue
                 return replace(track, requester_id=0, radio_seed_title=seed.title)
         self.exhausted = True
+        self.reason = "falha" if self.failed else "filtradas"
         return None

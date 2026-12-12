@@ -18,6 +18,8 @@ Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvor
 
 O rádio pode ser ligado ou desligado com `/radio modo:ligar`, `/radio modo:desligar` ou o botão ♾️. Ele sugere faixas após os pedidos, que têm prioridade; o loop também tem prioridade. Filtra repetições, faixas longas, compilações e artistas repetidos em sequência. Precisa de pelo menos um pedido do YouTube como semente; SoundCloud não serve de semente.
 
+Com ouvintes, a pausa preserva a fila por até 30 minutos. Sem ouvintes, a sessão encerra após o período normal de inatividade. `/tocando` mostra a faixa e o link do painel em resposta privada. Parar pede confirmação quando há mais de uma faixa na sessão; confirmações expiram e desativam os botões.
+
 ## Arquitetura
 
 O bot valida interações e apresenta resultados; services coordenam regras puras do domain por interfaces em ports. Infra implementa as interfaces com SQLite, Discord e provedores. `container.py` é a raiz de composição. As estratégias de carregamento de áudio (download e streaming) ficam em `infra/music_loaders.py` e são escolhidas no container; os resolvedores de fontes também são compostos ali. As recompensas por mensagem e voz ficam no domain, e os efeitos dos itens da loja são selecionados no service da loja.

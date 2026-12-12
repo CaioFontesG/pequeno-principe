@@ -88,6 +88,13 @@ async def test_session_history_artist_avoid_and_exhaustion():
     assert await session.choose() is None
     assert await session.choose() is None
     assert recommender.calls == 2
+    assert session.reason == "filtradas"
+
+
+async def test_radio_without_youtube_seed_reports_reason():
+    session = RadioSession(Recommender([]), 1800)
+    assert await session.choose() is None
+    assert session.reason == "sem referência"
 
 
 @pytest.mark.asyncio
@@ -194,7 +201,7 @@ async def test_failed_search_retries_only_after_new_human():
     player = service(rec)
     await player.enqueue(1, track("seed"), Output())
     await settle()
-    assert (await player.snapshot(1)).radio_state == "sem sugestões"
+    assert (await player.snapshot(1)).radio_state == "falha"
     await player.set_listeners(1, 1)
     await settle()
     assert rec.calls == 1
@@ -294,7 +301,7 @@ async def test_unexpected_radio_error_is_contained():
     player.cache.pin = pin
     await player.enqueue(1, track("seed"), Output())
     await settle()
-    assert (await player.snapshot(1)).radio_state == "sem sugestões"
+    assert (await player.snapshot(1)).radio_state == "falha"
     await player.shutdown()
 
 

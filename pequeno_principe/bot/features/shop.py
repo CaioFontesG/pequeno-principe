@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 
 import discord
@@ -23,6 +24,14 @@ class PurchaseConfirmation(discord.ui.View):
         super().__init__(timeout=120)
         self.service, self.request = service, request
         self.claimed = False
+        self.message = None
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        if self.message:
+            with contextlib.suppress(discord.HTTPException):
+                await self.message.edit(content="⏰ Confirmação expirada", embed=None, view=self)
 
     @discord.ui.button(label="Confirmar compra", style=discord.ButtonStyle.success)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -124,14 +133,16 @@ class Shop(commands.Cog):
         target_line = (
             f"Pessoa: **{discord.utils.escape_markdown(target.display_name)}**\n" if target else ""
         )
-        await interaction.followup.send(
+        view = PurchaseConfirmation(self.service, request)
+        view.message = await interaction.followup.send(
             embed=embed(
                 f"**{item.name}**: {safe_value}\n{target_line}Preço: **{item.price} moedas**\n"
                 f"Seu saldo: **{balance} moedas**\n\nConfirma a compra?",
                 title="Confirmar compra 🛍️",
             ),
-            view=PurchaseConfirmation(self.service, request),
+            view=view,
             ephemeral=True,
+            wait=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 

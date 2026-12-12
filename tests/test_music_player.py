@@ -205,6 +205,35 @@ async def test_alone_disconnects_even_while_playing(setup):
     await service.shutdown()
 
 
+async def test_paused_with_listeners_keeps_queue_until_pause_limit(setup):
+    service, _, cache, _, listener, output = setup
+    service.max_pause_seconds = 0.12
+    await service.enqueue(1, [track("a"), track("b")], output)
+    await service.set_listeners(1, 1)
+    await settle()
+    await service.pause(1)
+    await asyncio.sleep(0.04)
+    assert (await service.snapshot(1)).queue == (track("b"),)
+    assert not output.disconnected
+    await asyncio.sleep(0.12)
+    assert await service.snapshot(1) is None
+    assert ("idle_expired", (1, "pausa prolongada")) in listener.events
+    assert not any(cache.pins.values())
+    await service.shutdown()
+
+
+async def test_paused_without_listeners_uses_normal_idle_limit(setup):
+    service, _, _, _, listener, output = setup
+    await service.enqueue(1, track("a"), output)
+    await service.set_listeners(1, 1)
+    await service.pause(1)
+    await service.set_listeners(1, 0)
+    await asyncio.sleep(0.04)
+    assert output.disconnected
+    assert ("idle_expired", (1, "sem ouvintes")) in listener.events
+    await service.shutdown()
+
+
 async def test_three_consecutive_failures_stop_and_release_queue(setup):
     service, loader, cache, _, listener, output = setup
     loader.failed = {str(i) for i in range(100)}
