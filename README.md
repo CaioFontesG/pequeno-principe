@@ -10,11 +10,27 @@ Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvor
 - **Música:** `/tocar busca`, `/pular`, `/voltar`, `/pausar`, `/continuar`, `/parar`, `/fila`, `/tocando`, `/volume valor`, `/loop modo`, `/radio [modo]`, `/embaralhar`, `/remover posicao`, `/mover origem destino`, `/limpar`, `/avancar tempo`, `/cache`. A busca aceita YouTube, SoundCloud e faixas do Spotify; o painel oferece controles, e a limpeza pede confirmação.
 
 - **Frases e diversão:** `/quote [usuario]`, `/quoteremover id`, `/sortear origem [opcoes]`, `/votar pergunta opcoes [horas]`, `/8ball pergunta`, `/dado [expressao]`, `/moeda`, `/quemdisse`, `/autoresposta adicionar gatilho resposta`, `/autoresposta remover gatilho`, `/autoresposta listar`. Reaja com 📌 para guardar frases; a exibição respeita o acesso ao canal de origem. Alterar autorespostas exige Gerenciar servidor.
-- **Economia:** `/daily`, `/saldo [usuario]`, `/perfil [usuario]`, `/ranking tipo`, `/pix usuario valor`, `/loja`, `/comprar cor hex`, `/comprar titulo nome`, `/comprar apelido usuario apelido`. Atividade elegível rende XP e moedas; compras pedem confirmação e o apelido temporário dura 24 horas.
+- **Economia:** `/daily`, `/saldo [usuario]`, `/extrato`, `/perfil [usuario]`, `/ranking tipo`, `/pix usuario valor`, `/loja`, `/comprar cor hex`, `/comprar titulo nome`, `/comprar apelido usuario apelido`. Atividade elegível rende XP e moedas; compras pedem confirmação e o apelido temporário dura 24 horas.
+
 - **Apostas e duelos:** `/aposta criar pergunta lado_a lado_b`, `/aposta lista [pagina]`, `/velha fulano [aposta]`, `/duelo fulano valor`. Apostas em partidas são reservadas no aceite e partidas inacabadas são reembolsadas após reinício.
 - **Jogos:** `/trivia jogar`, `/trivia adicionar pergunta correta errada1 errada2 errada3`, `/trivia remover pergunta`, `/forca`, `/termo`, `/chutar palpite`, `/desistir`. Forca e Termo atualizam o mesmo tabuleiro e expiram após dez minutos sem jogadas. No Termo, são seis tentativas de cinco letras, com marcadores textuais; qualquer sequência de cinco letras é aceita.
 - **Comunidade:** `/jogo seguir nome`, `/jogo deixar nome`, `/jogo lista`, `/jogo bora nome [mensagem]`, `/evento criar nome quando [descricao]`, `/evento lista`, `/evento cancelar evento`, `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista`, `/aniversario proximos`. Aniversários são anunciados às 9h no fuso configurado; 29/02 é celebrado em 28/02 em anos comuns.
 - **Lembretes e estatísticas:** `/lembrar tempo texto`, `/lembretes`, `/lembrete cancelar lembrete`, `/stats usuario [usuario] [periodo] [publico]`, `/stats servidor [periodo]`, `/wrapped [ano] [usuario] [publico]`. Lembretes vão por DM; se ela for recusada, vão ao canal original com aviso. Consultas individuais são privadas por padrão; use `publico:True` para compartilhar. Estatísticas refletem a atividade registrada desde a entrada do bot.
+
+## Recompensas por conquistas
+
+| Evento | Moedas |
+| --- | ---: |
+| Conquista comum Xbox/Steam | 0 |
+| Conquista rara / lendária Xbox/Steam | 20 / 50 |
+| 100% Xbox/Steam | 200 |
+| Marco de pontuação Xbox | 100 |
+| Promoção de divisão / tier LoL ou TFT | 50 / 150 |
+| Pentakill LoL | 100 por pentakill |
+| Avanço de desafio LoL a Platina ou superior | 30 |
+| Primeiro lugar TFT | 30 |
+
+Essas recompensas têm limite de 300 moedas por usuário e servidor por dia, calculado no fuso horário configurado. Não há pagamentos retroativos. Cada recompensa é concedida uma só vez, mesmo após desvincular e vincular novamente; promoções para a mesma divisão pagam uma vez por ano. Rebaixamentos não removem moedas. Use `/extrato` para ver as 15 movimentações mais recentes da carteira.
 
 O rádio pode ser ligado ou desligado com `/radio modo:ligar`, `/radio modo:desligar` ou o botão ♾️. Ele sugere faixas após os pedidos, que têm prioridade; o loop também tem prioridade. Filtra repetições, faixas longas, compilações e artistas repetidos em sequência. Precisa de pelo menos um pedido do YouTube como semente; SoundCloud não serve de semente.
 

@@ -36,6 +36,7 @@ from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.reminders import SQLiteReminders
 from pequeno_principe.infra.request_budget import RequestBudget
+from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.shop import SQLiteShopRepository
@@ -82,6 +83,7 @@ from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.play_together import PlayTogetherService
 from pequeno_principe.services.reminders import ReminderService
+from pequeno_principe.services.rewards import RewardService
 from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.stats import StatsService
 from pequeno_principe.services.sync import CommandSyncService
@@ -164,6 +166,9 @@ class Container:
         )
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
+        self.rewards = RewardService(
+            SQLiteRewardRepository(self.database), self.clock, settings.timezone
+        )
         self.play_together = PlayTogetherService(SQLiteInviteCooldowns(self.database), self.clock)
         self.xbox_repository = SQLiteAchievements(self.database) if self.xbox_source else None
         self.xbox_collector = (
@@ -284,7 +289,7 @@ class Container:
                 self.game_stats_repository,
                 SnapshotEventEngine("tft", queues),
                 DiscordGamePublisher(
-                    bot, self.game_stats_repository, TftPresenter(self.game_names)
+                    bot, self.game_stats_repository, TftPresenter(self.game_names), self.rewards
                 ),
             )
         else:
@@ -299,7 +304,7 @@ class Container:
                 self.game_stats_repository,
                 SnapshotEventEngine("lol", queues, LolMatchSummarizer()),
                 DiscordGamePublisher(
-                    bot, self.game_stats_repository, LolPresenter(self.game_names)
+                    bot, self.game_stats_repository, LolPresenter(self.game_names), self.rewards
                 ),
                 collectors=(ChallengeCollector(self.lol_source), MasteryCollector(self.lol_source)),
             )
@@ -316,6 +321,7 @@ class Container:
                 self.play_together,
                 publisher,
                 self.clock,
+                rewards=self.rewards,
             )
             digest = GamePassDigest("xbox", self.xbox_source, self.xbox_repository, self.clock)
             self.xbox_poller = AchievementPoller(cycle, digest, publisher.publish_game_pass)
@@ -330,6 +336,7 @@ class Container:
                 self.play_together,
                 publisher,
                 self.clock,
+                rewards=self.rewards,
             )
             self.steam_poller = AchievementPoller(cycle)
         self.pollers = tuple(

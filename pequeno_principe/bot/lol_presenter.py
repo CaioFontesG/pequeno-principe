@@ -17,28 +17,46 @@ class LolPresenter:
     def __init__(self, names):
         self.names = names
 
-    async def publications(self, batch):
+    async def publications(self, batch, coins=None):
+        coins = coins or {}
         for promotion in batch.promotions:
             rank = promotion.after
             title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
             division = getattr(rank, "division", None) or ""
+            prefix = promotion_delivery_key(promotion) + ":"
+            amount = next(
+                (
+                    v
+                    for (game, user, key), v in coins.items()
+                    if game == "lol" and user == promotion.link.user_id and key.startswith(prefix)
+                ),
+                0,
+            )
+            reward = f" · +{amount} 🪙" if amount else ""
             yield Publication(
                 "achievements",
                 (promotion_delivery_key(promotion),),
                 title,
-                f"**{safe(promotion.link.name)}** chegou a **{rank.tier.value} {division}**!",
+                f"**{safe(promotion.link.name)}** chegou a "
+                f"**{rank.tier.value} {division}**!{reward}",
             )
         for event in batch.lol_events:
             key = f"lol-event:{event.link.user_id}:{event.match_id}:{event.kind}"
             name = safe(event.link.name)
             if event.kind in ("pentakill", "quadrakill"):
                 label = "Pentakill" if event.kind == "pentakill" else "Quadrakill"
+                amount = (
+                    coins.get(("lol", event.link.user_id, f"penta:{event.match_id}"), 0)
+                    if event.kind == "pentakill"
+                    else 0
+                )
+                reward = f" · +{amount} 🪙" if amount else ""
                 yield Publication(
                     "achievements",
                     (key,),
                     f"🏆 {label}!",
                     f"**{name}** conseguiu {event.value} {label.lower()} "
-                    f"na partida {safe(event.match_id)}!",
+                    f"na partida {safe(event.match_id)}!{reward}",
                 )
             elif event.kind == "zero_kills":
                 yield Publication(
@@ -64,6 +82,11 @@ class LolPresenter:
                 lines = [
                     f"• **{safe(a.name)}** · {safe(a.level)}"
                     + (f" · título: {safe(a.title)}" if a.title else "")
+                    + (
+                        f" · +{coins[('lol', link.user_id, f'challenge:{a.id}:{a.level}')]} 🪙"
+                        if coins.get(("lol", link.user_id, f"challenge:{a.id}:{a.level}"))
+                        else ""
+                    )
                     for a in chunk
                 ]
                 yield Publication(

@@ -11,6 +11,7 @@ from pequeno_principe.domain.achievements import (
     group_sessions,
 )
 from pequeno_principe.domain.play_together import NowPlaying, PlayInvite
+from pequeno_principe.domain.rewards import claims_for_achievement_events
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
 from pequeno_principe.services.achievement_logging import AchievementWarnings
 
@@ -36,6 +37,7 @@ class AchievementCycle:
         clock,
         *,
         monotonic=time.monotonic,
+        rewards=None,
     ):
         self.platform, self.provider, self.repository = platform, provider, repository
         self.collector, self.play_together, self.publisher, self.clock = (
@@ -44,6 +46,7 @@ class AchievementCycle:
             publisher,
             clock,
         )
+        self.rewards = rewards
         self._last_poll = {}
         self._previous_playing = set()
         self.warnings = AchievementWarnings(monotonic)
@@ -126,7 +129,13 @@ class AchievementCycle:
             if session_ready(session, playing, now):
                 ready.append(session)
                 try:
-                    await self.publisher.publish_session(session)
+                    if self.rewards is None:
+                        await self.publisher.publish_session(session)
+                    else:
+                        coins = await self.rewards.award(
+                            claims_for_achievement_events(session.events)
+                        )
+                        await self.publisher.publish_session(session, coins)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
@@ -135,7 +144,11 @@ class AchievementCycle:
         for event in pending:
             if event.kind == AchievementKind.MILESTONE:
                 try:
-                    await self.publisher.publish_milestone(event)
+                    if self.rewards is None:
+                        await self.publisher.publish_milestone(event)
+                    else:
+                        coins = await self.rewards.award(claims_for_achievement_events((event,)))
+                        await self.publisher.publish_milestone(event, coins)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue

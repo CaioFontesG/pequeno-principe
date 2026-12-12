@@ -43,6 +43,7 @@ class GamePoller:
         cache = {}
         for guild, links in guilds.items():
             diffs, pending, collected, collector_pending = [], [], defaultdict(list), []
+            challenge_level_changes = set()
             for link in links:
                 for collector in self.collectors:
                     try:
@@ -57,6 +58,10 @@ class GamePoller:
                         else:
                             if events:
                                 collected[collector.batch_field].append((link, events))
+                                if hasattr(collector, "level_changes"):
+                                    challenge_level_changes.update(
+                                        collector.level_changes(link, previous, events)
+                                    )
                             collector_pending.append((link, collector.name, snapshot))
                     except GameUnauthorized:
                         logger.error("chave da API recusada")
@@ -101,7 +106,11 @@ class GamePoller:
                 continue
             try:
                 batch = self.engine.diff(tuple(diffs))
-                batch = replace(batch, **{key: tuple(value) for key, value in collected.items()})
+                batch = replace(
+                    batch,
+                    challenge_level_changes=frozenset(challenge_level_changes),
+                    **{key: tuple(value) for key, value in collected.items()},
+                )
                 await self.publisher.publish(guild, self.game, batch)
             except GameUnauthorized:
                 logger.error("chave da API recusada")

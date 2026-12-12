@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import discord
 
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.domain.rewards import claims_for_game_batch
 
 
 @dataclass(frozen=True)
@@ -15,8 +16,9 @@ class Publication:
 
 
 class DiscordGamePublisher:
-    def __init__(self, bot, repository, presenter):
+    def __init__(self, bot, repository, presenter, rewards=None):
         self.bot, self.repository, self.presenter = bot, repository, presenter
+        self.rewards = rewards
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
@@ -29,6 +31,18 @@ class DiscordGamePublisher:
             await self.repository.mark_delivered(guild_id, game, key)
 
     async def publish(self, guild_id, game, batch):
+        coins = None
+        if self.rewards is not None:
+            year = self.rewards.clock.now().astimezone(self.rewards.timezone).year
+            coins = await self.rewards.award(
+                claims_for_game_batch(
+                    game,
+                    guild_id,
+                    batch,
+                    year,
+                    challenge_level_changes=batch.challenge_level_changes,
+                )
+            )
         channels = {}
         fields, keys = [], []
         group_channel = None
@@ -42,7 +56,12 @@ class DiscordGamePublisher:
                 fields.clear()
                 keys.clear()
 
-        async for post in self.presenter.publications(batch):
+        publications = (
+            self.presenter.publications(batch)
+            if coins is None
+            else self.presenter.publications(batch, coins)
+        )
+        async for post in publications:
             if post.channel not in channels:
                 channels[post.channel] = await self.channel(guild_id, post.channel)
             channel = channels[post.channel]

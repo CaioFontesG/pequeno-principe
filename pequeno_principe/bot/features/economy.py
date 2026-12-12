@@ -16,6 +16,7 @@ from pequeno_principe.domain.economy import (
     daily_reward,
     level,
 )
+from pequeno_principe.domain.rewards import DAILY_CAP, RULES
 from pequeno_principe.domain.wallet import InsufficientFunds
 
 logger = logging.getLogger(__name__)
@@ -29,13 +30,20 @@ def earning_summary():
         f"🎙️ {VoiceReward().calculate(1).coins} por minuto em call com 2+ pessoas, "
         "sem estar mutado ou ensurdecido e fora do canal AFK\n"
         f"📅 /daily: {daily_reward(1)} moedas e bônus por sequência\n"
-        "🎮 Vitórias em jogos rendem moedas; o prêmio varia conforme o jogo."
+        "🎮 Vitórias em jogos rendem moedas; o prêmio varia conforme o jogo.\n"
+        f"🏆 Conquistas Xbox/Steam: raras {RULES['rare']}, lendárias {RULES['legendary']}, "
+        f"100% {RULES['completion']}; marco Xbox {RULES['milestone']}.\n"
+        f"🎮 LoL/TFT: divisão {RULES['division']}, tier {RULES['tier']}; "
+        f"pentakill {RULES['pentakill']}, desafio {RULES['challenge']}, "
+        f"1º lugar TFT {RULES['win']}.\n"
+        f"Limite de conquistas: {DAILY_CAP} moedas por dia."
     )
 
 
 class Economy(commands.Cog):
     def __init__(self, bot, container):
         self.bot, self.service, self.wallet = bot, container.economy, container.wallet
+        self.rewards = getattr(container, "rewards", None)
         self.sessions = {}
         self.voice_lock = asyncio.Lock()
         self.connected = False
@@ -221,6 +229,22 @@ class Economy(commands.Cog):
             f"**{discord.utils.escape_markdown(member.display_name)}** "
             f"tem **{balance} moedas**. 🪙\n\n{earning_summary()}",
             title="Carteira",
+        )
+
+    @app_commands.command(name="extrato", description="Veja suas últimas movimentações")
+    @app_commands.guild_only()
+    async def statement(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        entries = await self.rewards.history(interaction.guild_id, interaction.user.id, 15)
+        lines = [
+            f"{entry.created_at.astimezone(self.rewards.timezone):%d/%m/%Y %H:%M} · "
+            f"**{entry.amount:+} 🪙** · {discord.utils.escape_markdown(entry.reason[:100])}"
+            for entry in entries
+        ]
+        await respond(
+            interaction,
+            ("\n".join(lines) or "Você ainda não tem movimentações.")[:4096],
+            title="Extrato",
         )
 
     @app_commands.command(name="perfil", description="Veja o perfil de alguém")

@@ -21,6 +21,20 @@ class ChallengeCollector:
     def __init__(self, provider):
         self.provider = provider
 
+    def level_changes(self, link, previous, events):
+        old = {item["id"]: item for item in json.loads(previous)} if previous else {}
+        return {
+            (link.user_id, item.id, item.level)
+            for item in events
+            if item.level in self.levels
+            and self.levels.index(item.level)
+            > (
+                self.levels.index(old[item.id]["level"])
+                if item.id in old and old[item.id]["level"] in self.levels
+                else -1
+            )
+        }
+
     async def collect(self, link, previous):
         current = await self.provider.achievements(link.puuid, link.platform)
         old = {item["id"]: item for item in json.loads(previous)} if previous is not None else {}

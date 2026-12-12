@@ -9,7 +9,7 @@ AREAS = {
         "tocar pular voltar pausar continuar parar fila tocando volume loop embaralhar "
         "remover mover limpar avancar cache radio"
     ),
-    "Economia e apostas": "daily saldo perfil ranking pix aposta",
+    "Economia e apostas": "daily saldo extrato perfil ranking pix aposta",
     "Loja": "loja comprar",
     "Jogos": (
         "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol xbox steam"
@@ -26,7 +26,8 @@ INTRO = {
         "para encontrar o painel. O rádio precisa de uma faixa do YouTube; o loop tem prioridade."
     ),
     "Economia e apostas": (
-        "Pegue sua recompensa diária e acompanhe suas moedas. "
+        "Pegue sua recompensa diária e acompanhe suas moedas. Como ganhar moedas: "
+        "conquistas de jogos também rendem prêmios; veja as regras em /saldo. "
         "Nas apostas, escolha um lado e informe o valor; novos valores são somados."
     ),
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
@@ -62,6 +63,7 @@ ESSENTIAL = {
     "Economia e apostas": {
         "daily": "Pegue moedas todos os dias, com bônus de sequência.",
         "saldo": "Veja seu saldo.",
+        "extrato": "Veja suas últimas movimentações.",
         "pix": "Envie moedas para alguém.",
         "aposta criar": "Crie uma aposta entre amigos.",
     },

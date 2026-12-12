@@ -50,7 +50,7 @@ class DiscordAchievementPublisher:
                 allowed_mentions=discord.AllowedMentions.none(),
             )
 
-    async def publish_session(self, session):
+    async def publish_session(self, session, coins=None):
         channel = await self.channel(session.player.guild_id, "achievements")
         if not channel:
             return False
@@ -59,8 +59,10 @@ class DiscordAchievementPublisher:
             f"**{self.player(guild, session.player.user_id)}** · **{_safe(session.title_name)}**"
         ]
         for event in session.events:
+            amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
+            reward = f" · +{amount} 🪙" if amount else ""
             if event.kind == AchievementKind.COMPLETION:
-                lines.append("🏆 100% concluído!")
+                lines.append("🏆 100% concluído!" + reward)
                 continue
             rarity = {Rarity.LEGENDARY: "💎 lendária", Rarity.RARE: "✨ rara"}.get(event.rarity, "")
             if event.rarity_percentage is not None:
@@ -70,21 +72,25 @@ class DiscordAchievementPublisher:
                     else f"{event.rarity_percentage:g}%"
                 )
             points = f" · {event.points} {self.presenter.unit}" if event.points is not None else ""
-            lines.append(f"• {_safe(event.name)}{points}" + (f" · {rarity}" if rarity else ""))
+            lines.append(
+                f"• {_safe(event.name)}{points}" + (f" · {rarity}" if rarity else "") + reward
+            )
         await self.send(channel, f"{self.presenter.emoji} Conquistas {self.presenter.label}", lines)
         return True
 
-    async def publish_milestone(self, event):
+    async def publish_milestone(self, event, coins=None):
         channel = await self.channel(event.player.guild_id, "achievements")
         if not channel:
             return False
         guild = self.bot.get_guild(event.player.guild_id)
+        amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
+        reward = f" · +{amount} 🪙" if amount else ""
         await self.send(
             channel,
             f"🏆 Marco {self.presenter.label}",
             [
                 f"{self.player(guild, event.player.user_id)} alcançou "
-                f"**{event.value} {self.presenter.unit}**!"
+                f"**{event.value} {self.presenter.unit}**!{reward}"
             ],
         )
         return True

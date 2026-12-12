@@ -12,22 +12,38 @@ class TftPresenter:
     def __init__(self, names):
         self.names = names
 
-    async def publications(self, batch):
+    async def publications(self, batch, coins=None):
+        coins = coins or {}
         for promotion in batch.promotions:
             rank = promotion.after
             division = getattr(rank, "division", None) or ""
             name = discord.utils.escape_markdown(promotion.link.name)[:100]
             title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
+            prefix = promotion_delivery_key(promotion) + ":"
+            amount = next(
+                (
+                    v
+                    for (game, user, key), v in coins.items()
+                    if game == "tft" and user == promotion.link.user_id and key.startswith(prefix)
+                ),
+                0,
+            )
+            reward = f" · +{amount} 🪙" if amount else ""
             yield Publication(
                 "achievements",
                 (promotion_delivery_key(promotion),),
                 title,
-                f"**{name}** chegou a **{rank.tier.value} {division}**!",
+                f"**{name}** chegou a **{rank.tier.value} {division}**!{reward}",
             )
         for match in batch.matches:
             winners = [result for result in match.results if result.placement == 1]
             if winners:
-                lines = [await self.winner(result) for result in winners]
+                lines = [
+                    await self.winner(
+                        result, coins.get(("tft", result.link.user_id, f"win:{match.match_id}"), 0)
+                    )
+                    for result in winners
+                ]
                 yield Publication(
                     "achievements",
                     ("win:" + match_delivery_key(match),),
@@ -57,12 +73,12 @@ class TftPresenter:
             f" · {result.points_change:+} PdL" if result.points_change is not None else ""
         )
 
-    async def winner(self, result):
+    async def winner(self, result, amount=0):
         traits = [await self.names.resolve("trait", t.name) for t in result.traits[:5]]
         units = [await self.names.resolve("unit", u.name) for u in result.three_star_units[:10]]
         return (
             f"**{discord.utils.escape_markdown(result.link.name)[:100]}** · "
-            f"nível {result.level or '?'}\n"
+            f"nível {result.level or '?'}{f' · +{amount} 🪙' if amount else ''}\n"
             f"Composição: {', '.join(traits) or '—'}\n"
             f"3★: {', '.join(units) or '—'}"
         )

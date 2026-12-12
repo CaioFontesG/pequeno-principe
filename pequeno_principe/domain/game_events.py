@@ -83,6 +83,7 @@ class EventBatch:
     masteries: tuple[tuple[GameLink, tuple[Mastery, ...]], ...] = ()
     lol_events: tuple[LolSpecialEvent, ...] = ()
     loss_streaks: tuple[tuple[GameLink, int], ...] = ()
+    challenge_level_changes: frozenset[tuple[int, int, str]] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
