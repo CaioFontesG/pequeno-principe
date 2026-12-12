@@ -169,6 +169,11 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+As apostas automáticas de LoL e TFT aparecem apenas no canal de detalhes configurado,
+com prazo visível e sem menções. O acompanhamento consulta vínculos sequencialmente,
+reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
+ou prazo de fechamento; resultados pendentes são consultados no máximo a cada cinco minutos.
+
 Conquistas Xbox e Steam são agrupadas por sessão e divididas em mensagens quando necessário; convites
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.

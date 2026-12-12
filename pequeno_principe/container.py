@@ -1,4 +1,5 @@
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
+from pequeno_principe.bot.auto_betting_publisher import DiscordAutoBetPublisher
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter
@@ -9,6 +10,7 @@ from pequeno_principe.bot.xbox_presenter import XboxPresenter
 from pequeno_principe.config import Settings
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.infra.achievements import SQLiteAchievements
+from pequeno_principe.infra.auto_betting import SQLiteAutoBetRepository
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
@@ -55,6 +57,8 @@ from pequeno_principe.services.achievement_cycle import AchievementCycle
 from pequeno_principe.services.achievement_links import AchievementLinks
 from pequeno_principe.services.achievement_poller import AchievementPoller
 from pequeno_principe.services.achievement_queries import AchievementQueries
+from pequeno_principe.services.auto_betting import AutoBetService
+from pequeno_principe.services.auto_betting_poller import AutoBetPoller
 from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
@@ -339,7 +343,20 @@ class Container:
                 rewards=self.rewards,
             )
             self.steam_poller = AchievementPoller(cycle)
-        self.pollers = tuple(
+        auto_repo = SQLiteAutoBetRepository(self.database)
+        auto_publisher = DiscordAutoBetPublisher(bot, self.betting)
+        auto_pollers = tuple(
+            AutoBetPoller(
+                game,
+                self.game_stats_repository,
+                source,
+                AutoBetService(auto_repo, self.betting, self.game_stats_repository, source),
+                auto_publisher,
+            )
+            for game, source in (("lol", self.lol_source), ("tft", self.tft_source))
+            if source
+        )
+        self.pollers = auto_pollers + tuple(
             poller
             for poller in (self.game_poller, self.lol_poller, self.xbox_poller, self.steam_poller)
             if poller
