@@ -1,7 +1,11 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from pequeno_principe.bot.features.tft import TFT
+import discord
+from discord.ext import commands
+
+from pequeno_principe.bot.features import lol, tft
+from pequeno_principe.bot.features.lol import LoL
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Match, Queue, Rank, Tier
 from pequeno_principe.services.lol_profile import LolProfileService
 
@@ -41,13 +45,20 @@ async def test_lol_profile_calculates_and_caches_recent_matches():
 
 
 async def test_lol_commands_share_existing_link_groups_and_disabled_message():
-    assert {command.name for command in TFT.vincular.commands} >= {"tft", "lol"}
-    assert {command.name for command in TFT.desvincular.commands} >= {"tft", "lol"}
+    bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+    await lol.setup(bot, None)
+    await tft.setup(bot, None)
+    assert {command.name for command in bot.tree.get_command("vincular").commands} >= {"tft", "lol"}
+    assert {command.name for command in bot.tree.get_command("desvincular").commands} >= {
+        "tft",
+        "lol",
+    }
+    await bot.close()
     interaction = SimpleNamespace(
         response=SimpleNamespace(is_done=lambda: False, send_message=AsyncMock()),
         is_expired=lambda: False,
     )
-    cog = TFT(SimpleNamespace(lol_source=None))
+    cog = LoL(SimpleNamespace(lol_source=None))
     assert not await cog.lol_enabled(interaction)
     assert (
         interaction.response.send_message.await_args.kwargs["embed"].description

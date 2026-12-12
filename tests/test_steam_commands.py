@@ -1,9 +1,12 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import discord
+from discord.ext import commands
+
+from pequeno_principe.bot.features import steam
 from pequeno_principe.bot.features.config import Config
 from pequeno_principe.bot.features.steam import Steam, link, unlink
-from pequeno_principe.bot.features.tft import TFT
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.achievements import GameProgress, PlayerProfile
@@ -73,8 +76,11 @@ async def test_unlink_confirmation_and_shared_groups():
     await unlink(SimpleNamespace(steam_links=links), ctx)
     view = ctx.response.send_message.await_args.kwargs["view"]
     assert view is not None
-    assert "steam" in {command.name for command in TFT.vincular.commands}
-    assert "steam" in {command.name for command in TFT.desvincular.commands}
+    bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+    await steam.setup(bot, SimpleNamespace())
+    assert "steam" in {command.name for command in bot.tree.get_command("vincular").commands}
+    assert "steam" in {command.name for command in bot.tree.get_command("desvincular").commands}
+    await bot.close()
 
 
 def test_steam_channel_specs(tmp_path):

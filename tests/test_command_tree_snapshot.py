@@ -16,6 +16,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def normalize_commands(commands):
     """Sort only commands and subcommands; keep parameter and choice order intact."""
+
     def normalize(command):
         command = dict(command)
         if "options" in command:

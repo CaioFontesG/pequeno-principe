@@ -2,7 +2,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.confirmation import Confirm
+from pequeno_principe.bot.game_commands import (
+    confirm_unlink,
+    paginate_lines,
+    register_game,
+    unregister_game,
+)
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.achievements import PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
@@ -32,7 +37,6 @@ def error_message(error):
 class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogos Xbox"):
     def __init__(self, container):
         self.container = container
-        self.groups = []
 
     async def enabled(self, interaction):
         if self.container.xbox_source is None:
@@ -78,13 +82,11 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
                 confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
             )
 
-        view = Confirm(interaction.user.id, action)
-        await interaction.response.send_message(
+        await confirm_unlink(
+            interaction,
+            action,
             "Desvincular sua conta e apagar seus dados Xbox neste servidor?",
-            ephemeral=True,
-            view=view,
         )
-        view.message = await interaction.original_response()
 
     @app_commands.command(name="perfil", description="Veja o perfil Xbox de um membro")
     async def profile(self, interaction: discord.Interaction, membro: discord.Member | None = None):
@@ -174,22 +176,17 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
             f"{discord.utils.escape_markdown(game)[:80]}"
             for player, game in players
         ]
-        pages = []
-        for line in lines:
-            if not pages or len(pages[-1]) + len(line) + 1 > 3500:
-                pages.append(line)
-            else:
-                pages[-1] += "\n" + line
+        pages = paginate_lines(lines)
         for page in pages or ["Nenhum jogador vinculado está jogando agora."]:
             await respond(interaction, page, title="Xbox online")
 
     async def cog_unload(self):
-        for group in self.groups:
-            group.remove_command("xbox")
+        unregister_game(self.bot, "xbox")
 
 
 async def setup(bot, container):
     cog = Xbox(container)
+    cog.bot = bot
     await bot.add_cog(cog)
 
     @app_commands.command(name="xbox", description="Vincule sua gamertag Xbox")
@@ -202,7 +199,4 @@ async def setup(bot, container):
     async def unlink(interaction: discord.Interaction):
         await cog.unlink(interaction)
 
-    for name, command in (("vincular", link), ("desvincular", unlink)):
-        group = bot.tree.get_command(name)
-        group.add_command(command)
-        cog.groups.append(group)
+    register_game(bot, "xbox", link, unlink)

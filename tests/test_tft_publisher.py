@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import discord
 
 from pequeno_principe.bot.features.config import Config
+from pequeno_principe.bot.features.lol import LoL
 from pequeno_principe.bot.features.tft import TFT
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.tft_presenter import TftPresenter
@@ -95,7 +96,7 @@ async def test_lol_mastery_command_shows_top_ten_by_points():
         response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
         followup=SimpleNamespace(send=AsyncMock()),
     )
-    cog = TFT(container)
+    cog = LoL(container)
     await cog.lol_mastery.callback(cog, interaction)
     assert [call.args[1] for call in names.resolve.await_args_list] == [
         str(i) for i in range(14, 4, -1)
@@ -115,7 +116,7 @@ async def test_unlink_requires_confirmation_and_expires():
         original_response=AsyncMock(return_value=message),
     )
     cog = TFT(SimpleNamespace(tft_source=object(), tft_links=links))
-    await cog.unlink.callback(cog, interaction)
+    await cog.unlink(interaction)
     view = interaction.response.send_message.await_args.kwargs["view"]
     links.unlink.assert_not_awaited()
     assert interaction.response.send_message.await_args.kwargs["ephemeral"]
@@ -123,7 +124,7 @@ async def test_unlink_requires_confirmation_and_expires():
     assert message.edit.await_args.kwargs["content"] == "⏰ Confirmação expirada"
     assert all(child.disabled for child in view.children)
 
-    await cog.unlink.callback(cog, interaction)
+    await cog.unlink(interaction)
     view = interaction.response.send_message.await_args.kwargs["view"]
     confirmation = SimpleNamespace(
         guild_id=1,

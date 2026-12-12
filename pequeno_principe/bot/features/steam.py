@@ -2,7 +2,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.confirmation import Confirm
+from pequeno_principe.bot.game_commands import confirm_unlink, register_game, unregister_game
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.achievements import PrivacyRestricted
 from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
@@ -53,11 +53,9 @@ async def unlink(container, interaction):
             confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
         )
 
-    view = Confirm(interaction.user.id, action)
-    await interaction.response.send_message(
-        "Desvincular sua conta e apagar seus dados Steam neste servidor?", ephemeral=True, view=view
+    await confirm_unlink(
+        interaction, action, "Desvincular sua conta e apagar seus dados Steam neste servidor?"
     )
-    view.message = await interaction.original_response()
 
 
 class Steam(commands.Cog):
@@ -65,6 +63,9 @@ class Steam(commands.Cog):
 
     def __init__(self, container):
         self.container = container
+
+    async def cog_unload(self):
+        unregister_game(self.bot, "steam")
 
     @steam.command(name="perfil", description="Veja o perfil Steam de um membro")
     async def profile(self, interaction: discord.Interaction, membro: discord.Member | None = None):
@@ -128,4 +129,16 @@ class Steam(commands.Cog):
 
 
 async def setup(bot, container):
-    await bot.add_cog(Steam(container))
+    cog = Steam(container)
+    cog.bot = bot
+    await bot.add_cog(cog)
+
+    @app_commands.command(name="steam", description="Vincule seu perfil Steam")
+    async def link_command(interaction: discord.Interaction, perfil: str):
+        await link(container, interaction, perfil)
+
+    @app_commands.command(name="steam", description="Desvincule sua conta Steam")
+    async def unlink_command(interaction: discord.Interaction):
+        await unlink(container, interaction)
+
+    register_game(bot, "steam", link_command, unlink_command)
