@@ -1,14 +1,25 @@
 import asyncio
 import re
+from datetime import UTC, datetime
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from zoneinfo import ZoneInfo
 
 import discord
 import pytest
 
+from pequeno_principe.bot.features.guide import Guide
 from pequeno_principe.bot.guide_content import AREAS, EXAMPLES, build_guide
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
-from pequeno_principe.domain.guide import GuideEmbed, GuideError, find_info_category, paginate
+from pequeno_principe.domain.guide import (
+    GuideEmbed,
+    GuideError,
+    GuideField,
+    GuidePage,
+    find_info_category,
+    paginate,
+)
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.guide_discord import (
     BOT,
@@ -28,12 +39,14 @@ def test_category_and_pagination():
     assert find_info_category(cats[:1]) is cats[0]
     assert find_info_category([SimpleNamespace(name="informação")]) is None
     lines = [f"{n}:" + "x" * 300 for n in range(90)]
-    pages = paginate([("Título", lines)])
-    assert [line for page in pages for e in page for line in e.description.split("\n")] == lines
-    assert all(len(page) <= 10 and sum(e.size for e in page) <= 6000 for page in pages)
-    assert all(len(e.title) <= 256 and len(e.description) <= 4096 for p in pages for e in p)
+    pages = paginate([GuidePage("a", "Título", [GuideEmbed("Título", "\n".join(lines))])])
+    assert [
+        line for page in pages for e in page.embeds for line in e.description.split("\n")
+    ] == lines
+    assert all(len(p.embeds) <= 10 and sum(e.size for e in p.embeds) <= 6000 for p in pages)
+    assert all(len(e.title) <= 256 and len(e.description) <= 4096 for p in pages for e in p.embeds)
     with pytest.raises(ValueError):
-        paginate([("x", ["x" * 4097])])
+        paginate([GuidePage("x", "x", [GuideEmbed("x", "x" * 4097)])])
 
 
 def test_permissions():
@@ -108,7 +121,7 @@ class FakeGuild:
 async def test_discord_guide_creation_and_retry(monkeypatch):
     monkeypatch.setattr(discord, "TextChannel", FakeChannel)
     guild = FakeGuild()
-    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    transport = DiscordGuideTransport(guild, lambda description, **kwargs: None)
     assert await transport.channel(None) == 123
     channel = guild.created[0]
     assert channel.calls == [guild.me, guild.default_role]
@@ -131,7 +144,7 @@ async def test_discord_guide_existing_and_repair(monkeypatch):
         guild.default_role: discord.PermissionOverwrite(**EVERYONE),
     }
     guild.category.text_channels.append(channel)
-    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    transport = DiscordGuideTransport(guild, lambda description, **kwargs: None)
     assert await transport.channel(None) == 123
     assert not channel.calls and not guild.created
     channel.overwrites[guild.me].send_messages = False
@@ -248,7 +261,7 @@ async def test_discord_guide_fallback_creation(monkeypatch, caplog):
     monkeypatch.setattr(discord, "TextChannel", FakeChannel)
     guild = StrictGuild()
     guild.context.update(**BOT)
-    transport = DiscordGuideTransport(guild, lambda description, title: None)
+    transport = DiscordGuideTransport(guild, lambda description, **kwargs: None)
     assert await transport.channel(None) == 123
     assert await transport.send(123, [GuideEmbed("a", "b")]) == 42
     assert "criar canal sincronizado" in caplog.text and "50013" in caplog.text
@@ -339,15 +352,18 @@ async def test_publishing_and_repository(tmp_path):
         repo = SQLiteGuideRepository(db)
         service = GuideService(repo)
         transport = Transport()
-        pages = [[GuideEmbed("a", str(i))] for i in range(3)]
+        pages = [GuidePage(str(i), f"📌 Área {i}", [GuideEmbed("a", str(i))]) for i in range(2)]
         await asyncio.gather(*(service.publish(1, transport, pages) for _ in range(2)))
         assert await repo.messages(1) == [1, 2, 3]
         assert len(transport.data) == 3
+        assert "https://discord.com/channels/1/1/2" in transport.data[1, 1][0].description
         transport.data.pop((1, 2))
         await service.publish(1, transport, pages)
         assert await repo.messages(1) == [1, 4, 5]
+        assert "https://discord.com/channels/1/1/4" in transport.data[1, 1][0].description
+        assert "https://discord.com/channels/1/1/2" not in transport.data[1, 1][0].description
         assert sorted(transport.data) == [(1, 1), (1, 4), (1, 5)]
-        await service.publish(1, transport, pages[:1])
+        await service.publish(1, transport, pages[:0])
         assert await repo.messages(1) == [1]
         await service.publish(1, transport, pages)
         assert await repo.messages(1) == [1, 6, 7]
@@ -391,9 +407,71 @@ async def test_real_tree(tmp_path, monkeypatch):
             any(c.qualified_name.split()[0] in roots.split() for roots in AREAS.values())
             for c in commands
         )
-        assert all(len(p) <= 10 and sum(e.size for e in p) <= 6000 for p in pages)
-        assert all(len(e.description) <= 4096 for p in pages for e in p)
-        text = "\n".join(e.description for p in pages for e in p)
+        assert len(pages) == 8
+        assert len({p.embeds[0].color for p in pages}) == 8
+        assert all(len(p.embeds) <= 10 and sum(e.size for e in p.embeds) <= 6000 for p in pages)
+        assert all(len(e.description) <= 4096 for p in pages for e in p.embeds)
+        text = "\n".join(e.description for p in pages for e in p.embeds)
         assert all(f"**{c.qualified_name}**" in text for c in commands)
     finally:
         await bot.close()
+
+
+def test_field_pagination():
+    values = "\n".join(["<@123> " + "x" * 400] * 6)
+    fields = (GuideField("Nome", values),) + tuple(GuideField(str(i), "v" * 900) for i in range(30))
+    pages = paginate([GuidePage("a", "Área", [GuideEmbed("Título", "d", 123, fields, "rodapé")])])
+    embeds = [e for p in pages for e in p.embeds]
+    fragments = [f for e in embeds for f in e.fields if f.name.startswith("Nome")]
+    assert "\n".join(f.value for f in fragments) == values
+    assert all(f.name == "Nome (continuação)" for f in fragments[1:])
+    assert all(len(e.fields) <= 25 and len(e.description) <= 4096 for e in embeds)
+    assert all(len(f.name) <= 256 and len(f.value) <= 1024 for e in embeds for f in e.fields)
+    assert all(sum(e.size for e in p.embeds) <= 6000 and len(p.embeds) <= 10 for p in pages)
+    with pytest.raises(ValueError):
+        paginate(
+            [GuidePage("a", "a", [GuideEmbed("a", "", fields=(GuideField("x", "x" * 1025),))])]
+        )
+
+
+async def test_preview_is_private_and_uses_configured_timezone():
+    tree = SimpleNamespace(walk_commands=lambda **kwargs: [])
+    container = SimpleNamespace(
+        clock=SimpleNamespace(now=lambda: datetime(2025, 1, 1, 1, tzinfo=UTC)),
+        settings=SimpleNamespace(timezone=ZoneInfo("America/Fortaleza")),
+        guide=SimpleNamespace(publish=AsyncMock()),
+    )
+    cog = Guide(SimpleNamespace(tree=tree), container)
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(defer=AsyncMock()), followup=SimpleNamespace(send=AsyncMock())
+    )
+    await Guide.preview.callback(cog, interaction)
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+    container.guide.publish.assert_not_awaited()
+    calls = interaction.followup.send.await_args_list
+    assert calls and all(call.kwargs["ephemeral"] for call in calls)
+    embeds = [e for call in calls for e in call.kwargs["embeds"]]
+    assert "https://discord.com/channels/" not in embeds[0].description
+    assert all(e.footer.text == "Atualizado em 31/12/2024" for e in embeds[1:])
+    assert all(sum(len(e) for e in call.kwargs["embeds"]) <= 6000 for call in calls)
+
+
+async def test_migration_from_two_old_messages(tmp_path):
+    db = Database(tmp_path / "migration.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo, transport = SQLiteGuideRepository(db), Transport()
+        await repo.set_channel(1, 1)
+        for i in range(2):
+            message_id = await transport.send(
+                1, [GuideEmbed("antigo", "x"), GuideEmbed("extra", "y")]
+            )
+            await repo.save(1, 1, i, message_id)
+        pages = [GuidePage(str(i), f"📌 Área {i}", [GuideEmbed(str(i), "nova")]) for i in range(8)]
+        await GuideService(repo).publish(1, transport, pages)
+        assert await repo.messages(1) == list(range(1, 10))
+        assert len(transport.data[1, 1]) == len(transport.data[1, 2]) == 1
+        assert transport.data[1, 2][0].description == "nova"
+    finally:
+        await db.close()

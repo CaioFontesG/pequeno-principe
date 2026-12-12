@@ -2,7 +2,7 @@
 
 import discord
 
-from pequeno_principe.domain.guide import paginate
+from pequeno_principe.domain.guide import GuideEmbed, GuidePage, paginate
 
 AREAS = {
     "Música": (
@@ -74,6 +74,7 @@ EXAMPLES = {
     "configurar canal": "tipo:boas-vindas canal:#geral",
     "configurar ver": "",
     "guia publicar": "",
+    "guia previa": "",
     "velha": "fulano:@amigo",
     "duelo": "fulano:@amigo valor:10",
     "daily": "",
@@ -138,7 +139,32 @@ EXAMPLES = {
 }
 
 
-def build_guide(tree):
+STYLE = {
+    "Música": ("🎵 Música", 0x9B59B6),
+    "Economia e apostas": ("💰 Economia e apostas", 0xF1C40F),
+    "Loja": ("🛒 Loja", 0xE67E22),
+    "Jogos": ("🎮 Jogos", 0xE74C3C),
+    "Diversão": ("🎉 Diversão", 0xE91E63),
+    "Organização": ("📅 Organização", 0x3498DB),
+    "Stats, lembretes e boas-vindas": ("📊 Stats e lembretes", 0x1ABC9C),
+    "Configuração e admin": ("⚙️ Configuração e admin", 0x607D8B),
+    "Outros": ("📌 Outros", 0x95A5A6),
+}
+
+SUMMARIES = {
+    "Música": "Ouça músicas com a galera.",
+    "Economia e apostas": "Ganhe moedas e participe de apostas.",
+    "Loja": "Troque moedas por itens.",
+    "Jogos": "Desafie amigos e teste seus conhecimentos.",
+    "Diversão": "Compartilhe frases e brinque no servidor.",
+    "Organização": "Combine eventos e acompanhe aniversários.",
+    "Stats, lembretes e boas-vindas": "Veja atividades e crie lembretes.",
+    "Configuração e admin": "Ajuste os canais e o guia.",
+    "Outros": "Explore mais comandos.",
+}
+
+
+def build_guide(tree, footer=""):
     lines = {name: [INTRO[name], ""] for name in AREAS}
     lines["Outros"] = []
     commands = [
@@ -173,4 +199,15 @@ def build_guide(tree):
         )
         description = getattr(command, "description", "Abra o menu de aplicativos")
         lines[area].append(f"**{name}**{admin}: {description} — ex.: `{usage}`")
-    return paginate([(area, content) for area, content in lines.items() if content])
+    return paginate(
+        [
+            GuidePage(
+                area,
+                STYLE[area][0],
+                [GuideEmbed(STYLE[area][0], "\n".join(content), STYLE[area][1], footer=footer)],
+                SUMMARIES[area],
+            )
+            for area, content in lines.items()
+            if content
+        ]
+    )

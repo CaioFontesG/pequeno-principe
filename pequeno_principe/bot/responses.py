@@ -1,8 +1,15 @@
 import discord
 
 
-def embed(message: str, *, title: str = "Pequeno Príncipe") -> discord.Embed:
-    return discord.Embed(title=title, description=message, color=discord.Color.gold())
+def embed(
+    message: str, *, title: str = "Pequeno Príncipe", color: int | None = None, footer: str = ""
+) -> discord.Embed:
+    result = discord.Embed(
+        title=title, description=message, color=color if color is not None else discord.Color.gold()
+    )
+    if footer:
+        result.set_footer(text=footer)
+    return result
 
 
 async def respond(

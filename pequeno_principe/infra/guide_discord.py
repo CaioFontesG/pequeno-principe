@@ -264,6 +264,14 @@ class DiscordGuideTransport:
         except discord.NotFound:
             return False
 
+    def render(self, item):
+        result = self.embed_factory(
+            item.description, title=item.title, color=item.color, footer=item.footer
+        )
+        for field in item.fields:
+            result.add_field(name=field.name, value=field.value, inline=field.inline)
+        return result
+
     async def edit(self, channel_id, message_id, embeds):
         message = await self._call(
             "buscar mensagem",
@@ -273,7 +281,7 @@ class DiscordGuideTransport:
         await self._call(
             "editar mensagem",
             lambda: message.edit(
-                embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
+                embeds=[self.render(e) for e in embeds],
                 allowed_mentions=discord.AllowedMentions.none(),
             ),
             channel_id,
@@ -283,7 +291,7 @@ class DiscordGuideTransport:
         message = await self._call(
             "enviar mensagem",
             lambda: self.get_channel(channel_id).send(
-                embeds=[self.embed_factory(e.description, title=e.title) for e in embeds],
+                embeds=[self.render(e) for e in embeds],
                 allowed_mentions=discord.AllowedMentions.none(),
             ),
             channel_id,
