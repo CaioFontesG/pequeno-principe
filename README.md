@@ -169,6 +169,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+O Clash é consultado diariamente com a chave LoL; avisos no canal de conquistas não geram menções e são registrados por torneio e servidor.
+
 - O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings; na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
 
 As apostas automáticas de LoL e TFT aparecem apenas no canal de detalhes configurado,

@@ -1,5 +1,6 @@
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
 from pequeno_principe.bot.auto_betting_publisher import DiscordAutoBetPublisher
+from pequeno_principe.bot.clash import DiscordClashPublisher
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter
@@ -14,6 +15,7 @@ from pequeno_principe.infra.achievements import SQLiteAchievements
 from pequeno_principe.infra.auto_betting import SQLiteAutoBetRepository
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
+from pequeno_principe.infra.clash import SQLiteClashRepository
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.duel_games import SQLiteGameEscrows
 from pequeno_principe.infra.economy import SQLiteEconomyRepository
@@ -64,6 +66,7 @@ from pequeno_principe.services.auto_betting_poller import AutoBetPoller
 from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
+from pequeno_principe.services.clash import ClashPoller
 from pequeno_principe.services.duel_games import DuelGames
 from pequeno_principe.services.economy import EconomyService
 from pequeno_principe.services.events import EventService
@@ -373,6 +376,19 @@ class Container:
         )
         self.pollers = (
             (weekly,)
+            + (
+                (
+                    ClashPoller(
+                        self.lol_source,
+                        self.game_stats_repository,
+                        SQLiteClashRepository(self.database),
+                        DiscordClashPublisher(bot, self.game_channels),
+                        self.clock,
+                    ),
+                )
+                if self.lol_source
+                else ()
+            )
             + auto_pollers
             + tuple(
                 poller

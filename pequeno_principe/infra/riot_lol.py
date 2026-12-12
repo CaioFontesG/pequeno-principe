@@ -1,7 +1,9 @@
 import time
 from collections import OrderedDict
+from datetime import UTC, datetime
 from urllib.parse import quote
 
+from pequeno_principe.domain.clash import ClashTeam, ClashTournament
 from pequeno_principe.infra.lol_mappers import (
     map_achievements,
     map_live_game,
@@ -100,3 +102,43 @@ class RiotApiLolProvider(RiotSource):
             return None
         game = map_live_game(data)
         return game if game.queue_id in (420, 440) else None
+
+    async def clash_tournaments(self, platform):
+        self._region(platform)
+        data = await self._request(platform, "/lol/clash/v1/tournaments")
+        if not isinstance(data, list):
+            raise GameUnavailable("Resposta Clash inválida")
+        try:
+            return tuple(
+                ClashTournament(
+                    item["id"], datetime.fromtimestamp(schedule["startTime"] / 1000, UTC)
+                )
+                for item in data
+                for schedule in item["schedule"]
+                if not schedule.get("cancelled", False)
+            )
+        except KeyError, TypeError, ValueError, OverflowError:
+            raise GameUnavailable("Resposta Clash inválida") from None
+
+    async def clash_players(self, puuid, platform):
+        self._region(platform)
+        try:
+            data = await self._request(
+                platform, f"/lol/clash/v1/players/by-puuid/{quote(puuid, safe='')}"
+            )
+        except GameNotFound:
+            return ()
+        if not isinstance(data, list):
+            raise GameUnavailable("Resposta Clash inválida")
+        try:
+            return tuple(item["teamId"] for item in data)
+        except KeyError, TypeError:
+            raise GameUnavailable("Resposta Clash inválida") from None
+
+    async def clash_team(self, team_id, platform):
+        self._region(platform)
+        data = await self._request(platform, f"/lol/clash/v1/teams/{quote(team_id, safe='')}")
+        try:
+            return ClashTeam(data["id"], data["tournamentId"])
+        except KeyError, TypeError:
+            raise GameUnavailable("Resposta Clash inválida") from None

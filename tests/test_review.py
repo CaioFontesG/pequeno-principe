@@ -171,7 +171,7 @@ async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, 
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
     container = Container(Settings.from_env(load_file=False))
     bot = container.create_bot()
-    assert len(container.pollers) == 1 + 2 * (tft + lol)
+    assert len(container.pollers) == 1 + 2 * (tft + lol) + lol
     assert bool(container.lol_poller) == lol
     assert bool(container.game_poller) == tft
     assert (
@@ -181,7 +181,7 @@ async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, 
     )
     await bot.setup_hook()
     tasks = bot._poller_tasks.copy()
-    assert len(tasks) == 1 + 2 * (tft + lol)
+    assert len(tasks) == 1 + 2 * (tft + lol) + lol
     await bot.close()
     assert all(task.cancelled() for task in tasks)
 
