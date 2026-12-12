@@ -63,7 +63,7 @@ class RiotApiLolProvider(RiotSource):
         return map_masteries(
             await self._request(
                 platform,
-                f"/lol/champion-mastery/v4/champion-masteries/by-puuid/{quote(puuid, safe='')}/top",
+                f"/lol/champion-mastery/v4/champion-masteries/by-puuid/{quote(puuid, safe='')}",
             )
         )
 

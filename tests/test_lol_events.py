@@ -1,3 +1,5 @@
+import json
+
 from pequeno_principe.domain.game_events import SnapshotDiff
 from pequeno_principe.domain.game_stats import (
     Achievement,
@@ -112,6 +114,28 @@ async def test_mastery_milestones():
     provider.items = tuple(Mastery(i, level, 0) for i, level in enumerate((10, 11, 15, 19, 20)))
     changes, _ = await collector.collect(link, baseline)
     assert [item.champion for item in changes] == [0, 2, 4]
+
+
+async def test_mastery_snapshot_includes_champions_outside_top():
+    class Provider:
+        items = ()
+
+        async def masteries(self, *args):
+            return self.items
+
+    provider = Provider()
+    collector = MasteryCollector(provider)
+    link = GameLink(1, 1, "lol", "A", "BR", "a")
+    provider.items = tuple(Mastery(i, 12, 1000 - i) for i in range(10)) + (
+        Mastery(10, 9, 10),
+        Mastery(11, 10, 5),
+    )
+    changes, baseline = await collector.collect(link, None)
+    assert changes == ()
+    provider.items = provider.items[:10] + (Mastery(10, 10, 11), Mastery(11, 10, 1001))
+    changes, snapshot = await collector.collect(link, baseline)
+    assert [item.champion for item in changes] == [10]
+    assert len(json.loads(snapshot)) == 12
 
 
 async def test_poll_collector_failure_relink_and_migration_idempotence(tmp_path):

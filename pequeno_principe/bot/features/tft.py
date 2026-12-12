@@ -299,7 +299,7 @@ class TFT(commands.Cog):
         try:
             masteries = await self.container.lol_queries.masteries(link)
             lines = []
-            for mastery in masteries[:10]:
+            for mastery in sorted(masteries, key=lambda item: item.points, reverse=True)[:10]:
                 name = await self.container.game_names.resolve("champion", str(mastery.champion))
                 lines.append(
                     f"{discord.utils.escape_markdown(name)[:80]} · nível {mastery.level} · "

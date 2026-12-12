@@ -8,7 +8,7 @@ from pequeno_principe.bot.features.tft import TFT
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.domain.game_events import EventBatch, MatchResult, RankedMatchEvent
-from pequeno_principe.domain.game_stats import GameLink, Queue
+from pequeno_principe.domain.game_stats import GameLink, Mastery, Queue
 
 
 class Repository:
@@ -76,6 +76,33 @@ async def test_command_without_key_is_ephemeral():
     sent = interaction.response.send_message.await_args.kwargs
     assert sent["ephemeral"] is True
     assert sent["embed"].description == "Integração com o TFT não configurada."
+
+
+async def test_lol_mastery_command_shows_top_ten_by_points():
+    link = GameLink(1, 2, "lol", "Jogador", "BR", "puuid")
+    masteries = tuple(Mastery(i, 10, i * 100) for i in range(15))
+    names = SimpleNamespace(resolve=AsyncMock(side_effect=lambda _, champion: champion))
+    container = SimpleNamespace(
+        lol_source=object(),
+        lol_links=SimpleNamespace(get_link=AsyncMock(return_value=link)),
+        lol_queries=SimpleNamespace(masteries=AsyncMock(return_value=masteries)),
+        game_names=names,
+    )
+    interaction = SimpleNamespace(
+        guild_id=1,
+        user=SimpleNamespace(id=2),
+        is_expired=lambda: False,
+        response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    cog = TFT(container)
+    await cog.lol_mastery.callback(cog, interaction)
+    assert [call.args[1] for call in names.resolve.await_args_list] == [
+        str(i) for i in range(14, 4, -1)
+    ]
+    embed = interaction.followup.send.await_args.kwargs["embed"]
+    assert len(embed.description.splitlines()) == 10
+    assert len(embed.description) <= 4096 and len(embed) <= 6000
 
 
 async def test_unlink_requires_confirmation_and_expires():

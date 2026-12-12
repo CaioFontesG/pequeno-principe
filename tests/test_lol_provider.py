@@ -121,6 +121,15 @@ async def test_routes_cache_and_independent_limiters():
     assert sum("/challenges/config" in url for url in session.urls) == 1
 
 
+async def test_masteries_uses_complete_list_endpoint():
+    session = Session()
+    source = RiotApiLolProvider("test", session=session)
+    await source.masteries("p/uuid")
+    assert session.urls[-1].endswith(
+        "/lol/champion-mastery/v4/champion-masteries/by-puuid/p%2Fuuid"
+    )
+
+
 async def test_match_ids_merge_queues_before_sorting_and_limiting():
     source = RiotApiLolProvider("test", session=Session())
 
