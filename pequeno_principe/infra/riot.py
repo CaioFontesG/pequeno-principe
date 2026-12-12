@@ -5,7 +5,17 @@ from urllib.parse import quote
 
 import aiohttp
 
-from pequeno_principe.domain.game_stats import Match, Participant, Queue, Rank, Tier, Trait, Unit
+from pequeno_principe.domain.game_stats import (
+    Match,
+    Participant,
+    Queue,
+    Rank,
+    RatedRank,
+    RatedTier,
+    Tier,
+    Trait,
+    Unit,
+)
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameRateLimited,
@@ -39,6 +49,10 @@ class SlidingWindowLimiter:
         self.clock, self.sleep = clock, sleep
         self.requests = deque()
         self.lock = asyncio.Lock()
+        self.blocked_until = 0.0
+
+    def defer(self, delay):
+        self.blocked_until = max(self.blocked_until, self.clock() + delay)
 
     async def acquire(self):
         async with self.lock:
@@ -46,7 +60,7 @@ class SlidingWindowLimiter:
                 now = self.clock()
                 while self.requests and self.requests[0] <= now - 120:
                     self.requests.popleft()
-                delay = 0.0
+                delay = max(0.0, self.blocked_until - now)
                 if len(self.requests) >= 100:
                     delay = max(delay, self.requests[-100] + 120 - now)
                 if len(self.requests) >= 20:
@@ -65,7 +79,7 @@ class TftRiotSource:
             raise ValueError("Configuração Riot inválida")
         self._key = api_key
         self._session = session
-        self._limiter = limiter or SlidingWindowLimiter()
+        self._limiter = limiter or SlidingWindowLimiter(sleep=sleep)
         self._sleep = sleep
         self._attempts = attempts
 
@@ -96,13 +110,13 @@ class TftRiotSource:
             if status in (401, 403):
                 raise GameUnauthorized("Acesso à Riot não autorizado")
             if status == 429:
-                if attempt + 1 == self._attempts:
-                    raise GameRateLimited("Limite da Riot atingido")
                 try:
                     delay = max(0.0, float(headers.get("Retry-After", "1")))
                 except ValueError:
                     delay = 1.0
-                await self._sleep(delay)
+                self._limiter.defer(delay)
+                if attempt + 1 == self._attempts:
+                    raise GameRateLimited("Limite da Riot atingido")
             elif 500 <= status < 600:
                 if attempt + 1 == self._attempts:
                     raise GameUnavailable("Serviço Riot indisponível")
@@ -136,15 +150,19 @@ class TftRiotSource:
         result = {}
         for item in data or []:
             try:
+                queue = Queue(item["queueType"])
+                if queue == Queue.RANKED_TFT_TURBO:
+                    result[queue] = RatedRank(
+                        RatedTier(item["ratedTier"]), int(item["ratedRating"])
+                    )
+                    continue
                 tier = Tier(item["tier"])
                 division = (
                     None
                     if tier in (Tier.MASTER, Tier.GRANDMASTER, Tier.CHALLENGER)
                     else item.get("rank")
                 )
-                result[Queue(item["queueType"])] = Rank(
-                    tier, division, int(item.get("leaguePoints", 0))
-                )
+                result[queue] = Rank(tier, division, int(item.get("leaguePoints", 0)))
             except KeyError, TypeError, ValueError:
                 continue
         return result

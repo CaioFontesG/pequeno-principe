@@ -1,6 +1,6 @@
 import pytest
 
-from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, Tier
+from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank, RatedTier, Tier
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.riot import SlidingWindowLimiter, TftRiotSource
@@ -53,14 +53,18 @@ class Session:
 
 async def test_http_retry_routing_and_parsing():
     delays = []
+    now = [0.0]
 
     async def sleep(delay):
         delays.append(delay)
+        now[0] += delay
 
     session = Session(
         Response(429, headers={"Retry-After": "4"}), Response(503), Response(200, {"puuid": "p"})
     )
-    source = TftRiotSource("secret", session=session, sleep=sleep)
+    source = TftRiotSource(
+        "secret", session=session, sleep=sleep, limiter=SlidingWindowLimiter(lambda: now[0], sleep)
+    )
     assert await source.account("A B", "x/y", "euw1") == "p"
     assert delays == [4, 2]
     assert "europe.api.riotgames.com" in session.calls[0][0]
@@ -88,12 +92,17 @@ async def test_http_retry_routing_and_parsing():
 
 
 async def test_http_exhaustion():
+    now = [0.0]
+
     async def sleep(delay):
-        pass
+        now[0] += delay
 
     for status, error in [(429, GameRateLimited), (503, GameUnavailable)]:
         source = TftRiotSource(
-            "secret", session=Session(*[Response(status) for _ in range(3)]), sleep=sleep
+            "secret",
+            session=Session(*[Response(status) for _ in range(3)]),
+            sleep=sleep,
+            limiter=SlidingWindowLimiter(lambda: now[0], sleep),
         )
         with pytest.raises(error):
             await source.match_ids("p")
@@ -113,6 +122,9 @@ async def test_repository(tmp_path):
         rank = Rank(Tier.GOLD, "I", 50)
         await repo.save_rank(link, Queue.RANKED_TFT, rank)
         assert await repo.get_rank(link, Queue.RANKED_TFT) == rank
+        rated = RatedRank(RatedTier.BLUE, 2000)
+        await repo.save_rank(link, Queue.RANKED_TFT_TURBO, rated)
+        assert await repo.get_rank(link, Queue.RANKED_TFT_TURBO) == rated
         assert await repo.mark_match(link, "m")
         assert not await repo.mark_match(link, "m")
         assert await repo.latest_match(link) == "m"
@@ -121,3 +133,45 @@ async def test_repository(tmp_path):
         assert await repo.get_channel(2, "tft") is None
     finally:
         await db.close()
+
+
+async def test_hyper_roll_rank():
+    source = TftRiotSource(
+        "secret",
+        session=Session(
+            Response(
+                200,
+                [
+                    {
+                        "queueType": "RANKED_TFT_TURBO",
+                        "ratedTier": "PURPLE",
+                        "ratedRating": 3500,
+                    }
+                ],
+            )
+        ),
+    )
+    rank = (await source.ranks("p"))[Queue.RANKED_TFT_TURBO]
+    assert rank == RatedRank(RatedTier.PURPLE, 3500)
+    assert rank.compare(RatedRank(RatedTier.BLUE, 4000)) > 0
+
+
+async def test_retry_after_blocks_other_acquisitions():
+    now = [0.0]
+    delays = []
+
+    async def sleep(delay):
+        delays.append(delay)
+        now[0] += delay
+
+    limiter = SlidingWindowLimiter(lambda: now[0], sleep)
+    source = TftRiotSource(
+        "secret",
+        session=Session(Response(429, headers={"Retry-After": "7"})),
+        limiter=limiter,
+        attempts=1,
+    )
+    with pytest.raises(GameRateLimited):
+        await source.account("a", "b")
+    await limiter.acquire()
+    assert delays == [7]

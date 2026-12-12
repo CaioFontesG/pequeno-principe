@@ -1,4 +1,4 @@
-from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, Tier
+from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank, RatedTier, Tier
 from pequeno_principe.infra.database import Database
 
 
@@ -44,7 +44,7 @@ class SQLiteGameStats:
             row = await cursor.fetchone()
             return GameLink(*row) if row else None
 
-    async def save_rank(self, link: GameLink, queue: Queue, rank: Rank) -> None:
+    async def save_rank(self, link: GameLink, queue: Queue, rank: Rank | RatedRank) -> None:
         async with self.database.transaction() as db:
             await db.execute(
                 "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
@@ -56,12 +56,12 @@ class SQLiteGameStats:
                     link.game,
                     queue.value,
                     rank.tier.value,
-                    rank.division,
-                    rank.points,
+                    rank.division if isinstance(rank, Rank) else None,
+                    rank.points if isinstance(rank, Rank) else rank.rating,
                 ),
             )
 
-    async def get_rank(self, link: GameLink, queue: Queue) -> Rank | None:
+    async def get_rank(self, link: GameLink, queue: Queue) -> Rank | RatedRank | None:
         async with (
             self.database.connection() as db,
             db.execute(
@@ -71,7 +71,11 @@ class SQLiteGameStats:
             ) as cursor,
         ):
             row = await cursor.fetchone()
-            return Rank(Tier(row[0]), row[1], row[2]) if row else None
+            if not row:
+                return None
+            if queue == Queue.RANKED_TFT_TURBO:
+                return RatedRank(RatedTier(row[0]), row[2])
+            return Rank(Tier(row[0]), row[1], row[2])
 
     async def mark_match(self, link: GameLink, match_id: str) -> bool:
         async with self.database.transaction() as db:

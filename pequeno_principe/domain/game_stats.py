@@ -21,6 +21,31 @@ class Tier(StrEnum):
     CHALLENGER = "CHALLENGER"
 
 
+class RatedTier(StrEnum):
+    GRAY = "GRAY"
+    GREEN = "GREEN"
+    BLUE = "BLUE"
+    PURPLE = "PURPLE"
+    ORANGE = "ORANGE"
+
+
+@dataclass(frozen=True, slots=True)
+class RatedRank:
+    tier: RatedTier
+    rating: int
+
+    def __post_init__(self):
+        if self.rating < 0:
+            raise ValueError("Pontuação não pode ser negativa")
+
+    @property
+    def sort_key(self) -> tuple[int, int]:
+        return (list(RatedTier).index(self.tier), self.rating)
+
+    def compare(self, other: RatedRank) -> int:
+        return (self.sort_key > other.sort_key) - (self.sort_key < other.sort_key)
+
+
 @dataclass(frozen=True, slots=True)
 class Rank:
     tier: Tier
