@@ -1,0 +1,54 @@
+# Revisão de arquitetura
+
+Auditoria do repositório inteiro feita sobre `refator-arquitetura` (base `3500c6b`), com os
+achados conferidos no código antes de entrar aqui. Caminhos relativos a `pequeno_principe/`.
+Os números de linha valem para o momento da auditoria.
+
+## O que está bem
+
+- Pastas e camadas (`bot`, `services`, `ports`, `domain`, `infra`) estão adequadas e a direção das
+  dependências é respeitada: `domain` sem I/O, `services` sem `infra`, `infra` sem `bot`, cogs sem
+  instanciar adaptadores; `container.py` é o composition root.
+- LoL e TFT compartilham o pipeline de partidas; Xbox e Steam, o de conquistas; os embeds são
+  criados num ponto central.
+
+Não é necessário reorganizar pastas.
+
+## Alto
+
+| # | Achado | Evidência | Correção proposta | Situação |
+|---|---|---|---|---|
+| 1 | Trocar de conta durante uma consulta grava dados da conta antiga no vínculo novo (elo errado e partida antiga marcada como processada). A auditoria reproduziu em SQLite em memória. | `services/game_poller.py:39,73`; `infra/game_stats.py:30,136` | Versionar o vínculo (ou conferir o `puuid`) dentro da transação de gravação e descartar resultados obsoletos antes de publicar. | **Pendente de decisão:** é correção de bug, muda comportamento. |
+
+## Médio
+
+| # | Achado | Evidência | Correção proposta | Situação |
+|---|---|---|---|---|
+| 2 | Lembrete de evento é marcado como enviado antes do envio; falha no Discord perde o aviso de parte ou de todos os inscritos. | `bot/features/events.py:149`; `infra/events.py:108` | Registrar a entrega por lote e retomar o que faltar. | Pendente (muda comportamento). |
+| 3 | Game Pass: se um servidor recebe e outro falha, o jogo fica visto para todos; sem canal nenhum, também. | `bot/achievement_publisher.py:107`; `services/game_pass_digest.py:27` | Registrar entrega por servidor. | Pendente (muda comportamento, exige migração). |
+| 4 | O guia dependia da ordem de carga dos cogs, com caso especial para TFT no carregador. | `bot/client.py`; `bot/guide_content.py` | Ordem definida pelo próprio guia. | **Resolvido** (`055f153`). |
+| 5 | Cogs e publicador acessam `service.repository` (eventos, apostas, aniversários, economia; boas-vindas lê o repositório do guia). | `bot/features/events.py:53,111`; `bot/auto_betting_publisher.py:15,26`; `bot/features/betting.py:166,201,231`; `bot/features/reminders.py:119` | Operações específicas nos serviços. | Pendente (muda interfaces usadas em vários cogs). |
+| 6 | `container.py` (433 linhas) monta em duas fases (`__init__` e `create_bot`); o cliente conhece o ciclo de vida concreto de SQLite e OpenXBL. | `container.py:105,290`; `bot/client.py` | Uma função de montagem por subsistema, mantendo um único composition root. | Pendente (mudança ampla). |
+| 7 | Música é o maior serviço (654 linhas) e o maior cog (444); o serviço segura o lock do servidor enquanto um callback envia mensagem ao Discord. | `services/music_player.py:124,165,399`; `bot/features/music.py:63` | Extrair a coordenação do rádio e tirar notificações de dentro do lock. | Pendente (risco de regressão no áudio). |
+| 8 | Poller e motor genéricos conhecem regras de jogo: TFT como padrão, `hasattr(collector, "level_changes")`, campos do lote injetados por nome. | `services/game_events.py:64`; `services/game_poller.py:46,107` | Sumarizador explícito e resultado tipado dos coletores. | Pendente (muda interfaces de LoL e TFT). |
+| 9 | No LoL e TFT, o publicador do Discord credita as moedas; em Xbox e Steam isso fica no serviço. | `bot/game_publisher.py:33`; `services/achievement_cycle.py:124` | Mover a concessão para o caso de uso, mantendo ordem e idempotência. | Pendente (mexe com moedas). |
+
+## Baixo
+
+| # | Achado | Evidência | Correção proposta | Situação |
+|---|---|---|---|---|
+| 10 | Interpretação de `Retry-After` repetida nos clientes HTTP. | `infra/riot.py`; `infra/steam.py`; `infra/openxbl.py` | Helper único; políticas de tentativa continuam separadas, pois diferem. | **Resolvido**. |
+| 11 | Fluxo de vínculo por Riot ID repetido em LoL e TFT. | `bot/features/lol.py`; `bot/features/tft.py` | Função comum em `bot/game_commands.py`. | **Resolvido** (`5e15af5`). |
+| 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py:11`; `bot/features/word_games.py:131,168` | Só aceitar palpite depois de publicar o tabuleiro. | Pendente (muda comportamento). |
+| 13 | Contratos de repositório mais amplos que seus consumidores. | `ports/game_stats.py:65`; `ports/achievement_repository.py:7` | Protocols por consumidor. | Pendente (interfaces muito usadas). |
+| 14 | Métodos privados usados entre módulos (`_change` da carteira, `_track` do yt-dlp). | `infra/rewards.py:49`; `infra/word_games.py:25`; `infra/music_radio.py:29` | Operações públicas explícitas. | Pendente (seguro, baixa prioridade). |
+| 15 | Mapeamento de elo e `UPSERT` de elo duplicados. | `infra/lol_mappers.py:22`; `infra/tft_mappers.py:21`; `infra/game_stats.py:150,199` | Compartilhar. | Pendente (seguro, baixa prioridade). |
+| 16 | Três caches com TTL e limite escritos à mão nos serviços. | `services/game_profile.py:36`; `services/lol_profile.py:32`; `services/lol_queries.py:24` | Um cache injetado pelo container. | Pendente (seguro, baixa prioridade). |
+| 17 | Prévia e publicação do guia repetem renderização e agrupamento. | `bot/features/guide.py:57`; `infra/guide_discord.py:267` | Compartilhar. | Pendente (seguro, baixa prioridade). |
+| 18 | Paginação e checagem de autoria repetidas nas views. | `bot/features/general.py:41`; `bot/features/music.py:20`; `bot/features/shop.py:29`; `bot/features/trivia.py:68` | Base comum de view. | Pendente (seguro, baixa prioridade). |
+
+## Também feito nesta branch
+
+Os comandos de jogos foram separados em um cog por jogo (`bot/features/tft.py`, `lol.py`,
+`steam.py`, `xbox.py`), com os fluxos comuns em `bot/game_commands.py` (`1b6df1a`). Um snapshot
+capturado antes da mudança confirma que a árvore de comandos e o guia continuam iguais.
