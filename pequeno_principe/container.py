@@ -60,6 +60,7 @@ from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.lol_collectors import ChallengeCollector, MasteryCollector
 from pequeno_principe.services.lol_profile import LolProfileService
+from pequeno_principe.services.lol_queries import LolQueries
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
@@ -111,6 +112,11 @@ class Container:
         )
         self.lol_profile = (
             LolProfileService(self.game_stats_repository, self.lol_source)
+            if self.lol_source
+            else None
+        )
+        self.lol_queries = (
+            LolQueries(self.game_stats_repository, self.lol_source, self.lol_source)
             if self.lol_source
             else None
         )

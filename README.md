@@ -205,10 +205,11 @@ respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e ev
 Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
-`/lol perfil [membro]` e `/lol ranking`. LoL usa sua própria chave e resolve seu próprio
+`/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
 identificador da conta. A participação é voluntária por servidor; desvincular remove os dados
 associados naquele servidor. O perfil mostra até dez partidas recentes e usa cache limitado de
-60 segundos; elos e ranking usam os snapshots coletados pelo acompanhamento.
+60 segundos; elos e ranking usam os snapshots coletados pelo acompanhamento. Maestrias e partidas
+ao vivo usam cache limitado de 30 segundos; as contas do servidor são consultadas sequencialmente.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 
