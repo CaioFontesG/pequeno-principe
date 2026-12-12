@@ -82,7 +82,7 @@ async def test_delivery_fallback_and_welcome(tmp_path):
                 raise Forbidden(response, "no access")
             self.sent.append((args, kwargs))
 
-    channel, dm = Destination(True), Destination()
+    channel, dm = Destination(), Destination()
     bot = SimpleNamespace(get_channel=lambda _: channel, get_user=lambda _: dm)
     db = Database(tmp_path / "delivery.db")
     await db.open()
@@ -95,10 +95,16 @@ async def test_delivery_fallback_and_welcome(tmp_path):
     cog = Reminders(bot, container)
     await cog.run_due()
     assert len(dm.sent) == 1
+    assert not channel.sent
     assert dm.sent[0][1]["allowed_mentions"].users is False
     assert not await repo.list(1, 3)
     await cog.run_due()
     assert len(dm.sent) == 1
+    dm.fail = True
+    await repo.create(1, 2, 3, "teste", clock.now(), 20)
+    await cog.run_due()
+    assert "Não consegui enviar" in channel.sent[0][0][0]
+    assert channel.sent[0][1]["allowed_mentions"].users[0].id == 3
     await db.close()
 
 
@@ -136,7 +142,7 @@ async def test_failures_are_isolated_and_bounded(tmp_path):
         temporary, permanent, good = Destination(500), Destination(403), Destination(0)
         bot = SimpleNamespace(
             get_channel=lambda cid: {1: temporary, 2: permanent, 3: good}[cid],
-            get_user=lambda uid: {1: temporary, 2: permanent}[uid],
+            get_user=lambda uid: {1: temporary, 2: permanent, 3: good}[uid],
         )
         for number in (1, 2, 3):
             await repo.create(1, number, number, "teste", clock.now(), 20)

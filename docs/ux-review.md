@@ -9,6 +9,7 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
 ## Alto impacto
 
 1. **Problema** — `/lembrar` parece pessoal, mas publica o texto completo no canal de origem. A criação é privada, a confirmação diz “Vou lembrar você” e a DM só é tentada se a postagem no canal falhar.  
+   ✅ Resolvido neste lote: DM como padrão e canal apenas se recusada.
    **Cenário** — Alguém usa `#geral` para se lembrar de um assunto pessoal e, na hora marcada, o bot publica o texto com uma menção.  
    **Sugestão** — Oferecer `entrega: DM` e `entrega: Neste canal`, com DM como padrão. Repetir o destino na confirmação.  
    **Onde** — [reminders.py:162](/C:/dev/pequeno-principe/pequeno_principe/bot/features/reminders.py:162), [reminders.py:85](/C:/dev/pequeno-principe/pequeno_principe/bot/features/reminders.py:85).
@@ -20,11 +21,13 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
    **Onde** — [features/music.py:249](/C:/dev/pequeno-principe/pequeno_principe/bot/features/music.py:249), [services/music_player.py:62](/C:/dev/pequeno-principe/pequeno_principe/services/music_player.py:62), [services/music_player.py:97](/C:/dev/pequeno-principe/pequeno_principe/services/music_player.py:97), [services/music_player.py:595](/C:/dev/pequeno-principe/pequeno_principe/services/music_player.py:595), [music_panel.py:29](/C:/dev/pequeno-principe/pequeno_principe/bot/music_panel.py:29).
 
 3. **Problema** — A aposta debita o valor ao enviar o formulário. Repetir a aposta no mesmo lado soma outro débito, mas a confirmação só diz “Aposta registrada”. O resultado mostra o lado vencedor e o pote, sem o pagamento individual ou o reembolso quando ninguém apostou no lado vencedor.  
+   ✅ Resolvido neste lote.
    **Cenário** — Quem colocou 50 moedas aposta novamente com 100 pensando em corrigir o valor e termina com 150 comprometidas. Depois, precisa conferir o saldo para descobrir quanto recebeu.  
    **Sugestão** — Mostrar o lado no formulário, avisar que novos valores se somam e confirmar quanto saiu e quanto ficou apostado. No resultado, mostrar pagamentos ou indicar explicitamente o reembolso.  
    **Onde** — [features/betting.py:64](/C:/dev/pequeno-principe/pequeno_principe/bot/features/betting.py:64), [features/betting.py:12](/C:/dev/pequeno-principe/pequeno_principe/bot/features/betting.py:12), [infra/betting.py:53](/C:/dev/pequeno-principe/pequeno_principe/infra/betting.py:53), [domain/betting.py:8](/C:/dev/pequeno-principe/pequeno_principe/domain/betting.py:8).
 
 4. **Problema** — O Termo comunica a avaliação de cada letra apenas com quadrados pretos, amarelos e verdes, sem legenda. As instruções iniciais também omitem as cinco letras e as seis tentativas.  
+   ✅ Resolvido neste lote.
    **Cenário** — No celular, uma pessoa que nunca jogou consegue ler o palpite, mas precisa adivinhar se o quadrado amarelo indica posição errada ou letra ausente.  
    **Sugestão** — Explicar as regras na abertura e dar a cada resultado um marcador textual com legenda, como `C` para posição certa, `P` para outra posição e `–` para letra ausente.  
    **Onde** — [bot/features/word_games.py:21](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:21), [bot/features/word_games.py:46](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:46), [domain/word_games.py:50](/C:/dev/pequeno-principe/pequeno_principe/domain/word_games.py:50).
@@ -67,6 +70,7 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
    **Onde** — [shop.py:21](/C:/dev/pequeno-principe/pequeno_principe/bot/features/shop.py:21), [features/music.py:19](/C:/dev/pequeno-principe/pequeno_principe/bot/features/music.py:19), [features/music.py:261](/C:/dev/pequeno-principe/pequeno_principe/bot/features/music.py:261), [music_panel.py:146](/C:/dev/pequeno-principe/pequeno_principe/bot/music_panel.py:146).
 
 7. **Problema** — Forca e Termo publicam o tabuleiro inteiro a cada jogada. Depois de dez minutos sem jogadas, a partida expira sem editar o último tabuleiro.  
+   ✅ Resolvido neste lote.
    **Cenário** — Uma rodada de Termo com seis palpites deixa sete tabuleiros no canal. Em outra rodada, alguém volta ao último tabuleiro e segue a instrução de usar `/chutar`, mas o jogo já expirou.  
    **Sugestão** — Editar um único tabuleiro por rodada e marcá-lo como encerrado ao expirar.  
    **Onde** — [bot/features/word_games.py:94](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:94), [bot/features/word_games.py:121](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:121), [bot/features/word_games.py:157](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:157), [services/word_games.py:5](/C:/dev/pequeno-principe/pequeno_principe/services/word_games.py:5), [channel_games.py:30](/C:/dev/pequeno-principe/pequeno_principe/services/channel_games.py:30).

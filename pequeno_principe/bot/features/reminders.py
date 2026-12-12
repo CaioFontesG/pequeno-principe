@@ -77,26 +77,26 @@ class Reminders(commands.Cog):
                 replied_user=False,
             )
             try:
-                channel = self.bot.get_channel(item.channel_id) or await self.bot.fetch_channel(
-                    item.channel_id
-                )
-                if getattr(getattr(channel, "guild", None), "id", None) != item.guild_id:
-                    raise ValueError("Canal pertence a outro servidor")
-                await channel.send(
-                    f"<@{item.user_id}>",
+                user = self.bot.get_user(item.user_id) or await self.bot.fetch_user(item.user_id)
+                await user.send(
                     embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
-                    allowed_mentions=mentions,
+                    allowed_mentions=discord.AllowedMentions.none(),
                 )
-            except (discord.HTTPException, ValueError, AttributeError) as channel_error:
+            except discord.HTTPException as dm_error:
                 try:
-                    user = self.bot.get_user(item.user_id) or await self.bot.fetch_user(
-                        item.user_id
+                    if not isinstance(dm_error, discord.Forbidden):
+                        raise dm_error
+                    channel = self.bot.get_channel(item.channel_id) or await self.bot.fetch_channel(
+                        item.channel_id
                     )
-                    await user.send(
+                    if getattr(getattr(channel, "guild", None), "id", None) != item.guild_id:
+                        raise ValueError("Canal pertence a outro servidor")
+                    await channel.send(
+                        f"<@{item.user_id}> Não consegui enviar sua mensagem privada.",
                         embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
-                        allowed_mentions=discord.AllowedMentions.none(),
+                        allowed_mentions=mentions,
                     )
-                except discord.HTTPException as dm_error:
+                except (discord.HTTPException, ValueError, AttributeError) as channel_error:
                     permanent = (discord.Forbidden, discord.NotFound, ValueError, AttributeError)
                     if isinstance(channel_error, permanent) and isinstance(
                         dm_error, (discord.Forbidden, discord.NotFound)
@@ -159,7 +159,7 @@ class Reminders(commands.Cog):
             if current.casefold() in item.text.casefold()
         ][:25]
 
-    @app_commands.command(name="lembrar", description="Crie um lembrete para você")
+    @app_commands.command(name="lembrar", description="Receba um lembrete por mensagem privada")
     @app_commands.guild_only()
     async def remember(self, interaction: discord.Interaction, tempo: str, texto: str):
         await interaction.response.defer(ephemeral=True)
@@ -171,7 +171,8 @@ class Reminders(commands.Cog):
             return await respond(interaction, str(error))
         self.scheduler.wake()
         await respond(
-            interaction, f"Combinado! Vou lembrar você <t:{int(item.due_at.timestamp())}:R>. ⏰"
+            interaction,
+            f"Vou te lembrar por mensagem privada <t:{int(item.due_at.timestamp())}:R>.",
         )
 
     @app_commands.command(name="lembretes", description="Veja seus lembretes deste servidor")
