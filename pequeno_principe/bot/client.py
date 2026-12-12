@@ -30,8 +30,7 @@ class PrinceBot(commands.Bot):
         self.container = container
         self._ready_synced = False
         self._music_cleanup_task = None
-        self._game_poller_task = None
-        self._lol_poller_task = None
+        self._poller_tasks = []
         self.tree.on_error = self.on_tree_error
 
     async def setup_hook(self):
@@ -42,18 +41,13 @@ class PrinceBot(commands.Bot):
         self._music_cleanup_task = asyncio.create_task(self.container.music_cache.run_cleanup())
         for feature in pkgutil.iter_modules(features.__path__, features.__name__ + "."):
             await importlib.import_module(feature.name).setup(self, self.container)
-        if self.container.game_poller:
-            self._game_poller_task = asyncio.create_task(self._run_game_poller())
-        if getattr(self.container, "lol_poller", None):
-            self._lol_poller_task = asyncio.create_task(self._run_lol_poller())
+        self._poller_tasks = [
+            asyncio.create_task(self._run_poller(poller)) for poller in self.container.pollers
+        ]
 
-    async def _run_lol_poller(self):
+    async def _run_poller(self, poller):
         await self.wait_until_ready()
-        await self.container.lol_poller.run()
-
-    async def _run_game_poller(self):
-        await self.wait_until_ready()
-        await self.container.game_poller.run()
+        await poller.run()
 
     async def sync_guild(self, guild, *, force=False):
         try:
@@ -100,14 +94,11 @@ class PrinceBot(commands.Bot):
 
     async def close(self):
         try:
-            if self._lol_poller_task:
-                self._lol_poller_task.cancel()
+            for task in self._poller_tasks:
+                task.cancel()
+            for task in self._poller_tasks:
                 with contextlib.suppress(asyncio.CancelledError):
-                    await self._lol_poller_task
-            if self._game_poller_task:
-                self._game_poller_task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await self._game_poller_task
+                    await task
             if self._music_cleanup_task:
                 self._music_cleanup_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

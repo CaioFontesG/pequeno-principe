@@ -75,6 +75,9 @@ Somente `DISCORD_TOKEN` é obrigatória. Veja `.env.example` para os valores e c
 | `DATABASE_PATH` | `data/pequeno_principe.db` | Banco SQLite |
 | `TIMEZONE` | `America/Sao_Paulo` | Fuso IANA |
 | `LOG_LEVEL` | `INFO` | Nível de log |
+| `RIOT_TFT_API_KEY` / `RIOT_API_KEY` | vazio | Chave TFT e alias de compatibilidade |
+| `RIOT_LOL_API_KEY` | vazio | Chave independente para LoL |
+| `TFT_DATA_SOURCE` / `LOL_DATA_SOURCE` | `riot_api` | Estratégia de dados de cada jogo |
 | `YTDLP_COOKIES` | vazio | Caminho opcional de cookies Netscape |
 | `MUSIC_CACHE_DIR` | `music_cache` junto ao banco | Diretório do cache |
 | `MUSIC_CACHE_TTL` | `7` | Dias de inatividade |
@@ -167,7 +170,7 @@ necessários, converta as respostas para dataclasses de domínio, configure a se
 `container.py` e adicione a implementação ao contrato em `tests/test_game_provider_contract.py`.
 Reutilize o poller, o motor de eventos, o publicador, o repositório e o cliente HTTP quando
 aplicável; mantenha regras específicas do jogo isoladas. Nenhum scraper está implementado.
-`TFT_DATA_SOURCE` aceita apenas `riot_api`; valores desconhecidos geram erro de configuração.
+`TFT_DATA_SOURCE` e `LOL_DATA_SOURCE` aceitam apenas `riot_api`; valores desconhecidos geram erro de configuração. A fonte LoL fica em `infra/riot_lol.py` e seus mapeadores em `infra/lol_mappers.py`.
 
 O perfil reutiliza os elos persistidos e mantém resultados por 60 segundos, com limite de 128
 entradas. Os nomes localizados usam dados estáticos do CommunityDragon, cache no diretório de
@@ -210,6 +213,13 @@ identificador da conta. A participação é voluntária por servidor; desvincula
 associados naquele servidor. O perfil mostra até dez partidas recentes e usa cache limitado de
 60 segundos; elos e ranking usam os snapshots coletados pelo acompanhamento. Maestrias e partidas
 ao vivo usam cache limitado de 30 segundos; as contas do servidor são consultadas sequencialmente.
+
+Configure `RIOT_LOL_API_KEY` para habilitar LoL independentemente do TFT. `/configurar jogos`
+cria ou reaproveita `#⚔️・lol` quando LoL está habilitado. Ao vincular, `zoeira` é desativada
+por padrão e só é usada com opt-in. O bot guarda o Riot ID, identificador próprio da chave LoL,
+região e dados de partidas, elos, desafios e maestrias para perfis e anúncios no servidor.
+Quem tiver acesso aos canais pode ver as publicações; `/desvincular lol` remove os dados associados
+naquele servidor, mas não apaga mensagens já publicadas.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 

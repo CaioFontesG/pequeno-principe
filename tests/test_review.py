@@ -159,6 +159,33 @@ async def test_shutdown_waits_for_tasks_and_flushes_counters(tmp_path, monkeypat
         await db.close()
 
 
+@pytest.mark.parametrize("tft,lol", [(False, False), (True, False), (False, True), (True, True)])
+async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, lol):
+    monkeypatch.setenv("DISCORD_TOKEN", "test")
+    monkeypatch.delenv("RIOT_API_KEY", raising=False)
+    for name, enabled in (("RIOT_TFT_API_KEY", tft), ("RIOT_LOL_API_KEY", lol)):
+        if enabled:
+            monkeypatch.setenv(name, "test-key")
+        else:
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
+    container = Container(Settings.from_env(load_file=False))
+    bot = container.create_bot()
+    assert len(container.pollers) == tft + lol
+    assert bool(container.lol_poller) == lol
+    assert bool(container.game_poller) == tft
+    assert (
+        ("lol", "lol", "⚔️・lol") in container.game_channel_specs
+        if lol
+        else all(spec[0] != "lol" for spec in container.game_channel_specs)
+    )
+    await bot.setup_hook()
+    tasks = bot._poller_tasks.copy()
+    assert len(tasks) == tft + lol
+    await bot.close()
+    assert all(task.cancelled() for task in tasks)
+
+
 async def test_game_poller_survives_sync_and_stops_on_close(tmp_path, monkeypatch):
     monkeypatch.setenv("DISCORD_TOKEN", "test")
     monkeypatch.setenv("RIOT_TFT_API_KEY", "test-key")
@@ -166,7 +193,7 @@ async def test_game_poller_survives_sync_and_stops_on_close(tmp_path, monkeypatc
     container = Container(Settings.from_env(load_file=False))
     bot = container.create_bot()
     await bot.setup_hook()
-    task = bot._game_poller_task
+    task = bot._poller_tasks[0]
     container.command_sync.sync = AsyncMock()
     guild = discord.Object(id=1)
     await bot.sync_guild(guild)

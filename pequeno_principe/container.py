@@ -217,6 +217,7 @@ class Container:
             )
         else:
             self.lol_poller = None
+        self.pollers = tuple(poller for poller in (self.game_poller, self.lol_poller) if poller)
         self.shop = ShopService(
             SQLiteShopRepository(self.database),
             self.wallet,

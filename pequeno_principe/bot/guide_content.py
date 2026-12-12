@@ -30,8 +30,9 @@ INTRO = {
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
         "Escolha um jogo para brincar no canal ou desafiar alguém. "
-        "Nos jogos de palavras, use um palpite para continuar. No TFT, vincule sua conta "
-        "voluntariamente para compartilhar resultados; desvincule quando quiser."
+        "Nos jogos de palavras, use um palpite para continuar. Em TFT e LoL, vincule sua conta "
+        "voluntariamente para compartilhar resultados neste servidor; desvincule quando quiser. "
+        "No LoL, a zoeira só acontece se você optar por ela ao vincular."
     ),
     "Diversão": (
         "Compartilhe frases e escolha uma brincadeira para a turma. "
@@ -75,6 +76,10 @@ ESSENTIAL = {
         "desvincular tft": "Pare de compartilhar seus resultados neste servidor.",
         "tft perfil": "Veja o perfil de uma conta vinculada.",
         "tft ranking": "Veja o ranking de contas vinculadas do servidor.",
+        "vincular lol": "Vincule seu Riot ID e escolha se aceita zoeira.",
+        "desvincular lol": "Apague seus dados de LoL deste servidor.",
+        "lol perfil": "Veja o perfil de uma conta vinculada.",
+        "lol ranking": "Veja o ranking de LoL do servidor.",
     },
     "Diversão": {
         "quote": "Veja uma frase guardada.",
