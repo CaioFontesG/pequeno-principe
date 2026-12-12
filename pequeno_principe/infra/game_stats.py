@@ -1,0 +1,113 @@
+from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, Tier
+from pequeno_principe.infra.database import Database
+
+
+class SQLiteGameStats:
+    def __init__(self, database: Database):
+        self.database = database
+
+    async def save_link(self, link: GameLink) -> None:
+        async with self.database.transaction() as db:
+            async with db.execute(
+                "SELECT puuid, platform FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                (link.guild_id, link.user_id, link.game),
+            ) as cursor:
+                previous = await cursor.fetchone()
+            if previous and previous != (link.puuid, link.platform):
+                await db.execute(
+                    "DELETE FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                    (link.guild_id, link.user_id, link.game),
+                )
+            await db.execute(
+                "INSERT INTO game_links VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(guild_id,user_id,game) DO UPDATE SET name=excluded.name, "
+                "tag=excluded.tag, puuid=excluded.puuid, platform=excluded.platform",
+                (
+                    link.guild_id,
+                    link.user_id,
+                    link.game,
+                    link.name,
+                    link.tag,
+                    link.puuid,
+                    link.platform,
+                ),
+            )
+
+    async def get_link(self, guild_id: int, user_id: int, game: str) -> GameLink | None:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT * FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                (guild_id, user_id, game),
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return GameLink(*row) if row else None
+
+    async def save_rank(self, link: GameLink, queue: Queue, rank: Rank) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET tier=excluded.tier, "
+                "division=excluded.division, points=excluded.points",
+                (
+                    link.guild_id,
+                    link.user_id,
+                    link.game,
+                    queue.value,
+                    rank.tier.value,
+                    rank.division,
+                    rank.points,
+                ),
+            )
+
+    async def get_rank(self, link: GameLink, queue: Queue) -> Rank | None:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT tier, division, points FROM game_ranks "
+                "WHERE guild_id=? AND user_id=? AND game=? AND queue=?",
+                (link.guild_id, link.user_id, link.game, queue.value),
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return Rank(Tier(row[0]), row[1], row[2]) if row else None
+
+    async def mark_match(self, link: GameLink, match_id: str) -> bool:
+        async with self.database.transaction() as db:
+            cursor = await db.execute(
+                "INSERT INTO game_processed_matches (guild_id,user_id,game,match_id) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(guild_id,user_id,game,match_id) DO NOTHING",
+                (link.guild_id, link.user_id, link.game, match_id),
+            )
+            return cursor.rowcount == 1
+
+    async def latest_match(self, link: GameLink) -> str | None:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT match_id FROM game_processed_matches "
+                "WHERE guild_id=? AND user_id=? AND game=? ORDER BY seq DESC LIMIT 1",
+                (link.guild_id, link.user_id, link.game),
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return row[0] if row else None
+
+    async def set_channel(self, guild_id: int, game: str, channel_id: int) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO game_channels VALUES (?, ?, ?) "
+                "ON CONFLICT(guild_id,game) DO UPDATE SET channel_id=excluded.channel_id",
+                (guild_id, game, channel_id),
+            )
+
+    async def get_channel(self, guild_id: int, game: str) -> int | None:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT channel_id FROM game_channels WHERE guild_id=? AND game=?", (guild_id, game)
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return row[0] if row else None

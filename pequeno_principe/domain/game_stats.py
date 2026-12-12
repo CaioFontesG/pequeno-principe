@@ -1,0 +1,102 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Queue(StrEnum):
+    RANKED_TFT = "RANKED_TFT"
+    RANKED_TFT_DOUBLE_UP = "RANKED_TFT_DOUBLE_UP"
+    RANKED_TFT_TURBO = "RANKED_TFT_TURBO"
+
+
+class Tier(StrEnum):
+    IRON = "IRON"
+    BRONZE = "BRONZE"
+    SILVER = "SILVER"
+    GOLD = "GOLD"
+    PLATINUM = "PLATINUM"
+    EMERALD = "EMERALD"
+    DIAMOND = "DIAMOND"
+    MASTER = "MASTER"
+    GRANDMASTER = "GRANDMASTER"
+    CHALLENGER = "CHALLENGER"
+
+
+@dataclass(frozen=True, slots=True)
+class Rank:
+    tier: Tier
+    division: str | None
+    points: int
+
+    def __post_init__(self):
+        if self.points < 0:
+            raise ValueError("Pontos não podem ser negativos")
+        if self.tier in (Tier.MASTER, Tier.GRANDMASTER, Tier.CHALLENGER):
+            if self.division is not None:
+                raise ValueError("Mestre ou superior não tem divisão")
+        elif self.division not in ("I", "II", "III", "IV"):
+            raise ValueError("Divisão inválida")
+
+    @property
+    def sort_key(self) -> tuple[int, int, int]:
+        return (
+            list(Tier).index(self.tier),
+            {None: 0, "IV": 0, "III": 1, "II": 2, "I": 3}[self.division],
+            self.points,
+        )
+
+    def compare(self, other: Rank) -> int:
+        return (self.sort_key > other.sort_key) - (self.sort_key < other.sort_key)
+
+
+@dataclass(frozen=True, slots=True)
+class Trait:
+    name: str
+    tier: int
+    units: int
+
+
+@dataclass(frozen=True, slots=True)
+class Unit:
+    name: str
+    stars: int
+
+
+@dataclass(frozen=True, slots=True)
+class Participant:
+    puuid: str
+    placement: int | None
+    level: int | None
+    traits: tuple[Trait, ...] = ()
+    units: tuple[Unit, ...] = ()
+    augments: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Match:
+    id: str
+    participants: tuple[Participant, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GameLink:
+    guild_id: int
+    user_id: int
+    game: str
+    name: str
+    tag: str
+    puuid: str
+    platform: str = "br1"
+
+
+@dataclass(frozen=True, slots=True)
+class RankChanged:
+    game: str
+    queue: str
+    before: Rank
+    after: Rank
+
+
+@dataclass(frozen=True, slots=True)
+class HighlightedMatch:
+    game: str
+    match: Match

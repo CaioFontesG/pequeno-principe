@@ -9,6 +9,7 @@ from pequeno_principe.infra.economy import SQLiteEconomyRepository
 from pequeno_principe.infra.events import SQLiteEvents
 from pequeno_principe.infra.fun_extra import SQLiteFunExtra
 from pequeno_principe.infra.game_following import SQLiteGameFollowing
+from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.guide_discord import DiscordGuideTransport
 from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
@@ -23,6 +24,7 @@ from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.reminders import SQLiteReminders
+from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
 from pequeno_principe.infra.stats import SQLiteStats
@@ -58,6 +60,8 @@ class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self.game_stats_repository = SQLiteGameStats(self.database)
+        self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
         self.guide = GuideService(SQLiteGuideRepository(self.database))
         self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.betting = BettingService(SQLiteBettingRepository(self.database))

@@ -27,6 +27,7 @@ class Settings:
     music_playlist_limit: int = 100
     music_mode: str = "download"
     music_max_track_minutes: int = 30
+    riot_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -84,4 +85,5 @@ class Settings:
             positive("MUSIC_PLAYLIST_LIMIT", "100", int),
             mode,
             positive("MUSIC_MAX_TRACK_MINUTES", "30", int),
+            os.getenv("RIOT_API_KEY", "").strip() or None,
         )
