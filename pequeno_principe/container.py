@@ -10,6 +10,7 @@ from pequeno_principe.infra.economy import SQLiteEconomyRepository
 from pequeno_principe.infra.events import SQLiteEvents
 from pequeno_principe.infra.fun_extra import SQLiteFunExtra
 from pequeno_principe.infra.game_following import SQLiteGameFollowing
+from pequeno_principe.infra.game_names import CommunityDragonNames
 from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.guide_discord import DiscordGuideTransport
 from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
@@ -64,6 +65,7 @@ class Container:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
         self.game_stats_repository = SQLiteGameStats(self.database)
+        self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
         self.tft_links = (
             GameLinkService(self.tft_source, self.game_stats_repository, "tft")
