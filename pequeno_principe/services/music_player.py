@@ -102,7 +102,11 @@ class MusicPlayerService:
             return "sem ouvintes"
         if p.paused:
             return "pausa prolongada"
-        if p.queue.current is None and not p.loading and not p.radio_enabled:
+        if (
+            p.queue.current is None
+            and not p.loading
+            and (not p.radio_enabled or not p.radio_task or p.radio_task.done())
+        ):
             return "fila encerrada"
         return None
 
@@ -124,8 +128,7 @@ class MusicPlayerService:
             async with self._lock(guild_id):
                 if self._players.get(guild_id) is p and self._idle_kind(p) == kind:
                     p.idle = None
-                    callback = getattr(self.listener, "idle_expired", None)
-                    if callback:
+                    if getattr(self.listener, "idle_expired", None):
                         await self._event("idle_expired", guild_id, kind)
                     await self._remove_player(guild_id, p, kind)
         except asyncio.CancelledError:
@@ -446,6 +449,8 @@ class MusicPlayerService:
         finally:
             if p.radio_task is asyncio.current_task():
                 p.radio_task = None
+                if self._players.get(guild_id) is p:
+                    self._timer(guild_id, p)
                 self._notify("state_changed", guild_id)
 
     def _require_player(self, guild_id):

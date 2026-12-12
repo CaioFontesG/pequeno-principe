@@ -136,6 +136,27 @@ async def test_waiting_for_mix_and_stop_cancels():
     await player.shutdown()
 
 
+async def test_empty_radio_disconnects_after_search_exhausted():
+    rec = Recommender([])
+    rec.wait = asyncio.Event()
+    player, output = service(rec), Output()
+    player.idle_seconds = 0.02
+    await player.enqueue(1, track("seed"), output)
+    await settle()
+    output.plays[-1][1]["after"](None)
+    await settle()
+    await asyncio.sleep(0.04)
+    assert (await player.snapshot(1)).radio_state == "procurando"
+    assert not output.disconnected
+    rec.wait.set()
+    await settle()
+    assert player._players[1].radio.exhausted
+    await asyncio.sleep(0.04)
+    assert await player.snapshot(1) is None
+    assert output.disconnected
+    await player.shutdown()
+
+
 @pytest.mark.asyncio
 async def test_listener_and_bitrate_changes():
     rec = Recommender([track("suggest", "Suggestion", "Else")])
