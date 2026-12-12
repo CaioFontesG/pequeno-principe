@@ -104,22 +104,23 @@ class DiscordAchievementPublisher:
         await self.send(channel, "🎮 Bora jogar!", [f"**{_safe(invite.title_name)}**: {players}"])
         return True
 
-    async def publish_game_pass(self, games):
-        sent = False
-        failure = None
+    async def game_pass_guilds(self):
+        result = []
         for guild in self.bot.guilds:
             try:
-                channel = await self.channel(guild.id, "xbox")
-                if channel:
-                    await self.send(
-                        channel,
-                        "🎮 Novidades no Game Pass",
-                        [f"• {_safe(game.name)}" for game in games],
-                    )
-                    sent = True
+                if await self.channels.get_channel(guild.id, "xbox"):
+                    result.append(guild.id)
             except Exception as exc:
                 logger.warning("%s", type(exc).__name__)
-                failure = exc
-        if not sent and failure is not None:
-            raise failure
-        return sent
+        return result
+
+    async def publish_game_pass(self, guild_id, games):
+        channel = await self.channel(guild_id, "xbox")
+        if not channel:
+            return False
+        await self.send(
+            channel,
+            "🎮 Novidades no Game Pass",
+            [f"• {_safe(game.name)}" for game in games],
+        )
+        return True

@@ -31,6 +31,7 @@ class Repo:
     def __init__(self, players=()):
         self.players, self.events, self.delivered = list(players), [], []
         self.seen, self.last = set(), None
+        self.game_pass_pending = {}
 
     async def links(self, platform):
         return self.players
@@ -62,6 +63,29 @@ class Repo:
 
     async def set_last_announce(self, platform, when):
         self.last = when
+
+    async def queue_game_pass(self, platform, games, guilds, now):
+        self.seen.update(game.product_id for game in games)
+        for guild in guilds:
+            self.game_pass_pending.setdefault(guild, []).extend(games)
+
+    async def pending_game_pass(self, platform, guilds, cutoff):
+        return dict(self.game_pass_pending)
+
+    async def delivered_game_pass(self, platform, guild, games):
+        self.game_pass_pending.pop(guild, None)
+
+
+class DigestPublisher:
+    def __init__(self, callback):
+        self.callback = callback
+
+    async def game_pass_guilds(self):
+        return [1]
+
+    async def publish_game_pass(self, guild, games):
+        await self.callback(games)
+        return True
 
 
 class Cooldowns:
@@ -215,6 +239,7 @@ async def test_game_pass_baseline_daily_and_unseen():
     async def publish(games):
         pass
 
+    publish = DigestPublisher(publish)
     assert await digest.run(publish) == []
     catalog.ids = ["a", "b"]
     assert await digest.run(publish) == []

@@ -1,4 +1,7 @@
+import logging
 from datetime import timedelta
+
+logger = logging.getLogger(__name__)
 
 
 class GamePassDigest:
@@ -10,29 +13,37 @@ class GamePassDigest:
             clock,
         )
 
-    async def run(self, publish):
+    async def _deliver(self, publisher, guilds, now):
+        pending = await self.repository.pending_game_pass(
+            self.platform, guilds, now - timedelta(days=7)
+        )
+        for guild_id, games in pending.items():
+            if guild_id not in guilds:
+                continue
+            try:
+                if await publisher.publish_game_pass(guild_id, games):
+                    await self.repository.delivered_game_pass(self.platform, guild_id, games)
+            except Exception as exc:
+                logger.warning("Game Pass: %s", type(exc).__name__)
+
+    async def run(self, publisher):
         now = self.clock.now()
+        guilds = await publisher.game_pass_guilds()
         last = await self.repository.last_announce(self.platform)
         if last is not None and now - last < timedelta(days=1):
+            await self._deliver(publisher, guilds, now)
             return []
-        ids = list(dict.fromkeys(await self.catalog.catalog()))
-        if not ids:
+        try:
+            ids = list(dict.fromkeys(await self.catalog.catalog()))
+            seen = await self.repository.seen_ids(self.platform)
+            if ids and not seen:
+                await self.repository.save_seen(self.platform, ids)
+                await self.repository.set_last_announce(self.platform, now)
+                return []
+            unseen = [item for item in ids if item not in seen][:20]
+            games = await self.catalog.names(unseen) if unseen else []
+            await self.repository.queue_game_pass(self.platform, games, guilds, now)
             await self.repository.set_last_announce(self.platform, now)
-            return []
-        seen = await self.repository.seen_ids(self.platform)
-        if not seen:
-            await self.repository.save_seen(self.platform, ids)
-            await self.repository.set_last_announce(self.platform, now)
-            return []
-        unseen = [item for item in ids if item not in seen][:20]
-        games = await self.catalog.names(unseen) if unseen else []
-        if not games:
-            await self.repository.set_last_announce(self.platform, now)
-            return []
-        await publish(games)
-        returned = {game.product_id for game in games}
-        await self.repository.save_seen(
-            self.platform, [item for item in unseen if item in returned]
-        )
-        await self.repository.set_last_announce(self.platform, now)
-        return games
+            return games
+        finally:
+            await self._deliver(publisher, guilds, now)

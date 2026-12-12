@@ -343,7 +343,7 @@ class Container:
                 rewards=self.rewards,
             )
             digest = GamePassDigest("xbox", self.xbox_source, self.xbox_repository, self.clock)
-            self.xbox_poller = AchievementPoller(cycle, digest, publisher.publish_game_pass)
+            self.xbox_poller = AchievementPoller(cycle, digest, publisher)
         self.steam_poller = None
         if self.steam_provider:
             publisher = DiscordAchievementPublisher(bot, self.game_channels, SteamPresenter())

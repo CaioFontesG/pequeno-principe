@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 from test_xbox_core_new import Clock, Provider
-from test_xbox_services_new import Cooldowns, Publisher, Repo, event, player
+from test_xbox_services_new import Cooldowns, DigestPublisher, Publisher, Repo, event, player
 
 from pequeno_principe.domain.achievements import GameProgress, UnlockedAchievement
 from pequeno_principe.domain.game_pass import GamePassGame
@@ -225,6 +225,7 @@ async def test_digest_empty_first_read_then_catalog_is_baseline():
 
     catalog = Catalog()
     digest = GamePassDigest("xbox", catalog, repo, clock)
+    publish = DigestPublisher(publish)
     assert await digest.run(publish) == []
     assert repo.last == clock.now() and not repo.seen
 
@@ -253,18 +254,18 @@ async def test_digest_empty_and_failed_publication():
     async def fail(games):
         raise RuntimeError()
 
+    fail = DigestPublisher(fail)
     await digest.run(fail)
     clock.now_value += timedelta(days=1)
     catalog.ids.append("b")
-    with pytest.raises(RuntimeError):
-        await digest.run(fail)
-    assert repo.seen == {"a"} and repo.last == clock.now() - timedelta(days=1)
+    await digest.run(fail)
+    assert repo.seen == {"a", "b"} and repo.last == clock.now()
     published = []
 
     async def publish(games):
         published.extend(games)
 
-    await digest.run(publish)
+    await digest.run(DigestPublisher(publish))
     assert published == [GamePassGame("b", "b")] and repo.seen == {"a", "b"}
 
 
@@ -290,6 +291,7 @@ async def test_digest_empty_daily_check_is_recorded(ids):
 
     catalog = Catalog()
     digest = GamePassDigest("xbox", catalog, repo, clock)
+    publish = DigestPublisher(publish)
     assert await digest.run(publish) == []
     assert repo.last == clock.now() and repo.seen == {"a"}
     assert await digest.run(publish) == []

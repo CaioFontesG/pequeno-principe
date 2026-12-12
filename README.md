@@ -169,6 +169,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+O catálogo do Game Pass é consultado no máximo uma vez por dia, compartilhado entre servidores. As novidades são entregues apenas aos servidores com canal Xbox configurado no momento da descoberta; configurar um canal depois não recupera anúncios antigos. Se não houver nenhum canal, as novidades aguardam até que um canal esteja disponível. Envios pendentes são retomados sem consultar novamente a API, por até sete dias, com limite de 1.000 entregas pendentes por plataforma; ao atingir o limite, as mais antigas são descartadas.
+
 Lembretes de eventos registram os destinatários em lotes de até 50 pessoas e retomam os lotes pendentes após falhas temporárias, com espera de um minuto. O agendador atende outros vencimentos entre lotes e encerra as tentativas quando o evento começa; canais removidos ou sem permissão não geram novas tentativas.
 
 O Clash é consultado diariamente com a chave LoL para torneios nos próximos sete dias; avisos no canal de conquistas mostram inscritos vinculados, não geram menções e são registrados por torneio e servidor.

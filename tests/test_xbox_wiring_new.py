@@ -85,7 +85,7 @@ async def test_publications(publisher):
     milestone = AchievementEvent(AchievementKind.MILESTONE, player, "m", now, value=10000)
     assert await pub.publish_milestone(milestone)
     assert await pub.publish_invite(PlayInvite(1, "Jogo", (2, 3), ("xbox",)))
-    assert await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+    assert await pub.publish_game_pass(1, [GamePassGame("id", "Jogo")])
     channels.get_channel.assert_any_await(1, "xbox")
     channels.get_channel.return_value = None
     assert not await pub.publish_session(session)
@@ -99,15 +99,16 @@ async def test_game_pass_isolates_guild_failures(publisher, caplog):
     pub, channel, _ = publisher
     pub.bot.guilds = [SimpleNamespace(id=1), SimpleNamespace(id=2), SimpleNamespace(id=3)]
     failed = SimpleNamespace(send=AsyncMock(side_effect=PermissionError("secret")))
-    pub.channel = AsyncMock(side_effect=[failed, channel, None])
-    assert await pub.publish_game_pass([GamePassGame("id", "Jogo")])
-    assert channel.send.await_count == 1
+    pub.channels.get_channel.side_effect = [PermissionError("secret"), 42, None]
+    assert await pub.game_pass_guilds() == [2]
     assert "PermissionError" in caplog.text and "secret" not in caplog.text
-    pub.channel.side_effect = [failed, None, failed]
+    pub.channel = AsyncMock()
+    pub.channel.side_effect = [failed, channel, None]
     with pytest.raises(PermissionError):
-        await pub.publish_game_pass([GamePassGame("id", "Jogo")])
-    pub.channel.side_effect = [None, None, None]
-    assert not await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+        await pub.publish_game_pass(1, [GamePassGame("id", "Jogo")])
+    assert await pub.publish_game_pass(2, [GamePassGame("id", "Jogo")])
+    assert channel.send.await_count == 1
+    assert not await pub.publish_game_pass(3, [GamePassGame("id", "Jogo")])
 
 
 async def test_poller_continues_and_cancels():

@@ -6,6 +6,7 @@ from pequeno_principe.domain.achievements import (
     GameProgress,
     LinkedPlayer,
 )
+from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.infra.database import Database
 
 
@@ -252,4 +253,73 @@ class SQLiteAchievements:
                 "INSERT INTO game_pass_digest VALUES (?,?) ON CONFLICT(platform) "
                 "DO UPDATE SET last_announce=excluded.last_announce",
                 (platform, _time(when)),
+            )
+
+    async def queue_game_pass(self, platform, games, guild_ids, now):
+        async with self._database.transaction() as db:
+            await db.executemany(
+                "INSERT OR IGNORE INTO game_pass_seen VALUES (?,?)",
+                [(platform, game.product_id) for game in games],
+            )
+            await db.executemany(
+                "INSERT OR IGNORE INTO game_pass_delivery VALUES (?,?,?,?,?)",
+                [
+                    (platform, game.product_id, guild, game.name, _time(now))
+                    for game in games
+                    for guild in (guild_ids or [0])
+                ],
+            )
+            await db.execute(
+                "DELETE FROM game_pass_delivery WHERE rowid IN (SELECT rowid FROM "
+                "game_pass_delivery WHERE platform=? ORDER BY created_at DESC, rowid DESC "
+                "LIMIT -1 OFFSET 1000)",
+                (platform,),
+            )
+
+    async def pending_game_pass(self, platform, guild_ids, cutoff):
+        async with self._database.transaction() as db:
+            await db.execute(
+                "DELETE FROM game_pass_delivery WHERE platform=? AND created_at<=?",
+                (platform, _time(cutoff)),
+            )
+            if guild_ids:
+                async with db.execute(
+                    "SELECT product_id,name,created_at FROM game_pass_delivery "
+                    "WHERE platform=? AND guild_id=0",
+                    (platform,),
+                ) as cursor:
+                    waiting = await cursor.fetchall()
+                await db.executemany(
+                    "INSERT OR IGNORE INTO game_pass_delivery VALUES (?,?,?,?,?)",
+                    [
+                        (platform, product_id, guild, name, created)
+                        for product_id, name, created in waiting
+                        for guild in guild_ids
+                    ],
+                )
+                await db.execute(
+                    "DELETE FROM game_pass_delivery WHERE platform=? AND guild_id=0", (platform,)
+                )
+                await db.execute(
+                    "DELETE FROM game_pass_delivery WHERE rowid IN (SELECT rowid FROM "
+                    "game_pass_delivery WHERE platform=? ORDER BY created_at DESC, rowid DESC "
+                    "LIMIT -1 OFFSET 1000)",
+                    (platform,),
+                )
+            async with db.execute(
+                "SELECT guild_id,product_id,name FROM game_pass_delivery WHERE platform=? "
+                "AND guild_id<>0 ORDER BY created_at,rowid",
+                (platform,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+        result = {}
+        for guild, product_id, name in rows:
+            result.setdefault(guild, []).append(GamePassGame(product_id, name))
+        return result
+
+    async def delivered_game_pass(self, platform, guild_id, games):
+        async with self._database.transaction() as db:
+            await db.executemany(
+                "DELETE FROM game_pass_delivery WHERE platform=? AND guild_id=? AND product_id=?",
+                [(platform, guild_id, game.product_id) for game in games],
             )
