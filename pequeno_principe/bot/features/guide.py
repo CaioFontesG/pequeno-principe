@@ -1,4 +1,6 @@
 import logging
+import time
+from collections import OrderedDict
 
 import discord
 from discord import app_commands
@@ -17,16 +19,42 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
     def __init__(self, bot, container):
         self.bot = bot
         self.container = container
+        self.command_ids = OrderedDict()
 
-    def pages(self):
+    async def pages(self, guild):
         date = self.container.clock.now().astimezone(self.container.settings.timezone)
-        return build_guide(self.bot.tree, f"Atualizado em {date:%d/%m/%Y}")
+        ids = await self.fetch_ids(guild)
+        return build_guide(self.bot.tree, f"Atualizado em {date:%d/%m/%Y}", ids)
+
+    async def fetch_ids(self, guild):
+        cached = self.command_ids.get(guild.id)
+        if cached and cached[0] > time.monotonic():
+            self.command_ids.move_to_end(guild.id)
+            return cached[1]
+        ids = {}
+        for target in (None, guild):
+            try:
+                commands = await self.bot.tree.fetch_commands(guild=target)
+            except discord.HTTPException, OSError:
+                continue
+            ids.update(
+                {
+                    c.name: c.id
+                    for c in commands
+                    if c.type == discord.AppCommandType.chat_input and c.id
+                }
+            )
+        self.command_ids[guild.id] = (time.monotonic() + 3600, ids)
+        self.command_ids.move_to_end(guild.id)
+        while len(self.command_ids) > 128:
+            self.command_ids.popitem(last=False)
+        return ids
 
     @app_commands.command(name="previa", description="Veja o guia sem publicá-lo")
     @app_commands.checks.has_permissions(administrator=True)
     async def preview(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        pages = self.pages()
+        pages = await self.pages(interaction.guild)
         items = [index_page(pages), *(e for page in pages for e in page.embeds)]
         group = []
         size = 0
@@ -56,7 +84,7 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
             channel_id = await self.container.guide.publish(
                 interaction.guild_id,
                 self.container.create_guide_transport(interaction.guild),
-                self.pages(),
+                await self.pages(interaction.guild),
             )
         except GuideError as exc:
             await respond(interaction, str(exc))

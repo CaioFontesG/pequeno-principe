@@ -9,7 +9,7 @@ import discord
 import pytest
 
 from pequeno_principe.bot.features.guide import Guide
-from pequeno_principe.bot.guide_content import AREAS, EXAMPLES, build_guide
+from pequeno_principe.bot.guide_content import ESSENTIAL, build_guide, command_text
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.guide import (
@@ -397,24 +397,70 @@ async def test_real_tree(tmp_path, monkeypatch):
         await bot.setup_hook()
         pages = build_guide(bot.tree)
         commands = [c for c in bot.tree.walk_commands() if not hasattr(c, "commands")]
-        assert {c.qualified_name for c in commands} == set(EXAMPLES)
-        for command in commands:
-            names = {p.name for p in command.parameters}
-            required = {p.name for p in command.parameters if p.required}
-            used = set(re.findall(r"(?:^|\s)([a-z][a-z0-9_]*):", EXAMPLES[command.qualified_name]))
-            assert required <= used <= names
+        names = {c.qualified_name for c in commands}
+        assert all(name in names for area in ESSENTIAL.values() for name in area)
+        ids = {name.split()[0]: 123456789012345678 for name in names}
+        mentioned_pages = build_guide(bot.tree, command_ids=ids)
+        occurrences = re.findall(
+            r"</([^:>]+):\d+>",
+            "\n".join(f.value for p in mentioned_pages for e in p.embeds for f in e.fields),
+        )
+        assert sorted(occurrences) == sorted(names)
+        assert all(sum(e.size for e in p.embeds) <= 6000 for p in mentioned_pages)
         assert all(
-            any(c.qualified_name.split()[0] in roots.split() for roots in AREAS.values())
-            for c in commands
+            len(f.value) <= 1024 for p in mentioned_pages for e in p.embeds for f in e.fields
         )
         assert len(pages) == 8
         assert len({p.embeds[0].color for p in pages}) == 8
         assert all(len(p.embeds) <= 10 and sum(e.size for e in p.embeds) <= 6000 for p in pages)
         assert all(len(e.description) <= 4096 for p in pages for e in p.embeds)
-        text = "\n".join(e.description for p in pages for e in p.embeds)
-        assert all(f"**{c.qualified_name}**" in text for c in commands)
+        fields = [f for p in pages for e in p.embeds for f in e.fields]
+        text = "\n".join(f.value for f in fields)
+        assert all(re.search(rf"/{re.escape(c.qualified_name)}(?=\s|$| ·)", text) for c in commands)
+        assert all(len(f.value) <= 1024 for f in fields)
+        assert len([f for f in fields if f.inline]) == 10
     finally:
         await bot.close()
+
+
+def test_mentions_new_commands_and_admin():
+    def command(name, admin=False):
+        return SimpleNamespace(
+            qualified_name=name,
+            description="Descrição própria",
+            parent=None,
+            checks=[],
+            default_permissions=discord.Permissions(manage_guild=True) if admin else None,
+            type=discord.AppCommandType.chat_input,
+        )
+
+    commands = [command("tocar"), command("tocar novo"), command("cache", True)]
+    tree = SimpleNamespace(walk_commands=lambda **kw: [] if kw else commands)
+    page = build_guide(tree, command_ids={"tocar": 123})[0]
+    fields = {f.name: f.value for f in page.embeds[0].fields}
+    assert "</tocar:123>" in fields["⭐ O essencial"]
+    assert "</tocar novo:123> — Descrição própria" in fields["➕ Também tem"]
+    assert fields["🔒 Admin"] == "/cache"
+    assert command_text(command("tocar novo"), {}) == "/tocar novo"
+    context = command("Aplicativo")
+    context.type = discord.AppCommandType.message
+    assert command_text(context, {"Aplicativo": 123}) == "clique direito/segure > Apps > Aplicativo"
+
+
+async def test_command_id_cache_and_fallback():
+    global_command = SimpleNamespace(name="tocar", id=1, type=discord.AppCommandType.chat_input)
+    guild_command = SimpleNamespace(name="tocar", id=2, type=discord.AppCommandType.chat_input)
+    tree = SimpleNamespace(
+        fetch_commands=AsyncMock(side_effect=[[global_command], [guild_command]])
+    )
+    cog = Guide(SimpleNamespace(tree=tree), None)
+    guild = SimpleNamespace(id=42)
+    assert await cog.fetch_ids(guild) == {"tocar": 2}
+    assert await cog.fetch_ids(guild) == {"tocar": 2}
+    assert tree.fetch_commands.await_count == 2
+    cog.command_ids.clear()
+    tree.fetch_commands.side_effect = [OSError(), [guild_command]]
+    assert await cog.fetch_ids(guild) == {"tocar": 2}
 
 
 def test_field_pagination():
@@ -435,7 +481,9 @@ def test_field_pagination():
 
 
 async def test_preview_is_private_and_uses_configured_timezone():
-    tree = SimpleNamespace(walk_commands=lambda **kwargs: [])
+    tree = SimpleNamespace(
+        walk_commands=lambda **kwargs: [], fetch_commands=AsyncMock(return_value=[])
+    )
     container = SimpleNamespace(
         clock=SimpleNamespace(now=lambda: datetime(2025, 1, 1, 1, tzinfo=UTC)),
         settings=SimpleNamespace(timezone=ZoneInfo("America/Fortaleza")),
@@ -443,7 +491,9 @@ async def test_preview_is_private_and_uses_configured_timezone():
     )
     cog = Guide(SimpleNamespace(tree=tree), container)
     interaction = SimpleNamespace(
-        response=SimpleNamespace(defer=AsyncMock()), followup=SimpleNamespace(send=AsyncMock())
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+        guild=SimpleNamespace(id=1),
     )
     await Guide.preview.callback(cog, interaction)
     interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)

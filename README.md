@@ -140,7 +140,7 @@ poetry run ruff format --check .
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 
-A publicação do guia responde de forma efêmera, conserva e atualiza as mensagens anteriores, e limita cada mensagem aos tamanhos aceitos pelo Discord. Publicações simultâneas no mesmo servidor são serializadas; os identificadores são gravados no SQLite sem manter um cache crescente em memória.
+A publicação do guia responde de forma efêmera, conserva e atualiza as mensagens anteriores, e limita cada mensagem aos tamanhos aceitos pelo Discord. O guia reúne os comandos por área, destaca os principais e usa menções clicáveis quando disponíveis; `/guia previa` mostra o mesmo conteúdo de forma privada, sem publicar. Os IDs dos comandos têm cache por servidor limitado e com expiração. Publicações simultâneas no mesmo servidor são serializadas; os identificadores das mensagens são gravados no SQLite.
 
 ## Limitações
 

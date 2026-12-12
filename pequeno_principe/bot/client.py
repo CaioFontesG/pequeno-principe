@@ -54,6 +54,9 @@ class PrinceBot(commands.Bot):
                 lambda: self.tree.sync(guild=guild),
                 force=force,
             )
+            guide = self.get_cog("Guide")
+            if guide:
+                guide.command_ids.pop(guild.id, None)
         except Exception:
             logger.exception("Não foi possível sincronizar os comandos do servidor %s", guild.id)
 

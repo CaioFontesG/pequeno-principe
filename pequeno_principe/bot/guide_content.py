@@ -1,8 +1,8 @@
-"""Editorial notes and examples; the command names and descriptions come from the tree."""
+"""Conteúdo do guia; a árvore é a fonte dos comandos disponíveis."""
 
 import discord
 
-from pequeno_principe.domain.guide import GuideEmbed, GuidePage, paginate
+from pequeno_principe.domain.guide import GuideEmbed, GuideField, GuidePage, paginate
 
 AREAS = {
     "Música": (
@@ -14,131 +14,84 @@ AREAS = {
     "Jogos": "velha duelo trivia forca termo chutar desistir",
     "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
     "Organização": "jogo evento aniversario",
-    "Stats, lembretes e boas-vindas": "stats wrapped lembrar lembretes lembrete",
+    "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
     "Configuração e admin": "configurar guia ping ajuda",
 }
 INTRO = {
     "Música": (
-        "Entre em um canal de voz e use /tocar para começar. Para os botões, fique na mesma call.\n"
-        "⏮ Voltar\n⏯ Pausar ou continuar\n⏭ Pular\n⏹ Parar (com confirmação)\n"
-        "🔁 Alternar repetição\n🔀 Embaralhar\n🔉 Diminuir volume\n🔊 Aumentar volume\n"
-        "📜 Ver fila\n"
-        "♾️ Liga ou desliga o rádio, que sugere músicas depois dos pedidos."
+        "Entre em um canal de voz e peça uma música; para usar o painel, fique no mesmo canal "
+        "que o bot. O rádio sugere músicas quando a fila acaba; o loop tem prioridade."
     ),
     "Economia e apostas": (
-        "Use /daily uma vez por dia; dias seguidos aumentam a recompensa.\n"
-        "Atividade no servidor e vitórias em alguns jogos também rendem moedas.\n"
-        "Crie uma aposta, escolha um lado pelo botão e informe quanto quer apostar.\n"
-        "Quem criou pode fechar, cancelar ou definir o resultado; "
-        "o pote é dividido entre vencedores."
+        "Pegue sua recompensa diária e acompanhe suas moedas. "
+        "Nas apostas, escolha um lado e informe o valor."
     ),
-    "Loja": (
-        "Use /loja para ver preços e /comprar para escolher um item.\n"
-        "Cor e título criam cargos personalizados; escolha a cor em hexadecimal ou o nome.\n"
-        "O apelido escolhido para outra pessoa dura 24 horas. Confirme antes de pagar."
-    ),
+    "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
-        "Na /forca, envie uma letra no canal ou use /chutar; no /termo, chute palavras.\n"
-        "Em /trivia jogar, escolha uma resposta nos botões antes do fim da rodada.\n"
-        "Em /velha, desafie alguém; /duelo é um desafio de sorte com aposta.\n"
-        "Jogos de palavras expiram após 10 minutos sem jogadas; /desistir pede confirmação."
+        "Escolha um jogo para brincar no canal ou desafiar alguém. "
+        "Nos jogos de palavras, use um palpite para continuar."
     ),
     "Diversão": (
-        "Reaja com 📌 a uma mensagem para guardar uma frase no canal de quotes configurado.\n"
-        "Use /quote para rever frases e /sortear ou /votar para decidir com amigos.\n"
-        "Experimente dados, moeda, bola 8 e respostas automáticas."
+        "Compartilhe frases e escolha uma brincadeira para a turma. "
+        "Você também pode criar enquetes e sorteios."
     ),
-    "Organização": (
-        "Use /jogo seguir para acompanhar um jogo e /jogo bora para chamar os seguidores.\n"
-        "Crie eventos com data e hora; participantes escolhem Vou, Talvez ou Não.\n"
-        "Cadastre seu aniversário e consulte a lista ou os próximos aniversários."
-    ),
-    "Stats, lembretes e boas-vindas": (
-        "Use /lembrar com tempos como 10m, 2h30m ou 1d12h (de 1 minuto a 365 dias).\n"
-        "Em /stats veja mensagens e tempo em call por período; /wrapped resume seu ano.\n"
-        "Configure um canal de boas-vindas para receber novos membros."
-    ),
+    "Organização": "Combine eventos, acompanhe jogos e celebre aniversários com a turma.",
+    "Stats e lembretes": "Veja a atividade do servidor ou crie um lembrete para você.",
     "Configuração e admin": (
-        "Comece com /configurar canal para escolher canais de quotes, boas-vindas e anúncios.\n"
-        "Use /configurar ver para conferir as escolhas e /guia publicar para publicar este guia.\n"
-        "Comandos marcados com 🔒 exigem permissões administrativas."
+        "Configure os canais de quotes, boas-vindas e anúncios. "
+        "Aqui você também encontra as opções do guia."
     ),
+    "Outros": "Conheça mais comandos disponíveis no servidor.",
 }
-EXAMPLES = {
-    "aposta criar": "pergunta:Quem ganha? lado_a:Azul lado_b:Verde",
-    "aposta lista": "",
-    "aniversario definir": "dia:15 mes:5",
-    "aniversario remover": "",
-    "aniversario lista": "",
-    "aniversario proximos": "",
-    "configurar canal": "tipo:boas-vindas canal:#geral",
-    "configurar ver": "",
-    "guia publicar": "",
-    "guia previa": "",
-    "velha": "fulano:@amigo",
-    "duelo": "fulano:@amigo valor:10",
-    "daily": "",
-    "saldo": "",
-    "perfil": "",
-    "ranking": "tipo:moedas",
-    "pix": "usuario:@amigo valor:10",
-    "evento criar": "nome:Encontro quando:amanhã 20h",
-    "evento lista": "",
-    "evento cancelar": "evento:1",
-    "quote": "",
-    "quoteremover": "id:1",
-    "sortear": "origem:lista opcoes:azul, verde",
-    "votar": "pergunta:Qual? opcoes:Azul, Verde",
-    "8ball": "pergunta:Vai dar certo?",
-    "dado": "expressao:2d6",
-    "moeda": "",
-    "autoresposta adicionar": "gatilho:olá resposta:Oi!",
-    "autoresposta remover": "gatilho:olá",
-    "autoresposta listar": "",
-    "quemdisse": "",
-    "jogo seguir": "nome:Xadrez",
-    "jogo deixar": "nome:Xadrez",
-    "jogo lista": "",
-    "jogo bora": "nome:Xadrez",
-    "ping": "",
-    "ajuda": "",
-    "tocar": "busca:uma música",
-    "pular": "",
-    "voltar": "",
-    "pausar": "",
-    "continuar": "",
-    "parar": "",
-    "fila": "",
-    "tocando": "",
-    "volume": "valor:50",
-    "loop": "modo:fila",
-    "radio": "modo:ligar",
-    "embaralhar": "",
-    "remover": "posicao:1",
-    "mover": "origem:1 destino:2",
-    "limpar": "",
-    "avancar": "tempo:1:30",
-    "cache": "",
-    "lembrete cancelar": "lembrete:1",
-    "lembrar": "tempo:10m texto:Beber água",
-    "lembretes": "",
-    "comprar cor": "hex:#ffcc00",
-    "comprar titulo": "nome:Príncipe",
-    "comprar apelido": "usuario:@amigo apelido:Estrela",
-    "loja": "",
-    "stats usuario": "",
-    "stats servidor": "",
-    "wrapped": "",
-    "trivia jogar": "",
-    "trivia adicionar": "pergunta:Quanto é 2+2? correta:4 errada1:1 errada2:2 errada3:3",
-    "trivia remover": "pergunta:1",
-    "forca": "",
-    "termo": "",
-    "chutar": "palpite:estrela",
-    "desistir": "",
+ESSENTIAL = {
+    "Música": {
+        "tocar": "Peça uma música ou playlist.",
+        "fila": "Veja as próximas músicas.",
+        "tocando": "Veja a música atual e o painel.",
+        "radio": "Ligue ou desligue sugestões automáticas.",
+    },
+    "Economia e apostas": {
+        "daily": "Pegue moedas todos os dias.",
+        "saldo": "Veja seu saldo.",
+        "pix": "Envie moedas para alguém.",
+        "aposta criar": "Crie uma aposta entre amigos.",
+    },
+    "Loja": {
+        "loja": "Confira os itens e preços.",
+        "comprar cor": "Escolha uma cor para seu cargo. Ex.: `/comprar cor hex:#ffcc00`",
+        "comprar titulo": "Escolha um título para seu cargo.",
+        "comprar apelido": "Escolha um apelido temporário para alguém.",
+    },
+    "Jogos": {
+        "velha": "Desafie alguém para uma partida.",
+        "trivia jogar": "Responda a uma pergunta pelos botões.",
+        "forca": "Comece uma partida de forca.",
+        "termo": "Comece uma partida de palavras.",
+        "chutar": "Dê um palpite no jogo de palavras.",
+    },
+    "Diversão": {
+        "quote": "Veja uma frase guardada.",
+        "sortear": "Sorteie uma pessoa ou opção.",
+        "votar": "Crie uma enquete.",
+        "dado": "Role dados. Ex.: `/dado expressao:2d6`",
+        "quemdisse": "Adivinhe quem escreveu uma mensagem.",
+    },
+    "Organização": {
+        "evento criar": "Marque um evento. Ex.: `/evento criar quando:amanhã 20h`",
+        "evento lista": "Veja os próximos eventos.",
+        "jogo seguir": "Receba chamados para um jogo.",
+        "jogo bora": "Chame quem segue um jogo.",
+        "aniversario definir": "Cadastre um aniversário.",
+    },
+    "Stats e lembretes": {
+        "lembrar": "Crie um lembrete. Ex.: `/lembrar tempo:2h30m`",
+        "lembretes": "Veja seus lembretes.",
+        "stats usuario": "Veja a atividade de uma pessoa.",
+        "stats servidor": "Veja a atividade do servidor.",
+        "wrapped": "Veja sua retrospectiva do ano.",
+    },
+    "Configuração e admin": {},
 }
-
-
 STYLE = {
     "Música": ("🎵 Música", 0x9B59B6),
     "Economia e apostas": ("💰 Economia e apostas", 0xF1C40F),
@@ -146,27 +99,69 @@ STYLE = {
     "Jogos": ("🎮 Jogos", 0xE74C3C),
     "Diversão": ("🎉 Diversão", 0xE91E63),
     "Organização": ("📅 Organização", 0x3498DB),
-    "Stats, lembretes e boas-vindas": ("📊 Stats e lembretes", 0x1ABC9C),
+    "Stats e lembretes": ("📊 Stats e lembretes", 0x1ABC9C),
     "Configuração e admin": ("⚙️ Configuração e admin", 0x607D8B),
     "Outros": ("📌 Outros", 0x95A5A6),
 }
+SUMMARIES = {name: text.split(".")[0] + "." for name, text in INTRO.items()}
+BUTTONS = (
+    ("⏮ Voltar", "Faixa anterior"),
+    ("⏯ Pausar", "Pause ou continue"),
+    ("⏭ Pular", "Próxima faixa"),
+    ("⏹ Parar", "Pare com confirmação"),
+    ("🔁 Loop", "Alterne a repetição"),
+    ("🔀 Embaralhar", "Misture a fila"),
+    ("🔉 Diminuir", "Abaixe o volume"),
+    ("🔊 Aumentar", "Aumente o volume"),
+    ("📜 Fila", "Veja as próximas"),
+    ("♾️ Rádio", "Alterne as sugestões"),
+)
 
-SUMMARIES = {
-    "Música": "Ouça músicas com a galera.",
-    "Economia e apostas": "Ganhe moedas e participe de apostas.",
-    "Loja": "Troque moedas por itens.",
-    "Jogos": "Desafie amigos e teste seus conhecimentos.",
-    "Diversão": "Compartilhe frases e brinque no servidor.",
-    "Organização": "Combine eventos e acompanhe aniversários.",
-    "Stats, lembretes e boas-vindas": "Veja atividades e crie lembretes.",
-    "Configuração e admin": "Ajuste os canais e o guia.",
-    "Outros": "Explore mais comandos.",
-}
+
+def is_admin(command):
+    current = command
+    while current is not None:
+        permissions = getattr(current, "default_permissions", None)
+        if permissions and permissions.value:
+            return True
+        if any(
+            "has_permissions.<locals>.predicate" in getattr(check, "__qualname__", "")
+            for check in getattr(current, "checks", ())
+        ):
+            return True
+        current = getattr(current, "parent", None)
+    return False
 
 
-def build_guide(tree, footer=""):
-    lines = {name: [INTRO[name], ""] for name in AREAS}
-    lines["Outros"] = []
+def command_text(command, ids):
+    name = command.qualified_name
+    if (
+        getattr(command, "type", discord.AppCommandType.chat_input)
+        != discord.AppCommandType.chat_input
+    ):
+        return f"clique direito/segure > Apps > {name}"
+    identifier = ids.get(name.split()[0])
+    return f"</{name}:{identifier}>" if identifier else f"/{name}"
+
+
+def compact_fields(name, entries):
+    """Break compact lists at command boundaries for Discord's field limit."""
+    fields, line = [], ""
+    for entry in entries:
+        candidate = f"{line} · {entry}" if line else entry
+        if len(candidate) > 1024:
+            fields.append(GuideField(name if not fields else name + " (continuação)", line))
+            line = entry
+        else:
+            line = candidate
+    if line:
+        fields.append(GuideField(name if not fields else name + " (continuação)", line))
+    return fields
+
+
+def build_guide(tree, footer="", command_ids=None):
+    ids = command_ids or {}
+    areas = {name: [] for name in (*AREAS, "Outros")}
     commands = [
         *tree.walk_commands(),
         *tree.walk_commands(type=discord.AppCommandType.user),
@@ -175,39 +170,46 @@ def build_guide(tree, footer=""):
     for command in commands:
         if hasattr(command, "commands"):
             continue
-        name = command.qualified_name
-        root = name.split()[0]
+        root = command.qualified_name.split()[0]
         area = next((key for key, names in AREAS.items() if root in names.split()), "Outros")
-        example = EXAMPLES.get(name)
-        if example is None:
-            example = " ".join(
-                f"{p.name}:valor" for p in getattr(command, "parameters", []) if p.required
-            )
-        if getattr(command, "type", None) and command.type.name != "chat_input":
-            usage = f"clique direito/segure > Apps > {name}"
-        else:
-            usage = "/" + name + (" " + example if example else "")
-        parent = getattr(command, "parent", None)
-        permissions = getattr(command, "default_permissions", None) or getattr(
-            parent, "default_permissions", None
-        )
-        admin = (
-            " 🔒 Admin"
-            if (permissions and permissions.value)
-            or name in {"autoresposta adicionar", "autoresposta remover"}
-            else ""
-        )
-        description = getattr(command, "description", "Abra o menu de aplicativos")
-        lines[area].append(f"**{name}**{admin}: {description} — ex.: `{usage}`")
-    return paginate(
-        [
+        areas[area].append(command)
+    pages = []
+    for area, commands in areas.items():
+        if not commands:
+            continue
+        curated = ESSENTIAL.get(area, {})
+        essential, other, admin = [], [], []
+        for command in commands:
+            name = command.qualified_name
+            mention = command_text(command, ids)
+            if is_admin(command):
+                admin.append(mention)
+            elif name in curated:
+                essential.append(f"{mention} — {curated[name]}")
+            else:
+                other.append(
+                    (mention, getattr(command, "description", "Abra o menu de aplicativos"))
+                )
+        fields = []
+        if essential:
+            fields.append(GuideField("⭐ O essencial", "\n".join(essential)))
+        if other:
+            entries = [
+                f"{mention} — {description}" if len(other) <= 2 else mention
+                for mention, description in other
+            ]
+            fields.extend(compact_fields("➕ Também tem", entries))
+        if area == "Música":
+            fields.extend(GuideField(name, value, True) for name, value in BUTTONS)
+        if admin:
+            fields.extend(compact_fields("🔒 Admin", admin))
+        title, color = STYLE[area]
+        pages.append(
             GuidePage(
                 area,
-                STYLE[area][0],
-                [GuideEmbed(STYLE[area][0], "\n".join(content), STYLE[area][1], footer=footer)],
+                title,
+                [GuideEmbed(title, INTRO[area], color, tuple(fields), footer)],
                 SUMMARIES[area],
             )
-            for area, content in lines.items()
-            if content
-        ]
-    )
+        )
+    return paginate(pages)
