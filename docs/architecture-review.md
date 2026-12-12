@@ -24,7 +24,7 @@ Não é necessário reorganizar pastas.
 
 | # | Achado | Evidência | Correção proposta | Situação |
 |---|---|---|---|---|
-| 2 | Lembrete de evento é marcado como enviado antes do envio; falha no Discord perde o aviso de parte ou de todos os inscritos. | `bot/features/events.py:149`; `infra/events.py:108` | Registrar a entrega por lote e retomar o que faltar. | Pendente (muda comportamento). |
+| 2 | Lembrete de evento é marcado como enviado antes do envio; falha no Discord perde o aviso de parte ou de todos os inscritos. | `bot/features/events.py:149`; `infra/events.py:108` | Registrar a entrega por lote e retomar o que faltar. | Resolvido: lotes persistidos e retentativas até o início do evento. |
 | 3 | Game Pass: se um servidor recebe e outro falha, o jogo fica visto para todos; sem canal nenhum, também. | `bot/achievement_publisher.py:107`; `services/game_pass_digest.py:27` | Registrar entrega por servidor. | Pendente (muda comportamento, exige migração). |
 | 4 | O guia dependia da ordem de carga dos cogs, com caso especial para TFT no carregador. | `bot/client.py`; `bot/guide_content.py` | Ordem definida pelo próprio guia. | **Resolvido** (`055f153`). |
 | 5 | Cogs e publicador acessam `service.repository` (eventos, apostas, aniversários, economia; boas-vindas lê o repositório do guia). | `bot/features/events.py:53,111`; `bot/auto_betting_publisher.py:15,26`; `bot/features/betting.py:166,201,231`; `bot/features/reminders.py:119` | Operações específicas nos serviços. | Pendente (muda interfaces usadas em vários cogs). |

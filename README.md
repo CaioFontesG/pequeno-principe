@@ -169,6 +169,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Lembretes de eventos registram os destinatários em lotes de até 50 pessoas e retomam os lotes pendentes após falhas temporárias, com espera de um minuto. O agendador atende outros vencimentos entre lotes e encerra as tentativas quando o evento começa; canais removidos ou sem permissão não geram novas tentativas.
+
 O Clash é consultado diariamente com a chave LoL para torneios nos próximos sete dias; avisos no canal de conquistas mostram inscritos vinculados, não geram menções e são registrados por torneio e servidor.
 
 - O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings, e cobre desde as 21h do domingo anterior até o horário do envio (exclusivo); na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.

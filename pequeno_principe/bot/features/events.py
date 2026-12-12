@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import logging
 import re
+from datetime import timedelta
 
 import discord
 from discord import app_commands
@@ -149,19 +150,24 @@ class Events(
     async def run_due(self):
         now = self.service.clock.now()
         for event in await self.service.repository.due(now):
-            if event.starts_at <= now:
+            if event.starts_at <= self.service.clock.now():
                 await self.update_message(event, "O evento começou!")
                 await self.service.repository.close(event.guild_id, event.id)
-            elif await self.service.repository.mark_reminded(event.guild_id, event.id):
-                users = (await self.service.repository.responses(event.guild_id, event.id))["vou"]
-                if users:
-                    try:
+            else:
+                batches = await self.service.repository.reminder_batches(event.guild_id, event.id)
+                try:
+                    if batches:
                         channel = self.bot.get_channel(
                             event.channel_id
                         ) or await self.bot.fetch_channel(event.channel_id)
-                        # Discord limits message content and explicit mention lists.
-                        for start in range(0, len(users), 50):
-                            batch = users[start : start + 50]
+                        for number, batch in batches[:1]:
+                            current = await self.service.repository.get(event.guild_id, event.id)
+                            if (
+                                not current
+                                or current.closed
+                                or self.service.clock.now() >= event.starts_at
+                            ):
+                                break
                             await channel.send(
                                 " ".join(f"<@{uid}>" for uid in batch),
                                 embed=embed(
@@ -175,10 +181,18 @@ class Events(
                                     replied_user=False,
                                 ),
                             )
-                    except discord.HTTPException:
-                        logger.exception(
-                            "Não foi possível enviar o lembrete do evento %s", event.id
-                        )
+                            await self.service.repository.mark_batch_delivered(
+                                event.guild_id, event.id, number
+                            )
+                    await self.service.repository.mark_reminded(event.guild_id, event.id)
+                except (discord.HTTPException, OSError) as error:
+                    logger.exception("Não foi possível enviar o lembrete do evento %s", event.id)
+                    await self.service.repository.defer_reminder(
+                        event.guild_id,
+                        event.id,
+                        self.service.clock.now() + timedelta(seconds=60),
+                        abandoned=isinstance(error, (discord.Forbidden, discord.NotFound)),
+                    )
 
     @app_commands.command(name="criar", description="Crie um evento para o servidor")
     async def create(
