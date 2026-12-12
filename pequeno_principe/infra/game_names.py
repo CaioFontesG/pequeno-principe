@@ -10,6 +10,7 @@ import aiohttp
 
 class CommunityDragonNames:
     URL = "https://raw.communitydragon.org/latest/cdragon/tft/pt_br.json"
+    CHAMPION_URL = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/pt_br/v1/champion-summary.json"
 
     def __init__(self, cache_dir: Path, *, session=None, ttl=86400, max_entries=10000):
         self.path = cache_dir / "tft-names-pt-br.json"
@@ -19,6 +20,9 @@ class CommunityDragonNames:
         self._names = None
         self._expires = 0.0
         self._lock = asyncio.Semaphore(1)
+        self._champion_names = None
+        self._champion_expires = 0.0
+        self._champion_lock = asyncio.Semaphore(1)
 
     @staticmethod
     def _parse(data, limit):
@@ -33,9 +37,11 @@ class CommunityDragonNames:
                         names[(kind, identifier.casefold())] = name
         return names
 
-    async def _download(self):
+    async def _download(self, url=None):
         async def fetch(session):
-            async with session.get(self.URL, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            async with session.get(
+                url or self.URL, timeout=aiohttp.ClientTimeout(total=10)
+            ) as response:
                 response.raise_for_status()
                 return await response.json()
 
@@ -57,6 +63,8 @@ class CommunityDragonNames:
         self.path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     async def resolve(self, kind: str, identifier: str) -> str:
+        if kind == "champion":
+            return await self._resolve_champion(str(identifier))
         async with self._lock:
             if self._names is None or time.monotonic() >= self._expires:
                 data = await asyncio.to_thread(self._read)
@@ -74,3 +82,42 @@ class CommunityDragonNames:
                 self._names.get((kind, identifier.casefold()))
                 or re.sub(r"[_-]+", " ", identifier).strip()
             )
+
+    async def _resolve_champion(self, identifier):
+        async with self._champion_lock:
+            if self._champion_names is None or time.monotonic() >= self._champion_expires:
+                path = self.path.with_name("lol-champions-pt-br.json")
+
+                def read():
+                    try:
+                        if time.time() - path.stat().st_mtime < self.ttl:
+                            return json.loads(path.read_text(encoding="utf-8"))
+                    except OSError, ValueError:
+                        pass
+                    return None
+
+                data = await asyncio.to_thread(read)
+                if data is None:
+                    try:
+                        data = await self._download(self.CHAMPION_URL)
+                    except aiohttp.ClientError, TimeoutError, ValueError:
+                        data = []
+                    else:
+
+                        def write():
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+                        with suppress(OSError):
+                            await asyncio.to_thread(write)
+                names = {}
+                for item in data[: self.max_entries] if isinstance(data, list) else []:
+                    if item.get("name") and item.get("id", -1) >= 0:
+                        for key in (str(item["id"]), item.get("alias", "")):
+                            if key:
+                                names[key.casefold()] = item["name"]
+                self._champion_names = names
+                self._champion_expires = time.monotonic() + (
+                    self.ttl if names else min(self.ttl, 60)
+                )
+            return self._champion_names.get(identifier.casefold(), identifier)

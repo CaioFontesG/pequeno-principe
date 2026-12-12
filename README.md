@@ -173,6 +173,12 @@ O perfil reutiliza os elos persistidos e mantém resultados por 60 segundos, com
 entradas. Os nomes localizados usam dados estáticos do CommunityDragon, cache no diretório de
 dados e memória limitada; quando indisponíveis, apresentam o identificador formatado.
 
+Os presenters definem os anúncios de cada jogo; o publicador compartilha a deduplicação,
+os limites de embeds e o envio sem menções. No LoL, partidas do ciclo são agrupadas,
+inclusive partidas compartilhadas com MVP do grupo. Promoções, multikills, desafios e
+maestrias aparecem em conquistas; a zoeira leve respeita a opção de cada jogador. Nomes
+de campeões usam o cache CommunityDragon em português e, se indisponíveis, o identificador.
+
 ### Integração TFT e privacidade
 
 Para obter uma Personal API Key, entre no [Riot Developer Portal](https://developer.riotgames.com/),

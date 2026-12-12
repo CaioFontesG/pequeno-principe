@@ -31,6 +31,7 @@ class PrinceBot(commands.Bot):
         self._ready_synced = False
         self._music_cleanup_task = None
         self._game_poller_task = None
+        self._lol_poller_task = None
         self.tree.on_error = self.on_tree_error
 
     async def setup_hook(self):
@@ -43,6 +44,12 @@ class PrinceBot(commands.Bot):
             await importlib.import_module(feature.name).setup(self, self.container)
         if self.container.game_poller:
             self._game_poller_task = asyncio.create_task(self._run_game_poller())
+        if getattr(self.container, "lol_poller", None):
+            self._lol_poller_task = asyncio.create_task(self._run_lol_poller())
+
+    async def _run_lol_poller(self):
+        await self.wait_until_ready()
+        await self.container.lol_poller.run()
 
     async def _run_game_poller(self):
         await self.wait_until_ready()
@@ -93,6 +100,10 @@ class PrinceBot(commands.Bot):
 
     async def close(self):
         try:
+            if self._lol_poller_task:
+                self._lol_poller_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._lol_poller_task
             if self._game_poller_task:
                 self._game_poller_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

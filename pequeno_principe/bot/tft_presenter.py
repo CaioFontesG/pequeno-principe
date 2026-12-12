@@ -1,5 +1,7 @@
 import discord
 
+from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
 
 
@@ -9,6 +11,38 @@ class TftPresenter:
 
     def __init__(self, names):
         self.names = names
+
+    async def publications(self, batch):
+        for promotion in batch.promotions:
+            rank = promotion.after
+            division = getattr(rank, "division", None) or ""
+            name = discord.utils.escape_markdown(promotion.link.name)[:100]
+            title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
+            yield Publication(
+                "achievements",
+                (promotion_delivery_key(promotion),),
+                title,
+                f"**{name}** chegou a **{rank.tier.value} {division}**!",
+            )
+        for match in batch.matches:
+            winners = [result for result in match.results if result.placement == 1]
+            if winners:
+                lines = [await self.winner(result) for result in winners]
+                yield Publication(
+                    "achievements",
+                    ("win:" + match_delivery_key(match),),
+                    "🏆 Primeiro lugar!",
+                    "\n\n".join(lines),
+                )
+        for match in batch.matches:
+            lines = [self.result_line(result) for result in match.results]
+            yield Publication(
+                self.channel_key,
+                (match_delivery_key(match),),
+                self.match_name(match),
+                "\n".join(lines),
+                True,
+            )
 
     def match_name(self, match):
         labels = {

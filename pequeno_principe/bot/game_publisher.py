@@ -1,7 +1,17 @@
+from dataclasses import dataclass
+
 import discord
 
 from pequeno_principe.bot.responses import embed
-from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
+
+
+@dataclass(frozen=True)
+class Publication:
+    channel: str
+    keys: tuple[str, ...]
+    title: str
+    value: str
+    grouped: bool = False
 
 
 class DiscordGamePublisher:
@@ -19,61 +29,70 @@ class DiscordGamePublisher:
             await self.repository.mark_delivered(guild_id, game, key)
 
     async def publish(self, guild_id, game, batch):
-        achievements = await self.channel(guild_id, "achievements")
-        matches_channel = await self.channel(guild_id, self.presenter.channel_key)
-        if achievements:
-            for promotion in batch.promotions:
-                key = promotion_delivery_key(promotion)
-                if await self.repository.was_delivered(guild_id, game, key):
-                    continue
-                rank = promotion.after
-                division = getattr(rank, "division", None) or ""
-                name = discord.utils.escape_markdown(promotion.link.name)[:100]
-                title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
-                await self.send(
-                    achievements,
-                    guild_id,
-                    game,
-                    [key],
-                    embed(f"**{name}** chegou a **{rank.tier.value} {division}**!", title=title),
-                )
-            for match in batch.matches:
-                winners = [result for result in match.results if result.placement == 1]
-                key = "win:" + match_delivery_key(match)
-                if not winners or await self.repository.was_delivered(guild_id, game, key):
-                    continue
-                lines = [await self.presenter.winner(result) for result in winners]
-                await self.send(
-                    achievements,
-                    guild_id,
-                    game,
-                    [key],
-                    embed("\n\n".join(lines)[:4000], title="🏆 Primeiro lugar!"),
-                )
-        if matches_channel:
-            fields, keys = [], []
+        channels = {}
+        fields, keys = [], []
+        group_channel = None
 
-            async def flush():
-                if fields:
-                    message = embed("", title=self.presenter.matches_title)
-                    for name, value in fields:
-                        message.add_field(name=name, value=value, inline=False)
-                    await self.send(matches_channel, guild_id, game, keys, message)
-                    fields.clear()
-                    keys.clear()
+        async def flush():
+            if fields:
+                message = embed("", title=self.presenter.matches_title)
+                for name, value in fields:
+                    message.add_field(name=name, value=value, inline=False)
+                await self.send(group_channel, guild_id, game, keys, message)
+                fields.clear()
+                keys.clear()
 
-            for match in batch.matches:
-                key = match_delivery_key(match)
-                if await self.repository.was_delivered(guild_id, game, key):
-                    continue
-                lines = [self.presenter.result_line(result) for result in match.results]
-                value = "\n".join(lines)[:1024] or "Sem resultados"
-                name = self.presenter.match_name(match)
+        async for post in self.presenter.publications(batch):
+            if post.channel not in channels:
+                channels[post.channel] = await self.channel(guild_id, post.channel)
+            channel = channels[post.channel]
+            if not channel:
+                continue
+            # Presenters produce independently deduplicated posts.
+            remaining = [
+                key
+                for key in post.keys
+                if not await self.repository.was_delivered(guild_id, game, key)
+            ]
+            if not remaining:
+                continue
+            if post.grouped:
+                name = post.title[:256]
+                chunks = []
+                value = ""
+                for line in (post.value or "Sem resultados").splitlines():
+                    while len(line) > 1024:
+                        if value:
+                            chunks.append(value)
+                            value = ""
+                        chunks.append(line[:1024])
+                        line = line[1024:]
+                    if value and len(value) + len(line) + 1 > 1024:
+                        chunks.append(value)
+                        value = ""
+                    value = f"{value}\n{line}" if value else line
+                if value:
+                    chunks.append(value)
+                new_fields = [
+                    (name if i == 0 else f"{name[:240]} (continuação)", chunk)
+                    for i, chunk in enumerate(chunks)
+                ]
                 if fields and (
-                    len(fields) >= 20
-                    or sum(len(n) + len(v) for n, v in fields) + len(name) + len(value) > 5500
+                    channel != group_channel
+                    or len(fields) + len(new_fields) > 20
+                    or sum(len(n) + len(v) for n, v in fields + new_fields) > 5500
                 ):
                     await flush()
-                fields.append((name, value))
-                keys.append(key)
-            await flush()
+                group_channel = channel
+                fields.extend(new_fields)
+                keys.extend(remaining)
+            else:
+                await flush()
+                await self.send(
+                    channel,
+                    guild_id,
+                    game,
+                    remaining,
+                    embed(post.value[:4000], title=post.title[:256]),
+                )
+        await flush()

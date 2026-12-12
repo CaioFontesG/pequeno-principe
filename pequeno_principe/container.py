@@ -1,5 +1,6 @@
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
+from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.config import Settings
@@ -46,7 +47,7 @@ from pequeno_principe.services.economy import EconomyService
 from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
-from pequeno_principe.services.game_events import SnapshotEventEngine
+from pequeno_principe.services.game_events import LolMatchSummarizer, SnapshotEventEngine
 from pequeno_principe.services.game_following import GameFollowingService
 from pequeno_principe.services.game_poller import GamePoller
 from pequeno_principe.services.game_profile import GameProfileService
@@ -57,6 +58,7 @@ from pequeno_principe.services.game_stats import (
 )
 from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
+from pequeno_principe.services.lol_collectors import ChallengeCollector, MasteryCollector
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
@@ -179,6 +181,22 @@ class Container:
             )
         else:
             self.game_poller = None
+        if self.lol_source:
+            queues = (Queue.RANKED_SOLO_5x5, Queue.RANKED_FLEX_SR)
+            self.lol_poller = GamePoller(
+                "lol",
+                queues,
+                self.lol_source,
+                self.lol_source,
+                self.game_stats_repository,
+                SnapshotEventEngine("lol", queues, LolMatchSummarizer()),
+                DiscordGamePublisher(
+                    bot, self.game_stats_repository, LolPresenter(self.game_names)
+                ),
+                collectors=(ChallengeCollector(self.lol_source), MasteryCollector(self.lol_source)),
+            )
+        else:
+            self.lol_poller = None
         self.shop = ShopService(
             SQLiteShopRepository(self.database),
             self.wallet,
