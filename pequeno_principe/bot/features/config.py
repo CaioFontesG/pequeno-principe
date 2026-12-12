@@ -20,6 +20,7 @@ class Config(
     @app_commands.describe(
         conquistas="Opcional — deixe vazio para eu criar o canal",
         tft="Opcional — deixe vazio para eu criar o canal",
+        lol="Opcional — deixe vazio para eu criar o canal",
     )
     @app_commands.checks.has_permissions(administrator=True)
     async def games(
@@ -27,6 +28,7 @@ class Config(
         interaction: discord.Interaction,
         conquistas: discord.TextChannel | None = None,
         tft: discord.TextChannel | None = None,
+        lol: discord.TextChannel | None = None,
     ):
         await interaction.response.defer(ephemeral=True, thinking=True)
         if not self.container.game_channel_specs:
@@ -41,7 +43,7 @@ class Config(
                 category = await guild.create_category("🎮 Jogos")
                 category_status = "criada"
             channels = []
-            supplied_channels = {"conquistas": conquistas, "tft": tft}
+            supplied_channels = {"conquistas": conquistas, "tft": tft, "lol": lol}
             for key, parameter, name in self.container.game_channel_specs:
                 channel = supplied_channels.get(parameter)
                 status = "você escolheu" if channel is not None else "já existia (reaproveitado)"

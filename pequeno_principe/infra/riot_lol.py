@@ -45,7 +45,12 @@ class RiotApiLolProvider(RiotSource):
             data = await self._request(region, f"{path}?queue={queue}")
             if isinstance(data, list):
                 ids.extend(item for item in data if isinstance(item, str))
-        return list(dict.fromkeys(ids))
+
+        def order(match_id):
+            suffix = match_id.rpartition("_")[2]
+            return int(suffix) if suffix.isdecimal() else -1
+
+        return sorted(dict.fromkeys(ids), key=order, reverse=True)[:5]
 
     async def match(self, match_id, platform="br1"):
         data = await self._request(

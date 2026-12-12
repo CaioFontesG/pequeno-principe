@@ -196,7 +196,7 @@ dados associados daquele servidor e interrompe o acompanhamento; mensagens já p
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
-Comandos de jogos: `/configurar jogos [conquistas] [tft]`,
+Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`.
 

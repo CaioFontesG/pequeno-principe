@@ -6,6 +6,27 @@ class SQLiteGameStats:
     def __init__(self, database: Database):
         self.database = database
 
+    async def get_collector_snapshot(self, link: GameLink, collector: str) -> str | None:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT snapshot FROM game_collector_snapshots WHERE guild_id=? AND user_id=? "
+                "AND game=? AND collector=?",
+                (link.guild_id, link.user_id, link.game, collector),
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return row[0] if row else None
+
+    async def save_collector_snapshot(self, link: GameLink, collector: str, snapshot: str) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO game_collector_snapshots VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(guild_id,user_id,game,collector) DO UPDATE SET "
+                "snapshot=excluded.snapshot",
+                (link.guild_id, link.user_id, link.game, collector, snapshot),
+            )
+
     async def save_link(self, link: GameLink) -> None:
         async with self.database.transaction() as db:
             async with db.execute(

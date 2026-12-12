@@ -1,6 +1,17 @@
 from dataclasses import dataclass
 
-from pequeno_principe.domain.game_stats import GameLink, Match, Queue, Rank, RatedRank, Trait, Unit
+from pequeno_principe.domain.game_stats import (
+    Achievement,
+    GameLink,
+    LolParticipant,
+    Mastery,
+    Match,
+    Queue,
+    Rank,
+    RatedRank,
+    Trait,
+    Unit,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,18 +34,45 @@ class MatchResult:
 
 
 @dataclass(frozen=True, slots=True)
+class LolMatchResult:
+    link: GameLink
+    participant: LolParticipant
+    points_change: int | None
+
+    @property
+    def cs_per_minute(self) -> float:
+        if not self.participant.duration:
+            return 0.0
+        return self.participant.cs * 60 / self.participant.duration
+
+
+@dataclass(frozen=True, slots=True)
 class RankedMatchEvent:
     game: str
     guild_id: int
     queue: Queue
     match_id: str
-    results: tuple[MatchResult, ...]
+    results: tuple[MatchResult | LolMatchResult, ...]
+
+    @property
+    def group_mvp(self) -> LolMatchResult | None:
+        results = [result for result in self.results if isinstance(result, LolMatchResult)]
+        return max(
+            results,
+            key=lambda r: (
+                (r.participant.kills + r.participant.assists) / max(r.participant.deaths, 1),
+                r.participant.damage,
+            ),
+            default=None,
+        )
 
 
 @dataclass(frozen=True, slots=True)
 class EventBatch:
     promotions: tuple[Promotion, ...]
     matches: tuple[RankedMatchEvent, ...]
+    achievements: tuple[tuple[GameLink, tuple[Achievement, ...]], ...] = ()
+    masteries: tuple[tuple[GameLink, tuple[Mastery, ...]], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

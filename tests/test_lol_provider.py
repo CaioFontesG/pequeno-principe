@@ -121,6 +121,18 @@ async def test_routes_cache_and_independent_limiters():
     assert sum("/challenges/config" in url for url in session.urls) == 1
 
 
+async def test_match_ids_merge_queues_before_sorting_and_limiting():
+    source = RiotApiLolProvider("test", session=Session())
+
+    async def request(region, path):
+        if path.endswith("queue=420"):
+            return ["BR1_100", "BR1_90", "BR1_80", "BR1_70"]
+        return ["BR1_110", "BR1_95", "BR1_85", "BR1_80"]
+
+    source._request = request
+    assert await source.match_ids("p") == ["BR1_110", "BR1_100", "BR1_95", "BR1_90", "BR1_85"]
+
+
 def test_mapping_and_queue_isolation():
     match = map_match(
         {

@@ -2,20 +2,44 @@ from collections import defaultdict
 
 from pequeno_principe.domain.game_events import (
     EventBatch,
+    LolMatchResult,
     MatchResult,
     Promotion,
     RankedMatchEvent,
     SnapshotDiff,
 )
-from pequeno_principe.domain.game_stats import Participant, Rank, RatedRank, Tier
+from pequeno_principe.domain.game_stats import LolParticipant, Participant, Rank, RatedRank, Tier
+
+
+class TftMatchSummarizer:
+    def summarize(self, link, participant, delta):
+        if not isinstance(participant, Participant) or participant.placement is None:
+            return None
+        traits = tuple(sorted(participant.traits, key=lambda t: (-t.tier, -t.units, t.name)))
+        return MatchResult(
+            link,
+            participant.placement,
+            participant.level,
+            traits,
+            tuple(unit for unit in participant.units if unit.stars == 3),
+            delta,
+        )
+
+
+class LolMatchSummarizer:
+    def summarize(self, link, participant, delta):
+        if not isinstance(participant, LolParticipant):
+            return None
+        return LolMatchResult(link, participant, delta)
 
 
 class SnapshotEventEngine:
     """Build one batch for a game from already fetched snapshot differences."""
 
-    def __init__(self, game, queues):
+    def __init__(self, game, queues, summarizer=None):
         self.game = game
         self.queues = frozenset(queues)
+        self.summarizer = summarizer or TftMatchSummarizer()
 
     def diff(self, snapshots: tuple[SnapshotDiff, ...]) -> EventBatch:
         promotions = []
@@ -45,8 +69,6 @@ class SnapshotEventEngine:
                 participant = next(
                     (p for p in match.participants if p.puuid == snapshot.link.puuid), None
                 )
-                if not isinstance(participant, Participant) or participant.placement is None:
-                    continue
                 delta = None
                 before = snapshot.previous_ranks.get(match.queue)
                 after = snapshot.current_ranks.get(match.queue)
@@ -59,19 +81,10 @@ class SnapshotEventEngine:
                     and before.division == after.division
                 ):
                     delta = after.points - before.points
-                traits = tuple(
-                    sorted(participant.traits, key=lambda t: (-t.tier, -t.units, t.name))
-                )
-                grouped[(snapshot.link.guild_id, match.queue, match.id)].append(
-                    MatchResult(
-                        snapshot.link,
-                        participant.placement,
-                        participant.level,
-                        traits,
-                        tuple(unit for unit in participant.units if unit.stars == 3),
-                        delta,
-                    )
-                )
+                result = self.summarizer.summarize(snapshot.link, participant, delta)
+                if result is None:
+                    continue
+                grouped[(snapshot.link.guild_id, match.queue, match.id)].append(result)
         matches = tuple(
             RankedMatchEvent(self.game, guild, queue, match_id, tuple(results))
             for (guild, queue, match_id), results in grouped.items()

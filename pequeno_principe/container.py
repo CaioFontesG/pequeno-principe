@@ -80,7 +80,11 @@ class Container:
         self.lol_source = (
             RiotApiLolProvider(settings.riot_lol_api_key) if settings.riot_lol_api_key else None
         )
-        enabled_games = (("tft", "tft", "♟️・tft"),) if self.tft_source else ()
+        enabled_games = ()
+        if self.tft_source:
+            enabled_games += (("tft", "tft", "♟️・tft"),)
+        if self.lol_source:
+            enabled_games += (("lol", "lol", "⚔️・lol"),)
         self.game_channel_specs = (
             (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
             if enabled_games

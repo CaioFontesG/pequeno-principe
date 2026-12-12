@@ -1,0 +1,64 @@
+import json
+from dataclasses import asdict
+
+
+class ChallengeCollector:
+    name = "challenges"
+    batch_field = "achievements"
+    levels = (
+        "IRON",
+        "BRONZE",
+        "SILVER",
+        "GOLD",
+        "PLATINUM",
+        "EMERALD",
+        "DIAMOND",
+        "MASTER",
+        "GRANDMASTER",
+        "CHALLENGER",
+    )
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    async def collect(self, link, previous):
+        current = await self.provider.achievements(link.puuid, link.platform)
+        old = {item["id"]: item for item in json.loads(previous)} if previous is not None else {}
+        changes = []
+        for item in current:
+            prior = old.get(item.id)
+            if previous is None:
+                continue
+            level = self.levels.index(item.level) if item.level in self.levels else -1
+            old_level = (
+                self.levels.index(prior["level"]) if prior and prior["level"] in self.levels else -1
+            )
+            if (level >= self.levels.index("PLATINUM") and level > old_level) or (
+                item.title and (not prior or item.title != prior["title"])
+            ):
+                changes.append(item)
+        return tuple(changes), json.dumps([asdict(item) for item in current])
+
+
+class MasteryCollector:
+    name = "masteries"
+    batch_field = "masteries"
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    async def collect(self, link, previous):
+        current = await self.provider.masteries(link.puuid, link.platform)
+        old = (
+            {item["champion"]: item["level"] for item in json.loads(previous)}
+            if previous is not None
+            else {}
+        )
+        changes = tuple(
+            item
+            for item in current
+            if previous is not None
+            and item.level >= 10
+            and item.level // 5 > max(old.get(item.champion, 0), 5) // 5
+        )
+        return changes, json.dumps([asdict(item) for item in current])

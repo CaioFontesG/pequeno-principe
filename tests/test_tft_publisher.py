@@ -133,20 +133,26 @@ async def test_config_games_is_idempotent():
         response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
         followup=SimpleNamespace(send=AsyncMock()),
     )
-    specs = (("achievements", "conquistas", "🏆・conquistas"), ("tft", "tft", "♟️・tft"))
+    specs = (
+        ("achievements", "conquistas", "🏆・conquistas"),
+        ("tft", "tft", "♟️・tft"),
+        ("lol", "lol", "⚔️・lol"),
+    )
     cog = Config(SimpleNamespace(game_channels=repo, game_channel_specs=specs))
     await cog.games.callback(cog, interaction)
     first = interaction.followup.send.await_args.kwargs["embed"].description
     assert "Categoria 🎮 Jogos: reaproveitada" in first
-    assert "<#1>: criado" in first and "<#2>: criado" in first
+    assert all(f"<#{channel_id}>: criado" in first for channel_id in (1, 2, 3))
     await cog.games.callback(cog, interaction)
     second = interaction.followup.send.await_args.kwargs["embed"].description
-    assert second.count("já existia (reaproveitado)") == 2
-    assert guild.create_text_channel.await_count == 2
+    assert second.count("já existia (reaproveitado)") == 3
+    assert guild.create_text_channel.await_count == 3
 
     await cog.games.callback(cog, interaction, conquistas=channels[2])
     chosen = interaction.followup.send.await_args.kwargs["embed"].description
     assert "<#2>: você escolheu" in chosen
+    await cog.games.callback(cog, interaction, lol=channels[2])
+    assert "<#2>: você escolheu" in interaction.followup.send.await_args.kwargs["embed"].description
 
 
 async def test_config_games_without_integrations_creates_nothing():

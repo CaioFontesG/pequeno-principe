@@ -2,6 +2,7 @@ import asyncio
 import logging
 import random
 from collections import Counter, defaultdict
+from dataclasses import replace
 
 from pequeno_principe.domain.game_events import SnapshotDiff
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
@@ -20,6 +21,7 @@ class GamePoller:
         engine,
         publisher,
         *,
+        collectors=(),
         sleep=asyncio.sleep,
         jitter=random.uniform,
     ):
@@ -30,6 +32,7 @@ class GamePoller:
         self.repository = repository
         self.engine = engine
         self.publisher = publisher
+        self.collectors = tuple(collectors)
         self.sleep = sleep
         self.jitter = jitter
 
@@ -39,8 +42,28 @@ class GamePoller:
             guilds[link.guild_id].append(link)
         cache = {}
         for guild, links in guilds.items():
-            diffs, pending = [], []
+            diffs, pending, collected, collector_pending = [], [], defaultdict(list), []
             for link in links:
+                for collector in self.collectors:
+                    try:
+                        previous = await self.repository.get_collector_snapshot(
+                            link, collector.name
+                        )
+                        events, snapshot = await collector.collect(link, previous)
+                        if previous is None:
+                            await self.repository.save_collector_snapshot(
+                                link, collector.name, snapshot
+                            )
+                        else:
+                            if events:
+                                collected[collector.batch_field].append((link, events))
+                            collector_pending.append((link, collector.name, snapshot))
+                    except GameUnauthorized:
+                        logger.error("chave da API recusada")
+                    except GameRateLimited:
+                        logger.warning("Limite de consultas do coletor atingido")
+                    except Exception:
+                        logger.warning("Falha ao consultar coletor de jogo", exc_info=True)
                 try:
                     current = await self.ranks.ranks(link.puuid, link.platform)
                     ids = list(
@@ -74,10 +97,12 @@ class GamePoller:
                     return
                 except Exception:
                     logger.warning("Falha ao consultar vínculo de jogo", exc_info=True)
-            if not pending:
+            if not pending and not collector_pending:
                 continue
             try:
-                await self.publisher.publish(guild, self.game, self.engine.diff(tuple(diffs)))
+                batch = self.engine.diff(tuple(diffs))
+                batch = replace(batch, **{key: tuple(value) for key, value in collected.items()})
+                await self.publisher.publish(guild, self.game, batch)
             except GameUnauthorized:
                 logger.error("chave da API recusada")
                 return
@@ -88,6 +113,8 @@ class GamePoller:
                 continue
             for link, current, ids in pending:
                 await self.repository.save_snapshot(link, current, ids)
+            for link, name, snapshot in collector_pending:
+                await self.repository.save_collector_snapshot(link, name, snapshot)
             await self.repository.clear_deliveries(guild, self.game)
 
     async def run(self):
