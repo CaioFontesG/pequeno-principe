@@ -1,10 +1,9 @@
 import asyncio
-import time
-from collections import deque
 from urllib.parse import quote
 
 import aiohttp
 
+from pequeno_principe.infra.game_http import GameHttpClient, SlidingWindowLimiter
 from pequeno_principe.infra.tft_mappers import map_match, map_ranks
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
@@ -34,33 +33,6 @@ PLATFORMS = {
 }
 
 
-class SlidingWindowLimiter:
-    def __init__(self, clock=time.monotonic, sleep=asyncio.sleep):
-        self.clock, self.sleep = clock, sleep
-        self.requests = deque()
-        self.lock = asyncio.Lock()
-        self.blocked_until = 0.0
-
-    def defer(self, delay):
-        self.blocked_until = max(self.blocked_until, self.clock() + delay)
-
-    async def acquire(self):
-        async with self.lock:
-            while True:
-                now = self.clock()
-                while self.requests and self.requests[0] <= now - 120:
-                    self.requests.popleft()
-                delay = max(0.0, self.blocked_until - now)
-                if len(self.requests) >= 100:
-                    delay = max(delay, self.requests[-100] + 120 - now)
-                if len(self.requests) >= 20:
-                    delay = max(delay, self.requests[-20] + 1 - now)
-                if delay <= 0:
-                    self.requests.append(now)
-                    return
-                await self.sleep(delay)
-
-
 class TftRiotSource:
     def __init__(
         self, api_key: str, *, session=None, limiter=None, sleep=asyncio.sleep, attempts=3
@@ -68,6 +40,7 @@ class TftRiotSource:
         if not api_key or attempts < 1:
             raise ValueError("Configuração Riot inválida")
         self._key = api_key
+        self._http = GameHttpClient()
         self._session = session
         self._limiter = limiter or SlidingWindowLimiter(sleep=sleep)
         self._sleep = sleep
@@ -116,13 +89,9 @@ class TftRiotSource:
         raise GameUnavailable("Serviço Riot indisponível")
 
     async def _fetch(self, session, host, path):
-        async with session.get(
-            f"https://{host}.api.riotgames.com{path}",
-            headers={"X-Riot-Token": self._key},
-            timeout=aiohttp.ClientTimeout(total=10),
-        ) as response:
-            data = await response.json(content_type=None) if response.status == 200 else None
-            return response.status, response.headers, data
+        return await self._http.fetch(
+            session, f"https://{host}.api.riotgames.com{path}", {"X-Riot-Token": self._key}
+        )
 
     async def account(self, name, tag, platform="br1"):
         region = self._region(platform)

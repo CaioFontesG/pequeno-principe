@@ -87,7 +87,7 @@ async def test_limit_retry_delivery_log_and_relink(setup):
     assert not await repo.was_match_processed(link, "0")
     publisher.fail = False
     await poller.cycle()
-    assert len(publisher.batches[-1].matches) == 5
+    assert len(publisher.batches[-1].matches) == 7
     assert await repo.was_match_processed(link, "6")
     assert not await repo.was_delivered(1, "tft", "match:0")
     await repo.mark_delivered(1, "tft", "match:0")

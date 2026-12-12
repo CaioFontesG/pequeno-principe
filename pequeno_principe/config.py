@@ -89,6 +89,8 @@ class Settings:
             positive("MUSIC_PLAYLIST_LIMIT", "100", int),
             mode,
             positive("MUSIC_MAX_TRACK_MINUTES", "30", int),
-            os.getenv("RIOT_API_KEY", "").strip() or None,
+            os.getenv("RIOT_TFT_API_KEY", "").strip()
+            or os.getenv("RIOT_API_KEY", "").strip()
+            or None,
             tft_data_source,
         )

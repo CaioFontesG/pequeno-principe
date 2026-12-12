@@ -14,6 +14,53 @@ class Config(
     def __init__(self, container):
         self.container = container
 
+    @app_commands.command(name="jogos", description="Configure os canais de jogos")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def games(
+        self,
+        interaction: discord.Interaction,
+        conquistas: discord.TextChannel | None = None,
+        tft: discord.TextChannel | None = None,
+    ):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        guild = interaction.guild
+        repository = self.container.game_stats_repository
+        try:
+            category = discord.utils.get(guild.categories, name="🎮 Jogos")
+            channels = []
+            for key, supplied, name in (
+                ("achievements", conquistas, "🏆・conquistas"),
+                ("tft", tft, "♟️・tft"),
+            ):
+                channel = supplied
+                if channel is None:
+                    saved = await repository.get_channel(guild.id, key)
+                    channel = guild.get_channel(saved) if saved else None
+                if channel is None:
+                    if category is None:
+                        category = await guild.create_category("🎮 Jogos")
+                    channel = discord.utils.get(category.text_channels, name=name)
+                    if channel is None:
+                        channel = await guild.create_text_channel(name, category=category)
+                channels.append((key, channel))
+            for key, channel in channels:
+                await repository.set_channel(guild.id, key, channel.id)
+        except discord.Forbidden:
+            await respond(
+                interaction,
+                "Não consegui configurar os canais. Confira minhas permissões "
+                "para gerenciar canais.",
+            )
+        except discord.HTTPException:
+            await respond(
+                interaction, "O Discord não conseguiu configurar os canais agora. Tente novamente."
+            )
+        else:
+            await respond(
+                interaction,
+                f"Canais configurados: <#{channels[0][1].id}> e <#{channels[1][1].id}>.",
+            )
+
     @app_commands.command(name="canal", description="Escolha um canal de postagem")
     @app_commands.choices(
         tipo=[

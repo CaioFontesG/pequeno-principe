@@ -410,8 +410,8 @@ async def test_real_tree(tmp_path, monkeypatch):
         assert all(
             len(f.value) <= 1024 for p in mentioned_pages for e in p.embeds for f in e.fields
         )
-        assert len(pages) == 8
-        assert len({p.embeds[0].color for p in pages}) == 8
+        assert len(pages) == 9
+        assert len({p.embeds[0].color for p in pages}) == 9
         assert all(len(p.embeds) <= 10 and sum(e.size for e in p.embeds) <= 6000 for p in pages)
         assert all(len(e.description) <= 4096 for p in pages for e in p.embeds)
         fields = [f for p in pages for e in p.embeds for f in e.fields]

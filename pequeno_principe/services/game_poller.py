@@ -60,15 +60,11 @@ class GamePoller:
                         if not await self.repository.was_match_processed(link, mid)
                     ]
                     matches = []
-                    for mid in new_ids[:5]:
+                    for mid in new_ids:
                         if mid not in cache:
                             cache[mid] = await self.history.match(mid, link.platform)
                         matches.append(cache[mid])
-                    counts = (
-                        dict(Counter(m.queue for m in matches if m.queue is not None))
-                        if len(new_ids) <= 5
-                        else None
-                    )
+                    counts = dict(Counter(m.queue for m in matches if m.queue is not None))
                     diffs.append(SnapshotDiff(link, previous, current, tuple(matches), counts))
                     pending.append((link, current, new_ids))
                 except GameUnauthorized:

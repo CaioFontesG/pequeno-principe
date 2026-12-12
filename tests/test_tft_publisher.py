@@ -1,0 +1,102 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import discord
+
+from pequeno_principe.bot.features.config import Config
+from pequeno_principe.bot.features.tft import TFT
+from pequeno_principe.bot.game_publisher import DiscordGamePublisher
+from pequeno_principe.domain.game_events import EventBatch, MatchResult, RankedMatchEvent
+from pequeno_principe.domain.game_stats import GameLink, Queue
+
+
+class Repository:
+    def __init__(self):
+        self.channels = {}
+        self.deliveries = set()
+
+    async def get_channel(self, guild, key):
+        return self.channels.get((guild, key))
+
+    async def set_channel(self, guild, key, channel):
+        self.channels[guild, key] = channel
+
+    async def was_delivered(self, guild, game, key):
+        return (guild, game, key) in self.deliveries
+
+    async def mark_delivered(self, guild, game, key):
+        self.deliveries.add((guild, game, key))
+
+
+async def test_publisher_groups_and_deduplicates_with_limits():
+    repo = Repository()
+    repo.channels[1, "tft"] = 10
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(get_channel=lambda channel_id: channel if channel_id == 10 else None)
+    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: guild), repo, None)
+    link = GameLink(1, 2, "tft", "Jogador", "BR", "puuid")
+    result = MatchResult(link, 2, 8, (), (), None)
+    matches = tuple(
+        RankedMatchEvent("tft", 1, Queue.RANKED_TFT, str(i), (result,)) for i in range(45)
+    )
+    batch = EventBatch((), matches)
+    await publisher.publish(1, "tft", batch)
+    await publisher.publish(1, "tft", batch)
+    assert channel.send.await_count == 3
+    assert len(repo.deliveries) == 45
+    for call in channel.send.await_args_list:
+        message = call.kwargs["embed"]
+        assert len(message) <= 6000 and len(message.fields) <= 25
+        assert call.kwargs["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
+
+
+async def test_missing_channel_does_not_record_delivery():
+    repo = Repository()
+    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: None), repo, None)
+    link = GameLink(1, 2, "tft", "Nome", "BR", "puuid")
+    match = RankedMatchEvent(
+        "tft", 1, Queue.RANKED_TFT, "a", (MatchResult(link, 1, 8, (), (), None),)
+    )
+    await publisher.publish(1, "tft", EventBatch((), (match,)))
+    assert not repo.deliveries
+
+
+async def test_command_without_key_is_ephemeral():
+    interaction = SimpleNamespace(
+        is_expired=lambda: False,
+        response=SimpleNamespace(is_done=lambda: False, send_message=AsyncMock()),
+    )
+    cog = TFT(SimpleNamespace(tft_source=None))
+    await cog.ranking.callback(cog, interaction)
+    sent = interaction.response.send_message.await_args.kwargs
+    assert sent["ephemeral"] is True
+    assert sent["embed"].description == "Integração com o TFT não configurada."
+
+
+async def test_config_games_is_idempotent():
+    repo = Repository()
+    category = SimpleNamespace(name="🎮 Jogos", text_channels=[])
+    channels = {}
+
+    async def create_channel(name, *, category):
+        channel = SimpleNamespace(name=name, id=len(channels) + 1)
+        channels[channel.id] = channel
+        category.text_channels.append(channel)
+        return channel
+
+    guild = SimpleNamespace(
+        id=1,
+        categories=[category],
+        get_channel=channels.get,
+        create_text_channel=AsyncMock(side_effect=create_channel),
+    )
+    interaction = SimpleNamespace(
+        guild=guild,
+        is_expired=lambda: False,
+        response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    cog = Config(SimpleNamespace(game_stats_repository=repo))
+    await cog.games.callback(cog, interaction)
+    await cog.games.callback(cog, interaction)
+    assert guild.create_text_channel.await_count == 2

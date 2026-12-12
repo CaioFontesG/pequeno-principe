@@ -162,9 +162,14 @@ O perfil reutiliza os elos persistidos e mantém resultados por 60 segundos, com
 entradas. Os nomes localizados usam dados estáticos do CommunityDragon, cache no diretório de
 dados e memória limitada; quando indisponíveis, apresentam o identificador formatado.
 
-- A base da integração TFT é opcional (`RIOT_API_KEY`), sem comandos nesta etapa. O cliente
-  limita requisições localmente em janelas deslizantes, respeita `Retry-After` e usa prazos;
-  partidas processadas são identificadas por vínculo e ID para evitar repetição.
+- A integração TFT é opcional: configure `RIOT_TFT_API_KEY` ou, como alternativa,
+  `RIOT_API_KEY`. Use `/configurar jogos` para os canais e `/vincular tft` para participar
+  voluntariamente. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita
+  requisições, respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
+
+Comandos de jogos: `/configurar jogos [conquistas] [tft]`,
+`/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
+`/tft ranking`.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 
