@@ -3,6 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.confirmation import Confirm
+from pequeno_principe.bot.features import steam as steam_commands
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
 
@@ -150,6 +151,14 @@ class TFT(commands.Cog):
             await respond(interaction, "Integração com o LoL não configurada.")
             return False
         return True
+
+    @vincular.command(name="steam", description="Vincule seu perfil Steam")
+    async def link_steam(self, interaction: discord.Interaction, perfil: str):
+        await steam_commands.link(self.container, interaction, perfil)
+
+    @desvincular.command(name="steam", description="Desvincule sua conta Steam")
+    async def unlink_steam(self, interaction: discord.Interaction):
+        await steam_commands.unlink(self.container, interaction)
 
     @vincular.command(name="lol", description="Vincule seu Riot ID ao LoL")
     @app_commands.guild_only()

@@ -211,7 +211,7 @@ dados associados daquele servidor e interrompe o acompanhamento; mensagens já p
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
-Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox]`,
+Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox] [steam]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
 `/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
@@ -252,6 +252,21 @@ container e inclua a implementação no contrato de testes de providers de conqu
 não oferece endpoint para clips de outros jogadores, portanto clips não estão disponíveis. Os
 formatos das respostas ainda não foram verificados contra a API ao vivo, e a detecção de
 privacidade é heurística.
+### Steam
+
+Configure `STEAM_API_KEY` no ambiente e mantenha a chave em segredo. `STEAM_DATA_SOURCE=web_api`
+seleciona `SteamWebApiProvider`: os Protocols isolam as capacidades da fonte, os mappers convertem
+as respostas e `SteamAchievementProvider` adapta os dados ao domínio de conquistas. A fonte limita
+requisições a 10 por segundo e 300 por cinco minutos; os caches de esquemas e porcentagens têm
+até 256 entradas, com expiração de sete dias e um dia, respectivamente. Com a chave,
+`/configurar jogos` também prepara `#🎮・steam` e `#🏆・conquistas`.
+
+Os comandos previstos são `/vincular steam perfil`, `/desvincular steam`, `/steam perfil [membro]`
+e `/steam ranking`. Aceitam-se URLs de perfil, caminhos `/id/` e `/profiles/`, vanity e SteamID64.
+O ranking usa nível Steam, do maior para o menor. Para consultar jogos, configure na Steam Perfil >
+Editar perfil > Privacidade > **Detalhes de jogos** como Público. CS2 é ignorado nas conquistas.
+Os serviços de vínculo e consulta e os anúncios automáticos ainda não estão disponíveis; os comandos
+informam que a integração não está configurada até esses serviços serem conectados.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 

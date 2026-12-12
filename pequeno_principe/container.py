@@ -40,6 +40,8 @@ from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
 from pequeno_principe.infra.stats import SQLiteStats
+from pequeno_principe.infra.steam import SteamWebApiProvider
+from pequeno_principe.infra.steam_achievements import SteamAchievementProvider
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.ttl_cache import TtlCache
@@ -103,6 +105,14 @@ class Container:
             if settings.openxbl_api_key
             else None
         )
+        self.steam_source = (
+            SteamWebApiProvider(settings.steam_api_key) if settings.steam_api_key else None
+        )
+        self.steam_provider = (
+            SteamAchievementProvider(self.steam_source) if self.steam_source else None
+        )
+        self.steam_links = None
+        self.steam_queries = None
         enabled_games = ()
         if self.tft_source:
             enabled_games += (("tft", "tft", "♟️・tft"),)
@@ -110,6 +120,8 @@ class Container:
             enabled_games += (("lol", "lol", "⚔️・lol"),)
         if self.xbox_source:
             enabled_games += (("xbox", "xbox", "🎮・xbox"),)
+        if self.steam_source:
+            enabled_games += (("steam", "steam", "🎮・steam"),)
         self.game_channel_specs = (
             (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
             if enabled_games
