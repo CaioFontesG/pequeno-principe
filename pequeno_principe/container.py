@@ -43,6 +43,7 @@ from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.game_following import GameFollowingService
+from pequeno_principe.services.game_profile import GameProfileService
 from pequeno_principe.services.game_stats import GameLinkService, ServerRankingService
 from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
@@ -66,6 +67,11 @@ class Container:
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
         self.tft_links = (
             GameLinkService(self.tft_source, self.game_stats_repository, "tft")
+            if self.tft_source
+            else None
+        )
+        self.tft_profile = (
+            GameProfileService(self.game_stats_repository, self.tft_source)
             if self.tft_source
             else None
         )
