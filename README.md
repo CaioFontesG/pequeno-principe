@@ -78,6 +78,8 @@ Somente `DISCORD_TOKEN` é obrigatória. Veja `.env.example` para os valores e c
 | `RIOT_TFT_API_KEY` / `RIOT_API_KEY` | vazio | Chave TFT e alias de compatibilidade |
 | `RIOT_LOL_API_KEY` | vazio | Chave independente para LoL |
 | `TFT_DATA_SOURCE` / `LOL_DATA_SOURCE` | `riot_api` | Estratégia de dados de cada jogo |
+| `OPENXBL_API_KEY` | vazio | Chave que habilita a integração Xbox |
+| `XBOX_DATA_SOURCE` | `openxbl` | Estratégia de dados Xbox |
 | `YTDLP_COOKIES` | vazio | Caminho opcional de cookies Netscape |
 | `MUSIC_CACHE_DIR` | `music_cache` junto ao banco | Diretório do cache |
 | `MUSIC_CACHE_TTL` | `7` | Dias de inatividade |
@@ -151,6 +153,10 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Conquistas Xbox são agrupadas por sessão e divididas em mensagens quando necessário; convites
+respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
+compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
+
 - LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas, e o histórico LoL consulta somente as filas 420 e 440.
 
 ### Fontes de dados de jogos
@@ -205,7 +211,7 @@ dados associados daquele servidor e interrompe o acompanhamento; mensagens já p
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
-Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol]`,
+Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
 `/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
@@ -220,6 +226,32 @@ por padrão e só é usada com opt-in. O bot guarda o Riot ID, identificador pr�
 região e dados de partidas, elos, desafios e maestrias para perfis e anúncios no servidor.
 Quem tiver acesso aos canais pode ver as publicações; `/desvincular lol` remove os dados associados
 naquele servidor, mas não apaga mensagens já publicadas.
+
+### Xbox e conquistas
+
+Obtenha uma chave OpenXBL em [xbl.io](https://xbl.io/) e configure `OPENXBL_API_KEY`;
+`XBOX_DATA_SOURCE=openxbl` seleciona a fonte implementada. Sem chave, a integração fica desativada.
+O plano gratuito permite 150 requisições por hora; o bot usa orçamento local de 120 por hora,
+priorizando conquistas, depois presença, clips e Game Pass, com reservas para prioridades maiores.
+
+Use `/vincular xbox gamertag`, `/desvincular xbox`, `/xbox perfil [membro]`,
+`/xbox ranking` e `/xbox online`. O ranking usa o gamerscore armazenado. Cada pessoa participa
+voluntariamente por servidor; as publicações são visíveis a quem acessa os canais de jogos.
+Configure na Xbox as opções de histórico de jogos, conquistas e status online como **Todos** em
+Configurações > Privacidade e segurança online. A referência inicial não anuncia conquistas
+anteriores ao vínculo; se estiver pendente, a coleta será tentada novamente. Desvincular remove
+os dados associados no servidor, mas não as mensagens já publicadas. `/configurar jogos` cria ou
+reaproveita os canais de conquistas e Xbox, ou aceita canais existentes nos parâmetros opcionais.
+Conquistas abaixo de 1% são lendárias, abaixo de 5% raras; as demais são comuns.
+
+O pipeline de conquistas usa Protocols em `ports/achievements.py`, modelos de domínio, serviços
+de coleta e ciclo, repositório e publicador; a fonte OpenXBL é a estratégia concreta montada em
+`container.py`. Para acrescentar outra plataforma ou uma fonte como xbox-webapi, implemente os
+protocolos necessários em `infra`, mapeie para os modelos de domínio, configure a seleção no
+container e inclua a implementação no contrato de testes de providers de conquistas. A fonte atual
+não oferece endpoint para clips de outros jogadores, portanto clips não estão disponíveis. Os
+formatos das respostas ainda não foram verificados contra a API ao vivo, e a detecção de
+privacidade é heurística.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 

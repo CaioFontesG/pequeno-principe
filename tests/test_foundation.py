@@ -146,13 +146,24 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
         from pequeno_principe.bot.features.general import help_pages
 
         help_text = "\n".join(page.description for page in help_pages(bot.tree.get_commands(), 0))
-        for name in ("vincular tft", "desvincular tft", "tft perfil", "tft ranking"):
+        for name in (
+            "vincular tft",
+            "desvincular tft",
+            "tft perfil",
+            "tft ranking",
+            "vincular xbox",
+            "desvincular xbox",
+            "xbox perfil",
+            "xbox ranking",
+            "xbox online",
+        ):
             assert f"/{name}" in help_text
         assert {command.name for command in bot.tree.get_commands()} == {
             "vincular",
             "desvincular",
             "tft",
             "lol",
+            "xbox",
             "ping",
             "ajuda",
             "configurar",

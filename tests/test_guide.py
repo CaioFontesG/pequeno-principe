@@ -398,7 +398,17 @@ async def test_real_tree(tmp_path, monkeypatch):
         pages = build_guide(bot.tree)
         games = next(p for p in pages if p.key == "Jogos")
         game_text = "\n".join(f.value for e in games.embeds for f in e.fields)
-        for name in ("vincular tft", "desvincular tft", "tft perfil", "tft ranking"):
+        for name in (
+            "vincular tft",
+            "desvincular tft",
+            "tft perfil",
+            "tft ranking",
+            "vincular xbox",
+            "desvincular xbox",
+            "xbox perfil",
+            "xbox ranking",
+            "xbox online",
+        ):
             assert f"/{name}" in game_text
         commands = [c for c in bot.tree.walk_commands() if not hasattr(c, "commands")]
         names = {c.qualified_name for c in commands}

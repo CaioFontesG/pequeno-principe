@@ -105,4 +105,6 @@ class PrinceBot(commands.Bot):
                     await self._music_cleanup_task
             await super().close()
         finally:
+            if self.container.xbox_source:
+                await self.container.xbox_source.close()
             await self.container.database.close()

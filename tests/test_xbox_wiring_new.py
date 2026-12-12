@@ -1,0 +1,118 @@
+import asyncio
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
+from pequeno_principe.bot.xbox_presenter import XboxPresenter
+from pequeno_principe.config import ConfigError, Settings
+from pequeno_principe.container import Container
+from pequeno_principe.domain.achievements import (
+    AchievementEvent,
+    AchievementKind,
+    AchievementSession,
+    LinkedPlayer,
+)
+from pequeno_principe.domain.game_pass import GamePassGame
+from pequeno_principe.domain.play_together import PlayInvite
+from pequeno_principe.services.achievement_poller import AchievementPoller
+
+
+def test_config_and_container(monkeypatch, tmp_path):
+    monkeypatch.setenv("DISCORD_TOKEN", "token")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "db"))
+    monkeypatch.delenv("OPENXBL_API_KEY", raising=False)
+    monkeypatch.delenv("XBOX_DATA_SOURCE", raising=False)
+    monkeypatch.delenv("RIOT_API_KEY", raising=False)
+    monkeypatch.delenv("RIOT_TFT_API_KEY", raising=False)
+    monkeypatch.delenv("RIOT_LOL_API_KEY", raising=False)
+    disabled = Container(Settings.from_env(load_file=False))
+    assert disabled.xbox_source is disabled.xbox_links is disabled.xbox_queries is None
+    assert disabled.game_channel_specs == ()
+    monkeypatch.setenv("OPENXBL_API_KEY", "secret")
+    settings = Settings.from_env(load_file=False)
+    assert "secret" not in repr(settings)
+    enabled = Container(settings)
+    assert enabled.xbox_source and enabled.xbox_links and enabled.xbox_queries
+    assert ("xbox", "xbox", "🎮・xbox") in enabled.game_channel_specs
+    assert enabled.game_channel_specs[0][0] == "achievements"
+    enabled.create_bot()
+    assert enabled.xbox_poller in enabled.pollers
+    monkeypatch.setenv("XBOX_DATA_SOURCE", "unknown")
+    with pytest.raises(ConfigError, match="XBOX_DATA_SOURCE"):
+        Settings.from_env(load_file=False)
+
+
+@pytest.fixture
+def publisher():
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(
+        id=1,
+        get_channel=lambda _: channel,
+        get_member=lambda _: SimpleNamespace(display_name="Jogador"),
+    )
+    bot = SimpleNamespace(
+        guilds=[guild], get_guild=lambda guild_id: guild if guild_id == 1 else None
+    )
+    channels = SimpleNamespace(get_channel=AsyncMock(return_value=42))
+    return DiscordAchievementPublisher(bot, channels, XboxPresenter()), channel, channels
+
+
+async def test_publications(publisher):
+    pub, channel, channels = publisher
+    now = datetime.now(UTC)
+    player = LinkedPlayer(1, 2, "xbox", "id", "tag", now)
+    event = AchievementEvent(
+        AchievementKind.ACHIEVEMENT, player, "key", now, "game", "Jogo", "Vitória", 10, 0.5
+    )
+    completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
+    session = AchievementSession(player, "game", "Jogo", (event, completion))
+    assert await pub.publish_session(session)
+    description = channel.send.call_args.kwargs["embed"].description
+    assert all(text in description for text in ("Jogador", "Jogo", "Vitória", "10 G", "💎", "100%"))
+    long_session = AchievementSession(player, "game", "Jogo", (event,) * 200)
+    channel.send.reset_mock()
+    await pub.publish_session(long_session)
+    assert channel.send.call_count > 1
+    assert all(
+        len(call.kwargs["embed"].description) <= 4096 for call in channel.send.call_args_list
+    )
+    milestone = AchievementEvent(AchievementKind.MILESTONE, player, "m", now, value=10000)
+    assert await pub.publish_milestone(milestone)
+    assert await pub.publish_invite(PlayInvite(1, "Jogo", (2, 3), ("xbox",)))
+    assert await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+    channels.get_channel.assert_any_await(1, "xbox")
+    channels.get_channel.return_value = None
+    assert not await pub.publish_session(session)
+    channels.get_channel.return_value = 42
+    channel.send.side_effect = RuntimeError("failure")
+    with pytest.raises(RuntimeError):
+        await pub.publish_session(session)
+
+
+async def test_game_pass_isolates_guild_failures(publisher, caplog):
+    pub, channel, _ = publisher
+    pub.bot.guilds = [SimpleNamespace(id=1), SimpleNamespace(id=2), SimpleNamespace(id=3)]
+    failed = SimpleNamespace(send=AsyncMock(side_effect=PermissionError("secret")))
+    pub.channel = AsyncMock(side_effect=[failed, channel, None])
+    assert await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+    assert channel.send.await_count == 1
+    assert "PermissionError" in caplog.text and "secret" not in caplog.text
+    pub.channel.side_effect = [failed, None, failed]
+    with pytest.raises(PermissionError):
+        await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+    pub.channel.side_effect = [None, None, None]
+    assert not await pub.publish_game_pass([GamePassGame("id", "Jogo")])
+
+
+async def test_poller_continues_and_cancels():
+    cycle = SimpleNamespace(run=AsyncMock(side_effect=[ValueError("secret"), None]))
+    digest = SimpleNamespace(run=AsyncMock())
+    sleep = AsyncMock(side_effect=[None, asyncio.CancelledError()])
+    poller = AchievementPoller(cycle, digest, object(), sleep=sleep, jitter=lambda a, b: 30)
+    with pytest.raises(asyncio.CancelledError):
+        await poller.run()
+    assert cycle.run.await_count == digest.run.await_count == 2
+    sleep.assert_awaited_with(630)

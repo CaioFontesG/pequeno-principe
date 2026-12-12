@@ -31,6 +31,8 @@ class Settings:
     tft_data_source: str = "riot_api"
     riot_lol_api_key: str | None = field(default=None, repr=False)
     lol_data_source: str = "riot_api"
+    openxbl_api_key: str | None = field(default=None, repr=False)
+    xbox_data_source: str = "openxbl"
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -81,6 +83,9 @@ class Settings:
         lol_data_source = os.getenv("LOL_DATA_SOURCE", "riot_api").strip().lower()
         if lol_data_source != "riot_api":
             raise ConfigError("LOL_DATA_SOURCE deve ser riot_api.")
+        xbox_data_source = os.getenv("XBOX_DATA_SOURCE", "openxbl").strip().lower()
+        if xbox_data_source != "openxbl":
+            raise ConfigError("XBOX_DATA_SOURCE deve ser openxbl.")
         return cls(
             token,
             db,
@@ -100,4 +105,6 @@ class Settings:
             tft_data_source,
             os.getenv("RIOT_LOL_API_KEY", "").strip() or None,
             lol_data_source,
+            os.getenv("OPENXBL_API_KEY", "").strip() or None,
+            xbox_data_source,
         )

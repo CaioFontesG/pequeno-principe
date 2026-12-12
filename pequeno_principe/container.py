@@ -1,10 +1,13 @@
+from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.bot.tft_presenter import TftPresenter
+from pequeno_principe.bot.xbox_presenter import XboxPresenter
 from pequeno_principe.config import Settings
 from pequeno_principe.domain.game_stats import Queue
+from pequeno_principe.infra.achievements import SQLiteAchievements
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
@@ -26,9 +29,12 @@ from pequeno_principe.infra.music_panel import SQLiteMusicPanels
 from pequeno_principe.infra.music_radio import YouTubeMixRecommender
 from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
+from pequeno_principe.infra.openxbl import OpenXblProvider
+from pequeno_principe.infra.play_together import SQLiteInviteCooldowns
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.reminders import SQLiteReminders
+from pequeno_principe.infra.request_budget import RequestBudget
 from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.shop import SQLiteShopRepository
@@ -36,9 +42,15 @@ from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordR
 from pequeno_principe.infra.stats import SQLiteStats
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
+from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.infra.word_games import SQLiteWordRewards
 from pequeno_principe.infra.word_lists import load_words
+from pequeno_principe.services.achievement_collector import AchievementCollector
+from pequeno_principe.services.achievement_cycle import AchievementCycle
+from pequeno_principe.services.achievement_links import AchievementLinks
+from pequeno_principe.services.achievement_poller import AchievementPoller
+from pequeno_principe.services.achievement_queries import AchievementQueries
 from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
@@ -49,6 +61,7 @@ from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.game_events import LolMatchSummarizer, SnapshotEventEngine
 from pequeno_principe.services.game_following import GameFollowingService
+from pequeno_principe.services.game_pass_digest import GamePassDigest
 from pequeno_principe.services.game_poller import GamePoller
 from pequeno_principe.services.game_profile import GameProfileService
 from pequeno_principe.services.game_stats import (
@@ -64,6 +77,7 @@ from pequeno_principe.services.lol_queries import LolQueries
 from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
+from pequeno_principe.services.play_together import PlayTogetherService
 from pequeno_principe.services.reminders import ReminderService
 from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.stats import StatsService
@@ -84,11 +98,18 @@ class Container:
         self.lol_source = (
             RiotApiLolProvider(settings.riot_lol_api_key) if settings.riot_lol_api_key else None
         )
+        self.xbox_source = (
+            OpenXblProvider(settings.openxbl_api_key, RequestBudget())
+            if settings.openxbl_api_key
+            else None
+        )
         enabled_games = ()
         if self.tft_source:
             enabled_games += (("tft", "tft", "♟️・tft"),)
         if self.lol_source:
             enabled_games += (("lol", "lol", "⚔️・lol"),)
+        if self.xbox_source:
+            enabled_games += (("xbox", "xbox", "🎮・xbox"),)
         self.game_channel_specs = (
             (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
             if enabled_games
@@ -134,6 +155,32 @@ class Container:
         )
         self.command_sync: CommandSyncService = CommandSyncService(SyncRepository(self.database))
         self.clock: SystemClock = SystemClock()
+        self.play_together = PlayTogetherService(SQLiteInviteCooldowns(self.database), self.clock)
+        self.xbox_repository = SQLiteAchievements(self.database) if self.xbox_source else None
+        self.xbox_collector = (
+            AchievementCollector(self.xbox_source, self.xbox_repository, self.clock)
+            if self.xbox_source
+            else None
+        )
+        self.xbox_links = (
+            AchievementLinks(
+                self.xbox_source, self.xbox_repository, self.xbox_collector, self.clock
+            )
+            if self.xbox_source
+            else None
+        )
+        self.xbox_queries = (
+            AchievementQueries(
+                "xbox",
+                self.xbox_source,
+                self.xbox_repository,
+                TtlCache(600, 128),
+                TtlCache(60, 128),
+                TtlCache(600, 128),
+            )
+            if self.xbox_source
+            else None
+        )
         self.reminders = ReminderService(SQLiteReminders(self.database), self.clock)
         self.game_following = GameFollowingService(SQLiteGameFollowing(self.database), self.clock)
         self.events = EventService(SQLiteEvents(self.database), self.clock, settings.timezone)
@@ -217,7 +264,23 @@ class Container:
             )
         else:
             self.lol_poller = None
-        self.pollers = tuple(poller for poller in (self.game_poller, self.lol_poller) if poller)
+        self.xbox_poller = None
+        if self.xbox_source:
+            publisher = DiscordAchievementPublisher(bot, self.game_channels, XboxPresenter())
+            cycle = AchievementCycle(
+                "xbox",
+                self.xbox_source,
+                self.xbox_repository,
+                self.xbox_collector,
+                self.play_together,
+                publisher,
+                self.clock,
+            )
+            digest = GamePassDigest("xbox", self.xbox_source, self.xbox_repository, self.clock)
+            self.xbox_poller = AchievementPoller(cycle, digest, publisher.publish_game_pass)
+        self.pollers = tuple(
+            poller for poller in (self.game_poller, self.lol_poller, self.xbox_poller) if poller
+        )
         self.shop = ShopService(
             SQLiteShopRepository(self.database),
             self.wallet,

@@ -11,7 +11,7 @@ AREAS = {
     ),
     "Economia e apostas": "daily saldo perfil ranking pix aposta",
     "Loja": "loja comprar",
-    "Jogos": "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol",
+    "Jogos": "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol xbox",
     "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
     "Organização": "jogo evento aniversario",
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
@@ -30,7 +30,8 @@ INTRO = {
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
         "Escolha um jogo para brincar no canal ou desafiar alguém. "
-        "Nos jogos de palavras, use um palpite para continuar. Em TFT e LoL, vincule sua conta "
+        "Nos jogos de palavras, use um palpite para continuar. Em TFT, LoL e Xbox, "
+        "vincule sua conta "
         "voluntariamente para compartilhar resultados neste servidor; desvincule quando quiser. "
         "No LoL, a zoeira só acontece se você optar por ela ao vincular."
     ),
@@ -80,6 +81,11 @@ ESSENTIAL = {
         "desvincular lol": "Apague seus dados de LoL deste servidor.",
         "lol perfil": "Veja o perfil de uma conta vinculada.",
         "lol ranking": "Veja o ranking de LoL do servidor.",
+        "vincular xbox": "Vincule sua gamertag.",
+        "desvincular xbox": "Pare de compartilhar no servidor.",
+        "xbox perfil": "Veja um perfil Xbox.",
+        "xbox ranking": "Veja o ranking de gamerscore.",
+        "xbox online": "Veja quem está jogando.",
     },
     "Diversão": {
         "quote": "Veja uma frase guardada.",
