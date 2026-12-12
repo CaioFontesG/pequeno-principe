@@ -88,4 +88,4 @@ def test_steam_channel_specs(tmp_path):
     container = Container(settings)
     assert ("steam", "steam", "🎮・steam") in container.game_channel_specs
     assert ("achievements", "conquistas", "🏆・conquistas") in container.game_channel_specs
-    assert container.steam_links is None and container.steam_queries is None
+    assert container.steam_links is not None and container.steam_queries is not None

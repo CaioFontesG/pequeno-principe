@@ -153,7 +153,7 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
-Conquistas Xbox são agrupadas por sessão e divididas em mensagens quando necessário; convites
+Conquistas Xbox e Steam são agrupadas por sessão e divididas em mensagens quando necessário; convites
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 
@@ -261,12 +261,19 @@ requisições a 10 por segundo e 300 por cinco minutos; os caches de esquemas e 
 até 256 entradas, com expiração de sete dias e um dia, respectivamente. Com a chave,
 `/configurar jogos` também prepara `#🎮・steam` e `#🏆・conquistas`.
 
-Os comandos previstos são `/vincular steam perfil`, `/desvincular steam`, `/steam perfil [membro]`
+Os comandos são `/vincular steam perfil`, `/desvincular steam`, `/steam perfil [membro]`
 e `/steam ranking`. Aceitam-se URLs de perfil, caminhos `/id/` e `/profiles/`, vanity e SteamID64.
 O ranking usa nível Steam, do maior para o menor. Para consultar jogos, configure na Steam Perfil >
 Editar perfil > Privacidade > **Detalhes de jogos** como Público. CS2 é ignorado nas conquistas.
-Os serviços de vínculo e consulta e os anúncios automáticos ainda não estão disponíveis; os comandos
-informam que a integração não está configurada até esses serviços serem conectados.
+Após o vínculo, conquistas novas e jogos concluídos a 100% são agrupados por sessão em
+`#🏆・conquistas`: abaixo de 5% são raras e abaixo de 1% lendárias. A referência inicial não
+anuncia conquistas antigas. O ciclo ocorre aproximadamente a cada 10 minutos; jogadores inativos
+podem ser consultados com menor frequência. O convite único “bora jogar” reúne jogadores Xbox e
+Steam no mesmo jogo e também aparece em `#🏆・conquistas`.
+
+`/desvincular steam` remove o vínculo e os dados de jogos associados neste servidor, anonimiza
+nomes nos registros de eventos e marca anúncios pendentes como entregues. Registros de eventos
+permanecem para deduplicação, assim como mensagens já publicadas no Discord.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 

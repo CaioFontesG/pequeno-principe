@@ -32,11 +32,11 @@ INTRO = {
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (
         "Escolha um jogo para brincar no canal ou desafiar alguém. "
-        "Nos jogos de palavras, use um palpite para continuar. Em TFT, LoL e Xbox, "
+        "Nos jogos de palavras, use um palpite para continuar. Em TFT, LoL, Xbox e Steam, "
         "vincule sua conta "
         "voluntariamente para compartilhar resultados neste servidor; desvincule quando quiser. "
         "No LoL, a zoeira só acontece se você optar por ela ao vincular. "
-        "Na Steam, consulte perfis e rankings de contas vinculadas."
+        "Na Steam, consulte perfis e rankings e compartilhe conquistas."
     ),
     "Diversão": (
         "Compartilhe frases e escolha uma brincadeira para a turma. "

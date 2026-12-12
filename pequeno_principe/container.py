@@ -3,6 +3,7 @@ from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.steam_presenter import SteamPresenter
 from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.bot.xbox_presenter import XboxPresenter
 from pequeno_principe.config import Settings
@@ -111,8 +112,6 @@ class Container:
         self.steam_provider = (
             SteamAchievementProvider(self.steam_source) if self.steam_source else None
         )
-        self.steam_links = None
-        self.steam_queries = None
         enabled_games = ()
         if self.tft_source:
             enabled_games += (("tft", "tft", "♟️・tft"),)
@@ -191,6 +190,38 @@ class Container:
                 TtlCache(600, 128),
             )
             if self.xbox_source
+            else None
+        )
+        self.steam_repository = SQLiteAchievements(self.database) if self.steam_provider else None
+        self.steam_collector = (
+            AchievementCollector(
+                self.steam_provider,
+                self.steam_repository,
+                self.clock,
+                milestones=(),
+                empty_history_is_private=False,
+                track_score=True,
+            )
+            if self.steam_provider
+            else None
+        )
+        self.steam_links = (
+            AchievementLinks(
+                self.steam_provider, self.steam_repository, self.steam_collector, self.clock
+            )
+            if self.steam_provider
+            else None
+        )
+        self.steam_queries = (
+            AchievementQueries(
+                "steam",
+                self.steam_provider,
+                self.steam_repository,
+                TtlCache(600, 128),
+                TtlCache(60, 128),
+                TtlCache(600, 128),
+            )
+            if self.steam_provider
             else None
         )
         self.reminders = ReminderService(SQLiteReminders(self.database), self.clock)
@@ -290,8 +321,23 @@ class Container:
             )
             digest = GamePassDigest("xbox", self.xbox_source, self.xbox_repository, self.clock)
             self.xbox_poller = AchievementPoller(cycle, digest, publisher.publish_game_pass)
+        self.steam_poller = None
+        if self.steam_provider:
+            publisher = DiscordAchievementPublisher(bot, self.game_channels, SteamPresenter())
+            cycle = AchievementCycle(
+                "steam",
+                self.steam_provider,
+                self.steam_repository,
+                self.steam_collector,
+                self.play_together,
+                publisher,
+                self.clock,
+            )
+            self.steam_poller = AchievementPoller(cycle)
         self.pollers = tuple(
-            poller for poller in (self.game_poller, self.lol_poller, self.xbox_poller) if poller
+            poller
+            for poller in (self.game_poller, self.lol_poller, self.xbox_poller, self.steam_poller)
+            if poller
         )
         self.shop = ShopService(
             SQLiteShopRepository(self.database),

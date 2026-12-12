@@ -321,6 +321,8 @@ def test_versionable_text_is_utf8_without_corruption():
     names = result.stdout.decode("utf-8").split("\0")
     paths = [root / name for name in names if name]
     for path in paths:
+        if not path.exists():  # Git also lists tracked files deleted from the working tree.
+            continue
         data = path.read_bytes()
         assert not data.startswith(codecs.BOM_UTF8), path
         text = data.decode("utf-8")
