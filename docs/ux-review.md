@@ -35,6 +35,7 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
 ## Médio impacto
 
 1. **Problema** — A descoberta depende de o membro encontrar o guia publicado ou percorrer `/ajuda` página por página. As boas-vindas não indicam um ponto de partida. A ajuda exibe nomes em texto, com navegação por “Anterior” e “Próxima”, enquanto a prévia do guia é reservada a administradores.  
+   ✅ Resolvido neste lote.
    **Cenário** — Uma pessoa entra, abre `/ajuda` no celular e precisa passar pelas categorias até descobrir como pedir uma música ou pegar moedas.  
    **Sugestão** — Indicar `/ajuda` nas boas-vindas e abrir a ajuda com categorias selecionáveis, comandos clicáveis quando disponíveis e exemplos para as primeiras ações.  
    **Onde** — [reminders.py:16](/C:/dev/pequeno-principe/pequeno_principe/bot/features/reminders.py:16), [general.py:22](/C:/dev/pequeno-principe/pequeno_principe/bot/features/general.py:22), [general.py:59](/C:/dev/pequeno-principe/pequeno_principe/bot/features/general.py:59), [guide.py:55](/C:/dev/pequeno-principe/pequeno_principe/bot/features/guide.py:55).
@@ -76,11 +77,13 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
    **Onde** — [bot/features/word_games.py:94](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:94), [bot/features/word_games.py:121](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:121), [bot/features/word_games.py:157](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:157), [services/word_games.py:5](/C:/dev/pequeno-principe/pequeno_principe/services/word_games.py:5), [channel_games.py:30](/C:/dev/pequeno-principe/pequeno_principe/services/channel_games.py:30).
 
 8. **Problema** — A economia mostra saldo, XP e recompensa recebida, mas omite as regras que explicam os ganhos. `/perfil` mostra totais, a descrição de `/daily` não explica o bônus de sequência e a atividade em voz tem condições de elegibilidade que não aparecem nessas telas.  
+   ✅ Resolvido neste lote.
    **Cenário** — Uma pessoa passa um tempo na call sozinha, consulta o saldo e fica sem saber por que o tempo não rendeu moedas.  
    **Sugestão** — Incluir em `/saldo` ou `/perfil` um resumo curto de ganhos por mensagem e voz. No `/daily`, mostrar como a sequência afeta a próxima recompensa.  
    **Onde** — [bot/features/economy.py:45](/C:/dev/pequeno-principe/pequeno_principe/bot/features/economy.py:45), [bot/features/economy.py:170](/C:/dev/pequeno-principe/pequeno_principe/bot/features/economy.py:170), [bot/features/economy.py:199](/C:/dev/pequeno-principe/pequeno_principe/bot/features/economy.py:199), [services/economy.py:21](/C:/dev/pequeno-principe/pequeno_principe/services/economy.py:21), [domain/economy.py:15](/C:/dev/pequeno-principe/pequeno_principe/domain/economy.py:15), [infra/economy.py:67](/C:/dev/pequeno-principe/pequeno_principe/infra/economy.py:67).
 
 9. **Problema** — Consultas pessoais têm visibilidade inconsistente. `/saldo` e `/perfil` respondem em privado. `/stats usuario` e `/wrapped` publicam a atividade individual, inclusive quando o comando é usado sem escolher outra pessoa.  
+   ✅ Resolvido neste lote.
    **Cenário** — Alguém usa `/wrapped` para matar a curiosidade e publica no canal seu tempo de voz, volume de mensagens e posições no ranking.  
    **Sugestão** — Mostrar consultas pessoais em privado e oferecer uma opção explícita para compartilhar o resultado.  
    **Onde** — [bot/features/economy.py:184](/C:/dev/pequeno-principe/pequeno_principe/bot/features/economy.py:184), [stats.py:94](/C:/dev/pequeno-principe/pequeno_principe/bot/features/stats.py:94), [stats.py:102](/C:/dev/pequeno-principe/pequeno_principe/bot/features/stats.py:102), [stats.py:127](/C:/dev/pequeno-principe/pequeno_principe/bot/features/stats.py:127).
@@ -88,16 +91,19 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
 ## Baixo impacto
 
 1. **Problema** — O autocomplete de `/jogo deixar` sugere todos os jogos cadastrados e o comando pede confirmação antes de verificar se a pessoa segue o jogo.  
+   ✅ Resolvido neste lote.
    **Cenário** — Alguém escolhe uma sugestão, confirma e só então recebe “Você não seguia esse jogo”.  
    **Sugestão** — Sugerir apenas os jogos que a pessoa segue. Como voltar a seguir é simples, encerrar com “Você deixou de seguir **nome do jogo**” em um passo.  
    **Onde** — [game_following.py:14](/C:/dev/pequeno-principe/pequeno_principe/bot/features/game_following.py:14), [game_following.py:39](/C:/dev/pequeno-principe/pequeno_principe/bot/features/game_following.py:39), [game_following.py:69](/C:/dev/pequeno-principe/pequeno_principe/bot/features/game_following.py:69).
 
 2. **Problema** — A loja já sabe o preço e o saldo antes de exibir “Confirmar compra”, mas só informa que faltam moedas depois do clique.  
+   ✅ Resolvido neste lote.
    **Cenário** — Com 480 moedas, uma pessoa vê o preço de 500, confirma e recebe um erro que não diz quanto falta.  
    **Sugestão** — Quando o saldo consultado for insuficiente, mostrar “Faltam 20 moedas” de imediato. Para compras disponíveis, mostrar o saldo previsto após a cobrança.  
    **Onde** — [shop.py:44](/C:/dev/pequeno-principe/pequeno_principe/bot/features/shop.py:44), [shop.py:113](/C:/dev/pequeno-principe/pequeno_principe/bot/features/shop.py:113), [shop.py:127](/C:/dev/pequeno-principe/pequeno_principe/bot/features/shop.py:127), [domain/shop.py:46](/C:/dev/pequeno-principe/pequeno_principe/domain/shop.py:46).
 
 3. **Problema** — `/sortear` dá o mesmo erro público para quem seleciona “Minha call” sem estar em voz e para quem escolhe “Lista” sem informar opções.  
+   ✅ Resolvido neste lote.
    **Cenário** — Uma pessoa escolhe “Lista”, deixa `opcoes` vazio e recebe “Não encontrei opções para sortear”, sem saber como preencher o campo.  
    **Sugestão** — Responder em privado com a correção específica. “Entre em um canal de voz” para a primeira situação e “Separe as opções por vírgulas, como pizza, sushi, hambúrguer” para a segunda.  
    **Onde** — [fun.py:182](/C:/dev/pequeno-principe/pequeno_principe/bot/features/fun.py:182), [fun.py:194](/C:/dev/pequeno-principe/pequeno_principe/bot/features/fun.py:194).
@@ -105,7 +111,12 @@ Num servidor de cerca de 20 amigos, os problemas de maior impacto são a publica
 ## Os 5 quick wins
 
 1. Informar na descrição e na confirmação de `/lembrar` que o texto será publicado no canal de origem. [reminders.py:162](/C:/dev/pequeno-principe/pequeno_principe/bot/features/reminders.py:162)
+   ✅ Resolvido conforme as decisões de produto dos lotes A, B e C.
 2. Avisar, na resposta de `/pausar` e no painel, que a sessão e a fila expiram após três minutos de pausa. [features/music.py:249](/C:/dev/pequeno-principe/pequeno_principe/bot/features/music.py:249), [services/music_player.py:97](/C:/dev/pequeno-principe/pequeno_principe/services/music_player.py:97)
+   ✅ Resolvido conforme as decisões de produto dos lotes A, B e C.
 3. Trocar “Aposta registrada!” por um recibo com lado, valor debitado e total já apostado. [features/betting.py:71](/C:/dev/pequeno-principe/pequeno_principe/bot/features/betting.py:71), [infra/betting.py:67](/C:/dev/pequeno-principe/pequeno_principe/infra/betting.py:67)
+   ✅ Resolvido conforme as decisões de produto dos lotes A, B e C.
 4. Colocar `/ajuda` nas boas-vindas para dar um ponto de partida a quem acabou de entrar. [reminders.py:16](/C:/dev/pequeno-principe/pequeno_principe/bot/features/reminders.py:16)
+   ✅ Resolvido conforme as decisões de produto dos lotes A, B e C.
 5. Acrescentar marcadores textuais e uma legenda às linhas do Termo, com “cinco letras, seis tentativas” na abertura. [bot/features/word_games.py:21](/C:/dev/pequeno-principe/pequeno_principe/bot/features/word_games.py:21), [domain/word_games.py:50](/C:/dev/pequeno-principe/pequeno_principe/domain/word_games.py:50)
+   ✅ Resolvido conforme as decisões de produto dos lotes A, B e C.

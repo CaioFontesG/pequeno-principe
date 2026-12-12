@@ -52,7 +52,7 @@ ESSENTIAL = {
         "radio": "Ligue ou desligue sugestões automáticas.",
     },
     "Economia e apostas": {
-        "daily": "Pegue moedas todos os dias.",
+        "daily": "Pegue moedas todos os dias, com bônus de sequência.",
         "saldo": "Veja seu saldo.",
         "pix": "Envie moedas para alguém.",
         "aposta criar": "Crie uma aposta entre amigos.",
@@ -87,9 +87,9 @@ ESSENTIAL = {
     "Stats e lembretes": {
         "lembrar": "Receba um lembrete por DM; se recusada, no canal. Ex.: `/lembrar tempo:2h30m`",
         "lembretes": "Veja seus lembretes.",
-        "stats usuario": "Veja a atividade de uma pessoa.",
+        "stats usuario": "Veja a atividade em privado; use publico para compartilhar.",
         "stats servidor": "Veja a atividade do servidor.",
-        "wrapped": "Veja sua retrospectiva do ano.",
+        "wrapped": "Veja a retrospectiva em privado; use publico para compartilhar.",
     },
     "Configuração e admin": {},
 }
