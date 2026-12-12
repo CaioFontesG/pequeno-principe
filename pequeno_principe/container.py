@@ -6,6 +6,7 @@ from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.bot.steam_presenter import SteamPresenter
 from pequeno_principe.bot.tft_presenter import TftPresenter
+from pequeno_principe.bot.weekly_summary import DiscordWeeklyPublisher
 from pequeno_principe.bot.xbox_presenter import XboxPresenter
 from pequeno_principe.config import Settings
 from pequeno_principe.domain.game_stats import Queue
@@ -50,6 +51,7 @@ from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
+from pequeno_principe.infra.weekly_summary import SQLiteWeeklyRepository
 from pequeno_principe.infra.word_games import SQLiteWordRewards
 from pequeno_principe.infra.word_lists import load_words
 from pequeno_principe.services.achievement_collector import AchievementCollector
@@ -93,6 +95,7 @@ from pequeno_principe.services.stats import StatsService
 from pequeno_principe.services.sync import CommandSyncService
 from pequeno_principe.services.trivia import TriviaService
 from pequeno_principe.services.wallet import WalletService
+from pequeno_principe.services.weekly_summary import RecordingPublisher, WeeklySummary
 from pequeno_principe.services.word_games import WordGames
 
 
@@ -283,6 +286,7 @@ class Container:
 
     def create_bot(self) -> PrinceBot:
         bot = PrinceBot(self)
+        weekly_repository = SQLiteWeeklyRepository(self.database)
         if self.tft_source:
             queues = (Queue.RANKED_TFT, Queue.RANKED_TFT_DOUBLE_UP, Queue.RANKED_TFT_TURBO)
             self.game_poller = GamePoller(
@@ -292,8 +296,12 @@ class Container:
                 self.tft_source,
                 self.game_stats_repository,
                 SnapshotEventEngine("tft", queues),
-                DiscordGamePublisher(
-                    bot, self.game_stats_repository, TftPresenter(self.game_names), self.rewards
+                RecordingPublisher(
+                    weekly_repository,
+                    DiscordGamePublisher(
+                        bot, self.game_stats_repository, TftPresenter(self.game_names), self.rewards
+                    ),
+                    self.clock,
                 ),
             )
         else:
@@ -307,8 +315,12 @@ class Container:
                 self.lol_source,
                 self.game_stats_repository,
                 SnapshotEventEngine("lol", queues, LolMatchSummarizer()),
-                DiscordGamePublisher(
-                    bot, self.game_stats_repository, LolPresenter(self.game_names), self.rewards
+                RecordingPublisher(
+                    weekly_repository,
+                    DiscordGamePublisher(
+                        bot, self.game_stats_repository, LolPresenter(self.game_names), self.rewards
+                    ),
+                    self.clock,
                 ),
                 collectors=(ChallengeCollector(self.lol_source), MasteryCollector(self.lol_source)),
             )
@@ -356,10 +368,22 @@ class Container:
             for game, source in (("lol", self.lol_source), ("tft", self.tft_source))
             if source
         )
-        self.pollers = auto_pollers + tuple(
-            poller
-            for poller in (self.game_poller, self.lol_poller, self.xbox_poller, self.steam_poller)
-            if poller
+        weekly = WeeklySummary(
+            weekly_repository, DiscordWeeklyPublisher(bot, self.game_channels), self.clock
+        )
+        self.pollers = (
+            (weekly,)
+            + auto_pollers
+            + tuple(
+                poller
+                for poller in (
+                    self.game_poller,
+                    self.lol_poller,
+                    self.xbox_poller,
+                    self.steam_poller,
+                )
+                if poller
+            )
         )
         self.shop = ShopService(
             SQLiteShopRepository(self.database),

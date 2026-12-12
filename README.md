@@ -169,6 +169,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+- O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings; na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
+
 As apostas automáticas de LoL e TFT aparecem apenas no canal de detalhes configurado,
 com prazo visível e sem menções. O acompanhamento consulta vínculos sequencialmente,
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo

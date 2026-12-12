@@ -46,7 +46,11 @@ class PrinceBot(commands.Bot):
         ]
 
     async def _run_poller(self, poller):
-        await self.wait_until_ready()
+        try:
+            await self.wait_until_ready()
+        except RuntimeError:
+            logger.warning("Cliente não inicializado; loop não iniciado.")
+            return
         await poller.run()
 
     async def sync_guild(self, guild, *, force=False):
