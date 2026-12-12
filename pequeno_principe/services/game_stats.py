@@ -9,10 +9,16 @@ class GameLinkService:
         self.game = game
 
     async def link(
-        self, guild_id: int, user_id: int, name: str, tag: str, platform: str = "br1"
+        self,
+        guild_id: int,
+        user_id: int,
+        name: str,
+        tag: str,
+        platform: str = "br1",
+        zoeira: bool = False,
     ) -> GameLink:
         puuid = await self.resolver.account(name, tag, platform)
-        link = GameLink(guild_id, user_id, self.game, name, tag, puuid, platform)
+        link = GameLink(guild_id, user_id, self.game, name, tag, puuid, platform, zoeira)
         await self.repository.save_link(link)
         return link
 

@@ -54,18 +54,26 @@ class SQLiteGameStats:
                     link.platform,
                 ),
             )
+            await db.execute(
+                "INSERT INTO game_event_preferences (guild_id,user_id,game,fun_enabled) "
+                "VALUES (?, ?, ?, ?)",
+                (link.guild_id, link.user_id, link.game, int(link.zoeira)),
+            )
 
     async def get_link(self, guild_id: int, user_id: int, game: str) -> GameLink | None:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
-                "WHERE guild_id=? AND user_id=? AND game=?",
+                "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
+                "AND p.user_id=l.user_id AND p.game=l.game "
+                "WHERE l.guild_id=? AND l.user_id=? AND l.game=?",
                 (guild_id, user_id, game),
             ) as cursor,
         ):
             row = await cursor.fetchone()
-            return GameLink(*row) if row else None
+            return GameLink(*row[:7], bool(row[7]), row[8]) if row else None
 
     async def delete_link(self, guild_id: int, user_id: int, game: str) -> bool:
         async with self.database.transaction() as db:
@@ -79,23 +87,29 @@ class SQLiteGameStats:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
-                "WHERE guild_id=? AND game=? ORDER BY user_id",
+                "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
+                "AND p.user_id=l.user_id AND p.game=l.game "
+                "WHERE l.guild_id=? AND l.game=? ORDER BY l.user_id",
                 (guild_id, game),
             ) as cursor,
         ):
-            return [GameLink(*row) for row in await cursor.fetchall()]
+            return [GameLink(*row[:7], bool(row[7]), row[8]) for row in await cursor.fetchall()]
 
     async def all_links(self, game: str) -> list[GameLink]:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
-                "WHERE game=? ORDER BY guild_id,user_id",
+                "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
+                "AND p.user_id=l.user_id AND p.game=l.game "
+                "WHERE l.game=? ORDER BY l.guild_id,l.user_id",
                 (game,),
             ) as cursor,
         ):
-            return [GameLink(*row) for row in await cursor.fetchall()]
+            return [GameLink(*row[:7], bool(row[7]), row[8]) for row in await cursor.fetchall()]
 
     async def is_baselined(self, link: GameLink) -> bool:
         async with (
@@ -120,9 +134,19 @@ class SQLiteGameStats:
             return await cursor.fetchone() is not None
 
     async def save_snapshot(
-        self, link: GameLink, ranks: dict[Queue, Rank | RatedRank], match_ids: list[str]
+        self,
+        link: GameLink,
+        ranks: dict[Queue, Rank | RatedRank],
+        match_ids: list[str],
+        loss_streak: int | None = None,
     ) -> None:
         async with self.database.transaction() as db:
+            if loss_streak is not None:
+                await db.execute(
+                    "UPDATE game_event_preferences SET loss_streak=? "
+                    "WHERE guild_id=? AND user_id=? AND game=?",
+                    (loss_streak, link.guild_id, link.user_id, link.game),
+                )
             for queue, rank in ranks.items():
                 await db.execute(
                     "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "

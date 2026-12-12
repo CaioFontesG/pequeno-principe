@@ -111,8 +111,12 @@ class GamePoller:
             except Exception:
                 logger.warning("Falha ao publicar eventos de jogo", exc_info=True)
                 continue
+            streaks = dict(batch.loss_streaks)
             for link, current, ids in pending:
-                await self.repository.save_snapshot(link, current, ids)
+                if link in streaks:
+                    await self.repository.save_snapshot(link, current, ids, streaks[link])
+                else:
+                    await self.repository.save_snapshot(link, current, ids)
             for link, name, snapshot in collector_pending:
                 await self.repository.save_collector_snapshot(link, name, snapshot)
             await self.repository.clear_deliveries(guild, self.game)

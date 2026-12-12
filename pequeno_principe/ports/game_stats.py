@@ -81,7 +81,11 @@ class GameStatsRepository(Protocol):
     async def is_baselined(self, link: GameLink) -> bool: ...
     async def was_match_processed(self, link: GameLink, match_id: str) -> bool: ...
     async def save_snapshot(
-        self, link: GameLink, ranks: dict[Queue, Rank | RatedRank], match_ids: list[str]
+        self,
+        link: GameLink,
+        ranks: dict[Queue, Rank | RatedRank],
+        match_ids: list[str],
+        loss_streak: int | None = None,
     ) -> None: ...
 
 

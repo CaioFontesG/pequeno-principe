@@ -153,6 +153,8 @@ class GameLink:
     tag: str
     puuid: str
     platform: str = "br1"
+    zoeira: bool = False
+    loss_streak: int = 0
 
 
 @dataclass(frozen=True, slots=True)

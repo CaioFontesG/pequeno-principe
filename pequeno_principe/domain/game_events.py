@@ -68,11 +68,21 @@ class RankedMatchEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class LolSpecialEvent:
+    link: GameLink
+    match_id: str
+    kind: str
+    value: int
+
+
+@dataclass(frozen=True, slots=True)
 class EventBatch:
     promotions: tuple[Promotion, ...]
     matches: tuple[RankedMatchEvent, ...]
     achievements: tuple[tuple[GameLink, tuple[Achievement, ...]], ...] = ()
     masteries: tuple[tuple[GameLink, tuple[Mastery, ...]], ...] = ()
+    lol_events: tuple[LolSpecialEvent, ...] = ()
+    loss_streaks: tuple[tuple[GameLink, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
