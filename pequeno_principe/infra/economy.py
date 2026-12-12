@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from pequeno_principe.domain.economy import MessageReward, VoiceReward, level
+from pequeno_principe.domain.economy import MessageReward, VoiceReward, daily_reward, level
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 
 
@@ -69,7 +69,7 @@ class SQLiteEconomyRepository:
                 if last == (date.fromisoformat(day) - timedelta(days=1)).isoformat()
                 else 1
             )
-            amount = 100 + min(streak - 1, 7) * 10
+            amount = daily_reward(streak)
             await db.execute(
                 "UPDATE economy_users SET last_daily=?, streak=? WHERE guild_id=? AND user_id=?",
                 (day, streak, guild_id, user_id),

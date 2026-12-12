@@ -8,10 +8,29 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from pequeno_principe.bot.responses import respond
-from pequeno_principe.domain.economy import level
+from pequeno_principe.domain.economy import (
+    DAILY_BONUS_DAYS,
+    MESSAGE_COOLDOWN_SECONDS,
+    MessageReward,
+    VoiceReward,
+    daily_reward,
+    level,
+)
 from pequeno_principe.domain.wallet import InsufficientFunds
 
 logger = logging.getLogger(__name__)
+
+
+def earning_summary():
+    return (
+        "**Como ganhar moedas**\n"
+        f"💬 {MessageReward().calculate(1).coins} por mensagem "
+        f"(uma a cada {MESSAGE_COOLDOWN_SECONDS}s)\n"
+        f"🎙️ {VoiceReward().calculate(1).coins} por minuto em call com 2+ pessoas, "
+        "sem estar mutado ou ensurdecido e fora do canal AFK\n"
+        f"📅 /daily: {daily_reward(1)} moedas e bônus por sequência\n"
+        "🎮 Vitórias em jogos rendem moedas; o prêmio varia conforme o jogo."
+    )
 
 
 class Economy(commands.Cog):
@@ -167,7 +186,7 @@ class Economy(commands.Cog):
                     with contextlib.suppress(discord.HTTPException):
                         await message.add_reaction("🌟")
 
-    @app_commands.command(name="daily", description="Pegue sua recompensa diária")
+    @app_commands.command(name="daily", description="Pegue moedas com bônus de sequência")
     @app_commands.guild_only()
     async def daily(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -176,9 +195,17 @@ class Economy(commands.Cog):
         )
         await respond(
             interaction,
-            f"Você ganhou **{amount} moedas**! Sequência: **{streak} dia(s)**. ✨"
-            if claimed
-            else "Você já pegou sua recompensa hoje. Volte amanhã! ✨",
+            (
+                f"Você ganhou **{amount} moedas**!"
+                if claimed
+                else "Você já pegou sua recompensa hoje."
+            )
+            + f"\nSequência: **{streak} dia(s)**. "
+            + (
+                f"Próximo /daily: **{daily_reward(streak + 1)} moedas**."
+                if streak < DAILY_BONUS_DAYS + 1
+                else "Você atingiu o bônus máximo!"
+            ),
         )
 
     @app_commands.command(name="saldo", description="Veja quantas moedas alguém tem")
@@ -192,7 +219,7 @@ class Economy(commands.Cog):
         await respond(
             interaction,
             f"**{discord.utils.escape_markdown(member.display_name)}** "
-            f"tem **{balance} moedas**. 🪙",
+            f"tem **{balance} moedas**. 🪙\n\n{earning_summary()}",
             title="Carteira",
         )
 
@@ -209,7 +236,7 @@ class Economy(commands.Cog):
         await respond(
             interaction,
             f"Nível **{level(xp)}** • **{xp} XP**\n🪙 **{balance} moedas**\n"
-            f"🔥 Sequência diária: **{streak} dia(s)**",
+            f"🔥 Sequência diária: **{streak} dia(s)**\n\n{earning_summary()}",
             title=f"Perfil de {member.display_name}"[:256],
         )
 

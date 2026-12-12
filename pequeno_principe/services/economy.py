@@ -3,6 +3,7 @@ import logging
 from collections import OrderedDict
 from datetime import UTC, datetime, time, timedelta
 
+from pequeno_principe.domain.economy import MESSAGE_COOLDOWN_SECONDS
 from pequeno_principe.ports.economy import EconomyRepository
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ class EconomyService:
     async def message(self, guild, user, now):
         async with self.lock:
             key = (guild, user)
-            cutoff = now.timestamp() - 60
+            cutoff = now.timestamp() - MESSAGE_COOLDOWN_SECONDS
             while self.cooldowns and next(iter(self.cooldowns.values())) <= cutoff:
                 self.cooldowns.popitem(last=False)
             rewarded = key not in self.cooldowns and len(self.cooldowns) < 10000
