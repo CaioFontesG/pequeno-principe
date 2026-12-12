@@ -16,11 +16,13 @@ class AchievementCollector:
         max_titles=5,
         milestones=SCORE_MILESTONES,
         empty_history_is_private=True,
+        track_score: bool = False,
     ):
         self.provider, self.repository, self.clock = provider, repository, clock
         self.max_titles = max_titles
         self.milestones = milestones
         self.empty_history_is_private = empty_history_is_private
+        self.track_score = track_score
 
     async def collect(self, player, cache=None):
         cache = {} if cache is None else cache
@@ -36,11 +38,14 @@ class AchievementCollector:
             history = await read("recent_games")
             profile = (
                 await read("profile")
-                if (self.milestones and not baselined)
+                if self.track_score
+                or (self.milestones and not baselined)
                 or (self.empty_history_is_private and not history and score is None)
                 else None
             )
             effective_score = profile.score if profile else score
+            if self.track_score and effective_score is None:
+                effective_score = score
             if (
                 self.empty_history_is_private
                 and not history
@@ -79,6 +84,8 @@ class AchievementCollector:
                             )
                         )
                     score = profile.score
+            if self.track_score:
+                score = effective_score
             fetched = 0
             for title in history:
                 old = old_titles.get(title.title_id)

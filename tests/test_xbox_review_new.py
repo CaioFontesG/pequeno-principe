@@ -19,6 +19,51 @@ from pequeno_principe.services.play_together import PlayTogetherService
 
 
 @pytest.mark.asyncio
+async def test_track_score_without_milestones(tmp_path):
+    db = Database(tmp_path / "db")
+    await db.open()
+    await db.migrate()
+    try:
+        repo, provider, clock = SQLiteAchievements(db), Provider(), Clock()
+        provider.games = []
+        provider.score = 12
+        collector = AchievementCollector(
+            provider, repo, clock, milestones=(), empty_history_is_private=False, track_score=True
+        )
+        p = (await AchievementLinks(provider, repo, collector, clock).link(1, 1, "name")).player
+        assert await repo.state(p) == (True, False, 12)
+        provider.score = 15
+        await collector.collect(p)
+        assert await repo.state(p) == (True, False, 15)
+        provider.score = None
+        await collector.collect(p)
+        assert await repo.state(p) == (True, False, 15)
+        assert await repo.pending("xbox") == []
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_default_does_not_fetch_profile_without_title_growth(tmp_path):
+    db = Database(tmp_path / "db")
+    await db.open()
+    await db.migrate()
+    try:
+        repo, provider, clock = SQLiteAchievements(db), Provider(), Clock()
+        collector = AchievementCollector(provider, repo, clock)
+        p = (await AchievementLinks(provider, repo, collector, clock).link(1, 1, "name")).player
+
+        async def no_profile(*args):
+            raise AssertionError("profile should not be called again")
+
+        provider.profile = no_profile
+        await collector.collect(p)
+        assert await repo.state(p) == (True, False, provider.score)
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
 async def test_steam_baseline_new_title_and_unchanged_writes(tmp_path):
     db = Database(tmp_path / "db")
     await db.open()
