@@ -6,6 +6,14 @@ class SQLiteGameStats:
     def __init__(self, database: Database):
         self.database = database
 
+    async def _current(self, db, link):
+        async with db.execute(
+            "SELECT 1 FROM game_links WHERE guild_id=? AND user_id=? AND game=? "
+            "AND puuid=? AND platform=?",
+            (link.guild_id, link.user_id, link.game, link.puuid, link.platform),
+        ) as cursor:
+            return await cursor.fetchone() is not None
+
     async def get_collector_snapshot(self, link: GameLink, collector: str) -> str | None:
         async with (
             self.database.connection() as db,
@@ -20,6 +28,8 @@ class SQLiteGameStats:
 
     async def save_collector_snapshot(self, link: GameLink, collector: str, snapshot: str) -> None:
         async with self.database.transaction() as db:
+            if not await self._current(db, link):
+                return
             await db.execute(
                 "INSERT INTO game_collector_snapshots VALUES (?, ?, ?, ?, ?) "
                 "ON CONFLICT(guild_id,user_id,game,collector) DO UPDATE SET "
@@ -141,6 +151,8 @@ class SQLiteGameStats:
         loss_streak: int | None = None,
     ) -> None:
         async with self.database.transaction() as db:
+            if not await self._current(db, link):
+                return
             if loss_streak is not None:
                 await db.execute(
                     "UPDATE game_event_preferences SET loss_streak=? "
@@ -198,6 +210,8 @@ class SQLiteGameStats:
 
     async def save_rank(self, link: GameLink, queue: Queue, rank: Rank | RatedRank) -> None:
         async with self.database.transaction() as db:
+            if not await self._current(db, link):
+                return
             await db.execute(
                 "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET tier=excluded.tier, "
@@ -231,6 +245,8 @@ class SQLiteGameStats:
 
     async def mark_match(self, link: GameLink, match_id: str) -> bool:
         async with self.database.transaction() as db:
+            if not await self._current(db, link):
+                return False
             cursor = await db.execute(
                 "INSERT INTO game_processed_matches (guild_id,user_id,game,match_id) "
                 "VALUES (?, ?, ?, ?) ON CONFLICT(guild_id,user_id,game,match_id) DO NOTHING",

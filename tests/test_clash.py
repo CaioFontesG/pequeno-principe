@@ -66,6 +66,16 @@ async def test_daily_delivery_and_guild_isolation(tmp_path):
         async def all_links(self, game):
             return [GameLink(1, 10, game, "a", "b", "p"), GameLink(2, 20, game, "a", "b", "other")]
 
+        async def get_link(self, guild_id, user_id, game):
+            return next(
+                (
+                    link
+                    for link in await self.all_links(game)
+                    if link.guild_id == guild_id and link.user_id == user_id
+                ),
+                None,
+            )
+
     class Provider:
         async def clash_tournaments(self, platform):
             return (

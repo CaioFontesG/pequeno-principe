@@ -2,6 +2,7 @@ from pequeno_principe.domain.game_stats import GameLink, LiveGame
 from pequeno_principe.infra.auto_betting import SQLiteAutoBetRepository
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.ports.game_stats import GameNotFound
 from pequeno_principe.services.auto_betting import AutoBetService
 from pequeno_principe.services.auto_betting_poller import AutoBetPoller
@@ -61,6 +62,8 @@ async def test_discovery_deadlines_and_match_throttle(tmp_path):
     await db.migrate()
     now = [1000]
     links, source = Links(), Source()
+    for link in links.items:
+        await SQLiteGameStats(db).save_link(link)
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
     repo = SQLiteAutoBetRepository(db)
     service = AutoBetService(repo, betting, links, source, clock=lambda: now[0])
@@ -91,6 +94,8 @@ async def test_publish_failure_cancels_and_no_links_make_no_requests(tmp_path):
     await db.open()
     await db.migrate()
     links, source = Links(), Source()
+    for link in links.items:
+        await SQLiteGameStats(db).save_link(link)
     betting = BettingService(SQLiteBettingRepository(db))
     repo = SQLiteAutoBetRepository(db)
     service = AutoBetService(repo, betting, links, source, clock=lambda: 1000)

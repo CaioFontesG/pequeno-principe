@@ -135,6 +135,7 @@ async def test_cycle_retry_awards_once_before_delivery(repository):
     repo = SimpleNamespace(
         links=AsyncMock(return_value=[]),
         pending=AsyncMock(return_value=[event]),
+        get_link=AsyncMock(return_value=event.player),
         mark_delivered=AsyncMock(),
     )
     publisher = SimpleNamespace(publish_milestone=AsyncMock(side_effect=[RuntimeError(), False]))

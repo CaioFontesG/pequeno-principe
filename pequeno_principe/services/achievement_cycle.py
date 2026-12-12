@@ -127,14 +127,18 @@ class AchievementCycle:
             # If presence is unavailable, only the time thresholds can establish readiness.
             playing = presence.get(session.player.player_id) if presence_ok else session.title_name
             if session_ready(session, playing, now):
-                ready.append(session)
                 try:
+                    if not await self._current(session.player):
+                        continue
+                    ready.append(session)
                     if self.rewards is None:
                         await self.publisher.publish_session(session)
                     else:
                         coins = await self.rewards.award(
                             claims_for_achievement_events(session.events)
                         )
+                        if not await self._current(session.player):
+                            continue
                         await self.publisher.publish_session(session, coins)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
@@ -144,13 +148,24 @@ class AchievementCycle:
         for event in pending:
             if event.kind == AchievementKind.MILESTONE:
                 try:
+                    if not await self._current(event.player):
+                        continue
                     if self.rewards is None:
                         await self.publisher.publish_milestone(event)
                     else:
                         coins = await self.rewards.award(claims_for_achievement_events((event,)))
+                        if not await self._current(event.player):
+                            continue
                         await self.publisher.publish_milestone(event, coins)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
                 await self.repository.mark_delivered(event)
         return invites, ready
+
+    async def _current(self, player):
+        current = await self.repository.get_link(player.guild_id, player.user_id, player.platform)
+        return current is not None and (current.player_id, current.linked_at) == (
+            player.player_id,
+            player.linked_at,
+        )

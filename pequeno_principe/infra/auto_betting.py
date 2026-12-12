@@ -8,6 +8,13 @@ class SQLiteAutoBetRepository:
     async def create(self, market, creator_id, question, players):
         async with self.database.transaction() as db:
             async with db.execute(
+                "SELECT 1 FROM game_links WHERE guild_id=? AND user_id=? AND game=? "
+                "AND puuid=? AND platform=?",
+                (market.guild_id, market.user_id, market.game, market.puuid, market.platform),
+            ) as cursor:
+                if not await cursor.fetchone():
+                    return None
+            async with db.execute(
                 "SELECT 1 FROM auto_bets WHERE guild_id=? AND game=? AND match_id=?",
                 (market.guild_id, market.game, market.match_id),
             ) as cursor:

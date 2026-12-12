@@ -43,7 +43,7 @@ class GamePoller:
         cache = {}
         for guild, links in guilds.items():
             diffs, pending, collected, collector_pending = [], [], defaultdict(list), []
-            challenge_level_changes = set()
+            challenge_level_changes = defaultdict(set)
             for link in links:
                 for collector in self.collectors:
                     try:
@@ -59,7 +59,7 @@ class GamePoller:
                             if events:
                                 collected[collector.batch_field].append((link, events))
                                 if hasattr(collector, "level_changes"):
-                                    challenge_level_changes.update(
+                                    challenge_level_changes[link].update(
                                         collector.level_changes(link, previous, events)
                                     )
                             collector_pending.append((link, collector.name, snapshot))
@@ -102,13 +102,31 @@ class GamePoller:
                     return
                 except Exception:
                     logger.warning("Falha ao consultar vínculo de jogo", exc_info=True)
+            current_links = {}
+            for link in links:
+                current = await self.repository.get_link(link.guild_id, link.user_id, link.game)
+                current_links[link] = bool(
+                    current and (current.puuid, current.platform) == (link.puuid, link.platform)
+                )
+            diffs = [diff for diff in diffs if current_links[diff.link]]
+            pending = [item for item in pending if current_links[item[0]]]
+            collector_pending = [item for item in collector_pending if current_links[item[0]]]
+            collected = {
+                key: [item for item in value if current_links[item[0]]]
+                for key, value in collected.items()
+            }
             if not pending and not collector_pending:
                 continue
             try:
                 batch = self.engine.diff(tuple(diffs))
                 batch = replace(
                     batch,
-                    challenge_level_changes=frozenset(challenge_level_changes),
+                    challenge_level_changes=frozenset(
+                        change
+                        for link, changes in challenge_level_changes.items()
+                        if current_links[link]
+                        for change in changes
+                    ),
                     **{key: tuple(value) for key, value in collected.items()},
                 )
                 await self.publisher.publish(guild, self.game, batch)

@@ -46,7 +46,7 @@ class ClashPoller:
                 for tournament in candidates.values():
                     if await self.repository.delivered(guild, tournament.id):
                         continue
-                    users = []
+                    matched = []
                     for link in members:
                         if not any(
                             t.id == tournament.id for t in tournaments.get(link.platform, ())
@@ -55,8 +55,16 @@ class ClashPoller:
                         for team_id in await self.provider.clash_players(link.puuid, link.platform):
                             team = await self.provider.clash_team(team_id, link.platform)
                             if team.tournament_id == tournament.id:
-                                users.append(link.user_id)
+                                matched.append(link)
                                 break
+                    users = []
+                    for link in matched:
+                        current = await self.links.get_link(guild, link.user_id, link.game)
+                        if current and (current.puuid, current.platform) == (
+                            link.puuid,
+                            link.platform,
+                        ):
+                            users.append(link.user_id)
                     if await self.publisher.publish_clash(guild, tournament, users):
                         await self.repository.mark_delivered(guild, tournament.id)
             except Exception:

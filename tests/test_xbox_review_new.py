@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -16,6 +17,31 @@ from pequeno_principe.services.achievement_links import AchievementLinks
 from pequeno_principe.services.achievement_queries import AchievementQueries
 from pequeno_principe.services.game_pass_digest import GamePassDigest
 from pequeno_principe.services.play_together import PlayTogetherService
+
+
+@pytest.mark.parametrize("platform", ["xbox", "steam"])
+async def test_collector_ignores_link_replaced_during_api_call(tmp_path, platform):
+    db = Database(tmp_path / "db")
+    await db.open()
+    await db.migrate()
+    try:
+        repo, provider, clock = SQLiteAchievements(db), Provider(), Clock()
+        old = replace(player(1, clock), platform=platform)
+        new = replace(old, player_id="replacement")
+        await repo.save_link(old)
+
+        async def relink(_):
+            await repo.save_link(new)
+            return [GameProgress("1", "game", 1, 2, None, None, None)]
+
+        provider.recent_games = relink
+        collector = AchievementCollector(provider, repo, clock, milestones=())
+        await collector.collect(old)
+        assert await repo.state(new) == (False, False, None)
+        assert await repo.titles(new) == {}
+        assert await repo.pending(platform) == []
+    finally:
+        await db.close()
 
 
 @pytest.mark.asyncio

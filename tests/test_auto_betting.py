@@ -11,6 +11,7 @@ from pequeno_principe.domain.rewards import RewardClaim
 from pequeno_principe.infra.auto_betting import SQLiteAutoBetRepository
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.lol_mappers import map_live_game
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
@@ -49,6 +50,8 @@ async def test_source_failure_refunds_at_deadline(tmp_path, error):
     db = Database(tmp_path / "failure.db")
     await db.open()
     await db.migrate()
+    for game in ("lol", "tft"):
+        await SQLiteGameStats(db).save_link(GameLink(1, 1, game, "A", "x", "target"))
     now = [1000]
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
     wallet = WalletService(SQLiteWalletRepository(db))
@@ -88,6 +91,8 @@ async def test_market_restart_deadline_and_refund(tmp_path):
     db = Database(tmp_path / "auto.db")
     await db.open()
     await db.migrate()
+    for game in ("lol", "tft"):
+        await SQLiteGameStats(db).save_link(GameLink(1, 1, game, "A", "x", "target"))
     now = [1000]
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
     wallet = WalletService(SQLiteWalletRepository(db))
@@ -121,6 +126,8 @@ async def test_result_and_remake(tmp_path):
     db = Database(tmp_path / "result.db")
     await db.open()
     await db.migrate()
+    for game in ("lol", "tft"):
+        await SQLiteGameStats(db).save_link(GameLink(1, 1, game, "A", "x", "target"))
     now = [1000]
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
     matches = Matches()
@@ -199,6 +206,8 @@ async def test_automatic_payout_does_not_consume_achievement_cap(tmp_path):
     db = Database(tmp_path / "payout.db")
     await db.open()
     await db.migrate()
+    for game in ("lol", "tft"):
+        await SQLiteGameStats(db).save_link(GameLink(1, 1, game, "A", "x", "target"))
     now = [1000]
     wallet = WalletService(SQLiteWalletRepository(db))
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
@@ -231,6 +240,8 @@ async def test_tft_placement(tmp_path, placement, status):
     db = Database(tmp_path / "tft.db")
     await db.open()
     await db.migrate()
+    for game in ("lol", "tft"):
+        await SQLiteGameStats(db).save_link(GameLink(1, 1, game, "A", "x", "target"))
     now = [1000]
     betting = BettingService(SQLiteBettingRepository(db, clock=lambda: now[0]))
     matches = Matches()

@@ -12,6 +12,7 @@ class ClashProvider(Protocol):
 
 class ClashLinks(Protocol):
     async def all_links(self, game: str) -> list[GameLink]: ...
+    async def get_link(self, guild_id: int, user_id: int, game: str) -> GameLink | None: ...
 
 
 class ClashRepository(Protocol):

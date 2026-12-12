@@ -50,6 +50,7 @@ async def test_cycle_retry_and_no_channel(rewards, kind):
     repo = SimpleNamespace(
         links=AsyncMock(return_value=[]),
         pending=AsyncMock(return_value=[event]),
+        get_link=AsyncMock(return_value=event.player),
         mark_delivered=AsyncMock(),
     )
     method = AsyncMock(side_effect=[RuntimeError("send"), False])
@@ -74,6 +75,7 @@ async def test_cycle_award_failure_does_not_publish_or_deliver(rewards, kind):
     repo = SimpleNamespace(
         links=AsyncMock(return_value=[]),
         pending=AsyncMock(return_value=[event]),
+        get_link=AsyncMock(return_value=event.player),
         mark_delivered=AsyncMock(),
     )
     publisher = SimpleNamespace(publish_session=AsyncMock(), publish_milestone=AsyncMock())

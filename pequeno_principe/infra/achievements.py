@@ -21,6 +21,14 @@ class SQLiteAchievements:
     def __init__(self, database: Database):
         self._database = database
 
+    async def _current(self, db, player):
+        async with db.execute(
+            "SELECT 1 FROM achievement_links WHERE guild_id=? AND user_id=? AND platform=? "
+            "AND player_id=? AND linked_at=?",
+            (*_key(player), player.player_id, _time(player.linked_at)),
+        ) as cursor:
+            return await cursor.fetchone() is not None
+
     async def save_link(self, player):
         async with self._database.transaction() as db:
             await db.execute(
@@ -88,6 +96,8 @@ class SQLiteAchievements:
 
     async def set_state(self, player, baselined, privacy, score):
         async with self._database.transaction() as db:
+            if not await self._current(db, player):
+                return
             await db.execute(
                 "UPDATE achievement_links SET baselined=?,privacy_blocked=?,score=? "
                 "WHERE guild_id=? AND user_id=? AND platform=?",
@@ -120,6 +130,8 @@ class SQLiteAchievements:
 
     async def save_titles(self, player, titles):
         async with self._database.transaction() as db:
+            if not await self._current(db, player):
+                return
             await db.executemany(
                 "INSERT INTO achievement_titles VALUES (?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(guild_id,user_id,platform,title_id) DO UPDATE SET "
@@ -141,6 +153,8 @@ class SQLiteAchievements:
 
     async def insert_event(self, event):
         async with self._database.transaction() as db:
+            if not await self._current(db, event.player):
+                return False
             cursor = await db.execute(
                 "INSERT OR IGNORE INTO achievement_events "
                 "(guild_id,user_id,platform,key,kind,title_id,title_name,name,points,"
@@ -189,6 +203,8 @@ class SQLiteAchievements:
 
     async def mark_delivered(self, event):
         async with self._database.transaction() as db:
+            if not await self._current(db, event.player):
+                return
             await db.execute(
                 "UPDATE achievement_events SET delivered=1 "
                 "WHERE guild_id=? AND user_id=? AND platform=? AND key=?",

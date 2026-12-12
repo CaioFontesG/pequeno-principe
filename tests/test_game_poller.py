@@ -197,3 +197,42 @@ async def test_delivery_cleanup_waits_for_snapshots_and_is_scoped(setup):
     assert not await repo.was_delivered(1, "tft", "pending")
     assert await repo.was_delivered(2, "tft", "other")
     assert await repo.was_delivered(1, "other", "other")
+
+
+async def test_stale_snapshot_writes_do_not_modify_replacement(setup):
+    repo, _, _, _ = setup
+    old = GameLink(1, 1, "tft", "a", "tag", "a")
+    new = GameLink(1, 1, "tft", "b", "tag", "b")
+    await repo.save_link(old)
+    await repo.save_link(new)
+    await repo.save_snapshot(old, {Q: Rank(Tier.GOLD, "IV", 0)}, ["old"], 4)
+    await repo.save_collector_snapshot(old, "test", "old")
+    await repo.save_rank(old, Q, Rank(Tier.GOLD, "IV", 0))
+    await repo.mark_match(old, "old2")
+    assert not await repo.is_baselined(new)
+    assert await repo.get_rank(new, Q) is None
+    assert not await repo.was_match_processed(new, "old")
+    assert not await repo.was_match_processed(new, "old2")
+    assert (await repo.get_link(1, 1, "tft")).loss_streak == 0
+    assert await repo.get_collector_snapshot(new, "test") is None
+
+
+async def test_relink_during_query_discards_only_stale_player(setup):
+    repo, source, publisher, poller = setup
+    a = GameLink(1, 1, "tft", "a", "tag", "a")
+    b = GameLink(1, 2, "tft", "b", "tag", "b")
+    await repo.save_link(a)
+    await repo.save_link(b)
+    await poller.cycle()
+    source.rank = Rank(Tier.GOLD, "III", 0)
+    original = source.ranks
+
+    async def relink(puuid, platform):
+        if puuid == "a":
+            await repo.save_link(GameLink(1, 1, "tft", "new", "tag", "new"))
+        return await original(puuid, platform)
+
+    source.ranks = relink
+    await poller.cycle()
+    assert [event.link.user_id for event in publisher.batches[-1].promotions] == [2]
+    assert not await repo.is_baselined(a)

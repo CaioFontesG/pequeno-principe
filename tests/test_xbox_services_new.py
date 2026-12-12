@@ -35,6 +35,16 @@ class Repo:
     async def links(self, platform):
         return self.players
 
+    async def get_link(self, guild_id, user_id, platform):
+        return next(
+            (
+                p
+                for p in self.players
+                if (p.guild_id, p.user_id, p.platform) == (guild_id, user_id, platform)
+            ),
+            None,
+        )
+
     async def pending(self, platform):
         return [e for e in self.events if e.key not in self.delivered]
 
