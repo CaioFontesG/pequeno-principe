@@ -33,6 +33,8 @@ class Settings:
     lol_data_source: str = "riot_api"
     openxbl_api_key: str | None = field(default=None, repr=False)
     xbox_data_source: str = "openxbl"
+    steam_api_key: str | None = field(default=None, repr=False)
+    steam_data_source: str = "web_api"
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -86,6 +88,9 @@ class Settings:
         xbox_data_source = os.getenv("XBOX_DATA_SOURCE", "openxbl").strip().lower()
         if xbox_data_source != "openxbl":
             raise ConfigError("XBOX_DATA_SOURCE deve ser openxbl.")
+        steam_data_source = os.getenv("STEAM_DATA_SOURCE", "web_api").strip().lower()
+        if steam_data_source != "web_api":
+            raise ConfigError("STEAM_DATA_SOURCE deve ser web_api.")
         return cls(
             token,
             db,
@@ -107,4 +112,6 @@ class Settings:
             lol_data_source,
             os.getenv("OPENXBL_API_KEY", "").strip() or None,
             xbox_data_source,
+            os.getenv("STEAM_API_KEY", "").strip() or None,
+            steam_data_source,
         )
