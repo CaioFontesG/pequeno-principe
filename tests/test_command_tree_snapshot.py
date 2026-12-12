@@ -1,13 +1,18 @@
 import json
 import logging
 import os
+import pkgutil
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
+import pytest
+
+from pequeno_principe.bot import features
 from pequeno_principe.bot.features.guide import Guide
+from pequeno_principe.bot.guide_content import build_guide
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 
@@ -78,3 +83,43 @@ async def test_command_tree_and_guide_snapshot(tmp_path, monkeypatch):
         assert_snapshot("guide_snapshot.json", embeds)
     finally:
         await bot.close()
+
+
+@pytest.mark.parametrize(
+    "enabled", [(), ("tft",), ("steam", "lol"), ("tft", "steam", "lol", "xbox")]
+)
+async def test_guide_independent_of_feature_order(tmp_path, monkeypatch, enabled):
+    modules = list(pkgutil.iter_modules(features.__path__, features.__name__ + "."))
+    game_names = {"duel_games", "lol", "steam", "tft", "trivia", "word_games", "xbox"}
+    game_modules = [module for module in modules if module.name.rsplit(".", 1)[-1] in game_names]
+
+    def with_game_order(ordered_games):
+        games = iter(ordered_games)
+        return [next(games) if module in game_modules else module for module in modules]
+
+    guides = []
+    orders = (game_modules, list(reversed(game_modules)), game_modules[::2] + game_modules[1::2])
+    for index, order in enumerate(map(with_game_order, orders)):
+        monkeypatch.setattr(
+            "pequeno_principe.bot.client.pkgutil.iter_modules",
+            lambda *args, order=order: iter(order),
+        )
+        settings = Settings(
+            discord_token="fake-discord-token",
+            database_path=tmp_path / f"bot{index}.db",
+            music_cache_dir=tmp_path / f"cache{index}",
+            timezone=ZoneInfo("America/Fortaleza"),
+            log_level=logging.INFO,
+            ytdlp_cookies=None,
+            riot_api_key="fake" if "tft" in enabled else None,
+            riot_lol_api_key="fake" if "lol" in enabled else None,
+            openxbl_api_key="fake" if "xbox" in enabled else None,
+            steam_api_key="fake" if "steam" in enabled else None,
+        )
+        bot = Container(settings).create_bot()
+        try:
+            await bot.setup_hook()
+            guides.append(build_guide(bot.tree))
+        finally:
+            await bot.close()
+    assert guides[0] == guides[1] == guides[2]

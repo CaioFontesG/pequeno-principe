@@ -33,6 +33,22 @@ from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
 from pequeno_principe.services.guide import GuideService
 
 
+def test_other_areas_preserve_tree_order():
+    def command(name):
+        return SimpleNamespace(qualified_name=name, description=name, checks=())
+
+    known = command("ping")
+    unknown = [command("zebra"), command("abelha")]
+
+    def guide(commands):
+        tree = SimpleNamespace(walk_commands=lambda **kwargs: [] if kwargs else commands)
+        return build_guide(tree)
+
+    pages = guide([unknown[0], known, unknown[1]])
+    others = next(page for page in pages if page.key == "Outros")
+    assert others.embeds[0].fields[0].value == "/zebra — zebra · /abelha — abelha"
+
+
 def test_category_and_pagination():
     cats = [SimpleNamespace(name="ℹ️ Info"), SimpleNamespace(name="✨ ÍNFÓ ✨")]
     assert find_info_category(cats) is cats[1]

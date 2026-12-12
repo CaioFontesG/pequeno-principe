@@ -28,6 +28,38 @@ AREAS = {
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
     "Configuração e admin": "configurar guia ping ajuda",
 }
+# A ordem dos jogos independe do carregamento das features e das integrações disponíveis.
+GAME_COMMAND_ORDER = (
+    "velha",
+    "steam perfil",
+    "steam ranking",
+    "vincular tft",
+    "vincular steam",
+    "vincular lol",
+    "vincular xbox",
+    "desvincular tft",
+    "desvincular steam",
+    "desvincular lol",
+    "desvincular xbox",
+    "tft perfil",
+    "tft ranking",
+    "lol perfil",
+    "lol ranking",
+    "trivia jogar",
+    "forca",
+    "termo",
+    "chutar",
+    "xbox perfil",
+    "xbox ranking",
+    "xbox online",
+    "duelo",
+    "lol maestria",
+    "lol aovivo",
+    "trivia adicionar",
+    "trivia remover",
+    "desistir",
+)
+GAME_COMMAND_POSITIONS = {name: index for index, name in enumerate(GAME_COMMAND_ORDER)}
 INTRO = {
     "Música": (
         "Entre em um canal de voz e peça uma música; para usar o painel, fique no mesmo canal "
@@ -211,6 +243,11 @@ def build_guide(tree, footer="", command_ids=None):
         root = command.qualified_name.split()[0]
         area = next((key for key, names in AREAS.items() if root in names.split()), "Outros")
         areas[area].append(command)
+    areas["Jogos"].sort(
+        key=lambda command: GAME_COMMAND_POSITIONS.get(
+            command.qualified_name, len(GAME_COMMAND_POSITIONS)
+        )
+    )
     pages = []
     for area, commands in areas.items():
         if not commands:

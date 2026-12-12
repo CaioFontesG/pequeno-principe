@@ -41,12 +41,6 @@ class PrinceBot(commands.Bot):
         self._music_cleanup_task = asyncio.create_task(self.container.music_cache.run_cleanup())
         for feature in pkgutil.iter_modules(features.__path__, features.__name__ + "."):
             await importlib.import_module(feature.name).setup(self, self.container)
-            if feature.name == features.__name__ + ".tft":
-                # Preserve the established guide order at this point in feature loading.
-                for name in ("vincular", "desvincular", "tft", "lol"):
-                    command = self.tree.remove_command(name)
-                    if command is not None:
-                        self.tree.add_command(command)
         self._poller_tasks = [
             asyncio.create_task(self._run_poller(poller)) for poller in self.container.pollers
         ]

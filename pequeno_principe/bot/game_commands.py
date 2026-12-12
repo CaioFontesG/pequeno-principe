@@ -62,14 +62,6 @@ def register_game(bot, game, link, unlink):
             group = app_commands.Group(name=name, description=description, guild_only=True)
             bot.tree.add_command(group)
         group.add_command(command)
-        # Group.commands preserves insertion order; rebuild with the public API.
-        commands = {item.name: item for item in group.commands}
-        for item in list(group.commands):
-            group.remove_command(item.name)
-        known = ("tft", "steam", "lol", "xbox")
-        for key in (*known, *(key for key in commands if key not in known)):
-            if key in commands:
-                group.add_command(commands[key])
 
 
 def unregister_game(bot, game):
