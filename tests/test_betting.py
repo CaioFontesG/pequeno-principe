@@ -45,7 +45,9 @@ async def test_refund_without_winners(betting, action):
     service, wallet = betting
     await wallet.credit(1, 1, 10, "teste")
     bet = await service.create(1, 1, "Pergunta", "A", "B")
-    await service.join(1, bet.id, 1, 0, 10)
+    await service.join(1, bet.id, 1, 0, 4)
+    joined = await service.join(1, bet.id, 1, 0, 6)
+    assert joined.stakes[1] == (0, 10)
     if action != "cancel":
         await service.transition(1, bet.id, 2, True, "close")
     await service.transition(1, bet.id, 2, True, action)

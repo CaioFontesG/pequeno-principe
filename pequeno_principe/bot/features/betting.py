@@ -6,6 +6,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.domain.betting import parimutuel_payout
 from pequeno_principe.domain.wallet import InsufficientFunds
 
 
@@ -28,6 +29,13 @@ def render(bet):
             f"{sum(amount for _, amount in people)} moedas • {len(people)} pessoa(s)\n"
             f"{details or 'Ainda ninguém'}"
         )
+    if bet.status.startswith("resolved_"):
+        side = int(bet.status[-1])
+        if not any(chosen == side for chosen, _ in bet.stakes.values()):
+            lines.append("Ninguém apostou no lado vencedor; as apostas foram reembolsadas.")
+        elif bet.stakes:
+            payouts = parimutuel_payout(bet.stakes, side)
+            lines.append(f"**Total pago aos vencedores:** {sum(payouts.values())} moedas")
     return embed(
         f"{discord.utils.escape_markdown(bet.question)}\n\n"
         + "\n\n".join(lines)
@@ -64,8 +72,8 @@ def view_for(bet):
 class StakeModal(discord.ui.Modal, title="Entrar na aposta"):
     amount = discord.ui.TextInput(label="Quantas moedas?", max_length=19, placeholder="Ex.: 100")
 
-    def __init__(self, bet_id, side):
-        super().__init__()
+    def __init__(self, bet_id, side, label):
+        super().__init__(title=f"Apostar: {label}"[:45])
         self.bet_id, self.side = bet_id, side
 
     async def on_submit(self, interaction):
@@ -86,7 +94,15 @@ class StakeModal(discord.ui.Modal, title="Entrar na aposta"):
         await interaction.client.get_cog("Betting").refresh(
             interaction, bet.id, interaction.message
         )
-        await respond(interaction, "Aposta registrada! Boa sorte! 🍀")
+        total = bet.stakes[interaction.user.id][1]
+        previous = total - int(value)
+        label = (bet.side_a, bet.side_b)[self.side]
+        receipt = (
+            f"Lado: {label}\nDebitado agora: {value} moedas\nTotal nesse lado: {total} moedas."
+        )
+        if previous:
+            receipt += f"\nVocê já tinha {previous}; agora são {total}. O valor foi somado."
+        await respond(interaction, receipt)
 
 
 class Confirm(discord.ui.View):
@@ -141,7 +157,9 @@ class BetButton(
             await respond(interaction, "Use este botão dentro do servidor.")
             return
         if self.action.startswith("join"):
-            await interaction.response.send_modal(StakeModal(self.bet_id, int(self.action[-1])))
+            await interaction.response.send_modal(
+                StakeModal(self.bet_id, int(self.action[-1]), self.item.label)
+            )
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
