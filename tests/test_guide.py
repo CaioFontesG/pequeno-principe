@@ -463,6 +463,20 @@ async def test_command_id_cache_and_fallback():
     assert await cog.fetch_ids(guild) == {"tocar": 2}
 
 
+@pytest.mark.parametrize("first_results", [[OSError(), OSError()], [[], []]])
+async def test_command_id_cache_retries_empty_results(first_results):
+    command = SimpleNamespace(name="tocar", id=2, type=discord.AppCommandType.chat_input)
+    tree = SimpleNamespace(fetch_commands=AsyncMock(side_effect=[*first_results, [command], []]))
+    cog = Guide(SimpleNamespace(tree=tree), None)
+    guild = SimpleNamespace(id=42)
+
+    assert await cog.fetch_ids(guild) == {}
+    assert guild.id not in cog.command_ids
+    assert await cog.fetch_ids(guild) == {"tocar": 2}
+    assert await cog.fetch_ids(guild) == {"tocar": 2}
+    assert tree.fetch_commands.await_count == 4
+
+
 def test_field_pagination():
     values = "\n".join(["<@123> " + "x" * 400] * 6)
     fields = (GuideField("Nome", values),) + tuple(GuideField(str(i), "v" * 900) for i in range(30))

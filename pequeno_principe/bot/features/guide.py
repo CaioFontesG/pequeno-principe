@@ -44,6 +44,8 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
                     if c.type == discord.AppCommandType.chat_input and c.id
                 }
             )
+        if not ids:
+            return ids
         self.command_ids[guild.id] = (time.monotonic() + 3600, ids)
         self.command_ids.move_to_end(guild.id)
         while len(self.command_ids) > 128:
