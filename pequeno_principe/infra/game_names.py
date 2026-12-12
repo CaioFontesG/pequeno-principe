@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import aiohttp
@@ -62,11 +63,13 @@ class CommunityDragonNames:
                 if data is None:
                     try:
                         data = await self._download()
-                        await asyncio.to_thread(self._write, data)
-                    except aiohttp.ClientError, TimeoutError, OSError, ValueError:
+                    except aiohttp.ClientError, TimeoutError, ValueError:
                         data = {}
+                    else:
+                        with suppress(OSError):
+                            await asyncio.to_thread(self._write, data)
                 self._names = self._parse(data, self.max_entries)
-                self._expires = time.monotonic() + self.ttl
+                self._expires = time.monotonic() + (self.ttl if data else min(self.ttl, 60))
             return (
                 self._names.get((kind, identifier.casefold()))
                 or re.sub(r"[_-]+", " ", identifier).strip()

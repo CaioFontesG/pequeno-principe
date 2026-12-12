@@ -140,6 +140,28 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+### Fontes de dados de jogos
+
+```text
+Discord → serviços → ports → domínio
+                       ↑
+                 infraestrutura
+                       ↑
+                  container.py
+```
+
+Serviços recebem protocolos pequenos, como `AccountResolver`, `RankProvider`,
+`MatchHistoryProvider` e `GameNameResolver`; respostas de jogo são dataclasses de domínio.
+A fonte TFT oficial fica em `infra/riot.py` e seus mapeadores em `infra/tft_mappers.py`.
+Para adicionar outra fonte, implemente os protocolos necessários, acrescente a seleção no
+composition root e um parâmetro no teste de contrato em `tests/test_game_provider_contract.py`.
+Uma fonte baseada em scraping seguiria o mesmo contrato; nenhuma está implementada. A opção
+`TFT_DATA_SOURCE` aceita atualmente apenas `riot_api`.
+
+O perfil reutiliza os elos persistidos e mantém resultados por 60 segundos, com limite de 128
+entradas. Os nomes localizados usam dados estáticos do CommunityDragon, cache no diretório de
+dados e memória limitada; quando indisponíveis, apresentam o identificador formatado.
+
 - A base da integração TFT é opcional (`RIOT_API_KEY`), sem comandos nesta etapa. O cliente
   limita requisições localmente em janelas deslizantes, respeita `Retry-After` e usa prazos;
   partidas processadas são identificadas por vínculo e ID para evitar repetição.

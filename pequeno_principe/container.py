@@ -73,7 +73,7 @@ class Container:
             else None
         )
         self.tft_profile = (
-            GameProfileService(self.game_stats_repository, self.tft_source)
+            GameProfileService(self.game_stats_repository, self.tft_source, names=self.game_names)
             if self.tft_source
             else None
         )

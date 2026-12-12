@@ -4,6 +4,7 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
 from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank
+from pequeno_principe.ports.game_names import GameNameResolver
 from pequeno_principe.ports.game_stats import GameStatsRepository, MatchHistoryProvider
 
 
@@ -25,11 +26,13 @@ class GameProfileService:
         ttl: float = 60,
         max_entries: int = 128,
         clock=time.monotonic,
+        names: GameNameResolver | None = None,
     ):
         if ttl <= 0 or max_entries <= 0:
             raise ValueError("Cache inválido")
         self.repository, self.history = repository, history
         self.ttl, self.max_entries, self.clock = ttl, max_entries, clock
+        self.names = names
         self._cache = OrderedDict()
         self._lock = asyncio.Lock()
 
@@ -56,12 +59,15 @@ class GameProfileService:
                     placements.append(participant.placement)
                 traits.update({trait.name for trait in participant.traits if trait.name})
             count = len(placements)
+            most_used = min(traits, key=lambda name: (-traits[name], name)) if traits else None
+            if most_used and self.names:
+                most_used = await self.names.resolve("trait", most_used)
             profile = GameProfile(
                 ranks,
                 tuple(placements),
                 sum(placements) / count if count else None,
                 100 * sum(p <= 4 for p in placements) / count if count else None,
-                min(traits, key=lambda name: (-traits[name], name)) if traits else None,
+                most_used,
             )
             self._cache[key] = (self.clock() + self.ttl, profile)
             self._cache.move_to_end(key)
