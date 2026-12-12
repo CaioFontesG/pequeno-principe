@@ -1,0 +1,1851 @@
+[
+  {
+    "name": "aposta",
+    "description": "Apostas entre amigos",
+    "type": 1,
+    "options": [
+      {
+        "name": "criar",
+        "description": "Crie uma aposta entre amigos",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "pergunta",
+            "description": "…",
+            "required": true,
+            "min_length": 1,
+            "max_length": 200
+          },
+          {
+            "type": 3,
+            "name": "lado_a",
+            "description": "…",
+            "required": true,
+            "min_length": 1,
+            "max_length": 80
+          },
+          {
+            "type": 3,
+            "name": "lado_b",
+            "description": "…",
+            "required": true,
+            "min_length": 1,
+            "max_length": 80
+          }
+        ]
+      },
+      {
+        "name": "lista",
+        "description": "Veja as apostas abertas",
+        "type": 1,
+        "options": [
+          {
+            "type": 4,
+            "name": "pagina",
+            "description": "…",
+            "required": false,
+            "min_value": 1,
+            "max_value": 1000000
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "aniversario",
+    "description": "Celebre aniversários",
+    "type": 1,
+    "options": [
+      {
+        "name": "definir",
+        "description": "Cadastre uma data de aniversário",
+        "type": 1,
+        "options": [
+          {
+            "type": 4,
+            "name": "dia",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 4,
+            "name": "mes",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 6,
+            "name": "usuario",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "remover",
+        "description": "Remova seu aniversário",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "lista",
+        "description": "Veja os aniversários cadastrados",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "proximos",
+        "description": "Veja os próximos aniversários",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "configurar",
+    "description": "Configure este servidor",
+    "type": 1,
+    "options": [
+      {
+        "name": "jogos",
+        "description": "Cria a categoria 🎮 Jogos e os canais (ou use canais existentes)",
+        "type": 1,
+        "options": [
+          {
+            "type": 7,
+            "name": "conquistas",
+            "description": "Opcional — deixe vazio para eu criar o canal",
+            "required": false,
+            "channel_types": [
+              0,
+              5
+            ]
+          },
+          {
+            "type": 7,
+            "name": "tft",
+            "description": "Opcional — deixe vazio para eu criar o canal",
+            "required": false,
+            "channel_types": [
+              0,
+              5
+            ]
+          },
+          {
+            "type": 7,
+            "name": "lol",
+            "description": "Opcional — deixe vazio para eu criar o canal",
+            "required": false,
+            "channel_types": [
+              0,
+              5
+            ]
+          },
+          {
+            "type": 7,
+            "name": "xbox",
+            "description": "Opcional — deixe vazio para eu criar o canal",
+            "required": false,
+            "channel_types": [
+              0,
+              5
+            ]
+          }
+        ]
+      },
+      {
+        "name": "canal",
+        "description": "Escolha um canal de postagem",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "tipo",
+            "description": "…",
+            "required": true,
+            "choices": [
+              {
+                "name": "quotes",
+                "value": "quotes"
+              },
+              {
+                "name": "boas-vindas",
+                "value": "welcome"
+              },
+              {
+                "name": "anúncios",
+                "value": "announcements"
+              }
+            ]
+          },
+          {
+            "type": 7,
+            "name": "canal",
+            "description": "…",
+            "required": true,
+            "channel_types": [
+              0,
+              5
+            ]
+          }
+        ]
+      },
+      {
+        "name": "ver",
+        "description": "Veja as configurações do servidor",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": 32,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "velha",
+    "description": "Desafie alguém para jogar da velha",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "fulano",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 4,
+        "name": "aposta",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "duelo",
+    "description": "Desafie alguém para um duelo de sorte",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "fulano",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 4,
+        "name": "valor",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "daily",
+    "description": "Pegue moedas com bônus de sequência",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "saldo",
+    "description": "Veja quantas moedas alguém tem",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "usuario",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "extrato",
+    "description": "Veja suas últimas movimentações",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "perfil",
+    "description": "Veja o perfil de alguém",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "usuario",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "ranking",
+    "description": "Veja quem está no topo",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "tipo",
+        "description": "…",
+        "required": true,
+        "choices": [
+          {
+            "name": "XP",
+            "value": "xp"
+          },
+          {
+            "name": "Moedas",
+            "value": "moedas"
+          },
+          {
+            "name": "XP desta semana",
+            "value": "semana"
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "pix",
+    "description": "Envie moedas para alguém",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "usuario",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 4,
+        "name": "valor",
+        "description": "…",
+        "required": true,
+        "min_value": 1
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "evento",
+    "description": "Organize eventos com a galera",
+    "type": 1,
+    "options": [
+      {
+        "name": "criar",
+        "description": "Crie um evento para o servidor",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "nome",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "quando",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "descricao",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "lista",
+        "description": "Veja os próximos eventos",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "cancelar",
+        "description": "Cancele um evento criado por você",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "evento",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "quote",
+    "description": "Encontre uma frase aleatória",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "usuario",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "quoteremover",
+    "description": "Remova uma frase sua",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "id",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "sortear",
+    "description": "Sorteie alguém ou uma opção",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "origem",
+        "description": "…",
+        "required": true,
+        "choices": [
+          {
+            "name": "Servidor",
+            "value": "servidor"
+          },
+          {
+            "name": "Minha call",
+            "value": "call"
+          },
+          {
+            "name": "Lista",
+            "value": "lista"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "opcoes",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "votar",
+    "description": "Crie uma enquete do Discord",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "pergunta",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "opcoes",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 4,
+        "name": "horas",
+        "description": "…",
+        "required": false,
+        "min_value": 1,
+        "max_value": 768
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "8ball",
+    "description": "Pergunte à bola mágica",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "pergunta",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "dado",
+    "description": "Role dados, por exemplo 2d6+1",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "expressao",
+        "description": "…",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "moeda",
+    "description": "Jogue uma moeda",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "autoresposta",
+    "description": "Gerencie respostas automáticas",
+    "type": 1,
+    "options": [
+      {
+        "name": "adicionar",
+        "description": "Adicione uma resposta automática",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "gatilho",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "resposta",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "remover",
+        "description": "Remova uma resposta automática",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "gatilho",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "name": "listar",
+        "description": "Veja as respostas automáticas",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "quemdisse",
+    "description": "Adivinhe quem escreveu uma mensagem antiga",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "jogo",
+    "description": "Encontre companhia para jogar",
+    "type": 1,
+    "options": [
+      {
+        "name": "seguir",
+        "description": "Receba chamados para um jogo",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "nome",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "name": "deixar",
+        "description": "Deixe de seguir um jogo",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "nome",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "name": "lista",
+        "description": "Veja os jogos deste servidor",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "bora",
+        "description": "Chame os seguidores de um jogo",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "nome",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "mensagem",
+            "description": "…",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "ping",
+    "description": "Veja se o bot está respondendo",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": true,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "ajuda",
+    "description": "Veja os comandos disponíveis",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": true,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "guia",
+    "description": "Guia dos comandos do bot",
+    "type": 1,
+    "options": [
+      {
+        "name": "previa",
+        "description": "Veja o guia sem publicá-lo",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "publicar",
+        "description": "Publique ou atualize o guia do bot",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": 8,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "tocar",
+    "description": "Busque uma música ou adicione uma playlist",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "busca",
+        "description": "…",
+        "required": true,
+        "autocomplete": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "pular",
+    "description": "Pule a faixa atual",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "voltar",
+    "description": "Volte à faixa anterior",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "pausar",
+    "description": "Pause a reprodução",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "continuar",
+    "description": "Continue a reprodução",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "parar",
+    "description": "Pare a música e saia do canal",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "fila",
+    "description": "Veja a fila de músicas",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "tocando",
+    "description": "Veja a faixa atual",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "volume",
+    "description": "Ajuste o volume",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "valor",
+        "description": "…",
+        "required": true,
+        "min_value": 0,
+        "max_value": 100
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "loop",
+    "description": "Escolha o modo de repetição",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "modo",
+        "description": "…",
+        "required": true,
+        "choices": [
+          {
+            "name": "desligado",
+            "value": "desligado"
+          },
+          {
+            "name": "faixa",
+            "value": "faixa"
+          },
+          {
+            "name": "fila",
+            "value": "fila"
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "radio",
+    "description": "Veja ou altere o modo rádio",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "modo",
+        "description": "…",
+        "required": false,
+        "choices": [
+          {
+            "name": "ligar",
+            "value": "ligar"
+          },
+          {
+            "name": "desligar",
+            "value": "desligar"
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "embaralhar",
+    "description": "Embaralhe a fila",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "remover",
+    "description": "Remova uma posição da fila",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "posicao",
+        "description": "…",
+        "required": true,
+        "min_value": 1,
+        "max_value": 500
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "mover",
+    "description": "Mova uma faixa na fila",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "origem",
+        "description": "…",
+        "required": true,
+        "min_value": 1,
+        "max_value": 500
+      },
+      {
+        "type": 4,
+        "name": "destino",
+        "description": "…",
+        "required": true,
+        "min_value": 1,
+        "max_value": 500
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "limpar",
+    "description": "Limpe as próximas faixas da fila",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "avancar",
+    "description": "Vá para uma posição da faixa",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "tempo",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "cache",
+    "description": "Veja e limpe o cache de música",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": 32,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "lembrete",
+    "description": "Cuide dos seus lembretes",
+    "type": 1,
+    "options": [
+      {
+        "name": "cancelar",
+        "description": "Cancele um dos seus lembretes",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "lembrete",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "lembrar",
+    "description": "Receba um lembrete por mensagem privada",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "tempo",
+        "description": "…",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "texto",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "lembretes",
+    "description": "Veja seus lembretes deste servidor",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "comprar",
+    "description": "Compre itens personalizados",
+    "type": 1,
+    "options": [
+      {
+        "name": "cor",
+        "description": "Compre ou altere seu cargo de cor",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "hex",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "titulo",
+        "description": "Compre ou altere seu cargo de título",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "nome",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "apelido",
+        "description": "Escolha o apelido de alguém por 24 horas",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "usuario",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "apelido",
+            "description": "…",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "loja",
+    "description": "Veja os itens disponíveis na loja",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "stats",
+    "description": "Veja as estatísticas do servidor",
+    "type": 1,
+    "options": [
+      {
+        "name": "usuario",
+        "description": "Veja as estatísticas de uma pessoa",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "usuario",
+            "description": "…",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "periodo",
+            "description": "…",
+            "required": false,
+            "choices": [
+              {
+                "name": "Hoje",
+                "value": "hoje"
+              },
+              {
+                "name": "7 dias",
+                "value": "7"
+              },
+              {
+                "name": "30 dias",
+                "value": "30"
+              },
+              {
+                "name": "Ano",
+                "value": "ano"
+              },
+              {
+                "name": "Tudo",
+                "value": "tudo"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "publico",
+            "description": "Compartilhar o resultado no canal",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "servidor",
+        "description": "Veja as estatísticas do servidor",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "periodo",
+            "description": "…",
+            "required": false,
+            "choices": [
+              {
+                "name": "Hoje",
+                "value": "hoje"
+              },
+              {
+                "name": "7 dias",
+                "value": "7"
+              },
+              {
+                "name": "30 dias",
+                "value": "30"
+              },
+              {
+                "name": "Ano",
+                "value": "ano"
+              },
+              {
+                "name": "Tudo",
+                "value": "tudo"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "wrapped",
+    "description": "Veja sua retrospectiva do ano",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "ano",
+        "description": "…",
+        "required": false,
+        "min_value": 1,
+        "max_value": 9999
+      },
+      {
+        "type": 6,
+        "name": "usuario",
+        "description": "…",
+        "required": false
+      },
+      {
+        "type": 5,
+        "name": "publico",
+        "description": "Compartilhar o resultado no canal",
+        "required": false
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "steam",
+    "description": "Perfil e ranking Steam",
+    "type": 1,
+    "options": [
+      {
+        "name": "perfil",
+        "description": "Veja o perfil Steam de um membro",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "ranking",
+        "description": "Veja o ranking de nível Steam",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "vincular",
+    "description": "Vincule uma conta de jogo",
+    "type": 1,
+    "options": [
+      {
+        "name": "tft",
+        "description": "Vincule seu Riot ID ao TFT",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "riot_id",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "regiao",
+            "description": "…",
+            "required": false,
+            "choices": [
+              {
+                "name": "Brasil",
+                "value": "br1"
+              },
+              {
+                "name": "América do Norte",
+                "value": "na1"
+              },
+              {
+                "name": "América Latina Norte",
+                "value": "la1"
+              },
+              {
+                "name": "América Latina Sul",
+                "value": "la2"
+              },
+              {
+                "name": "Europa Oeste",
+                "value": "euw1"
+              },
+              {
+                "name": "Europa Nordeste",
+                "value": "eun1"
+              },
+              {
+                "name": "Coreia",
+                "value": "kr"
+              },
+              {
+                "name": "Japão",
+                "value": "jp1"
+              },
+              {
+                "name": "Oceania",
+                "value": "oc1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "steam",
+        "description": "Vincule seu perfil Steam",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "perfil",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "lol",
+        "description": "Vincule seu Riot ID ao LoL",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "riot_id",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "regiao",
+            "description": "…",
+            "required": false,
+            "choices": [
+              {
+                "name": "Brasil",
+                "value": "br1"
+              },
+              {
+                "name": "América do Norte",
+                "value": "na1"
+              },
+              {
+                "name": "América Latina Norte",
+                "value": "la1"
+              },
+              {
+                "name": "América Latina Sul",
+                "value": "la2"
+              },
+              {
+                "name": "Europa Oeste",
+                "value": "euw1"
+              },
+              {
+                "name": "Europa Nordeste",
+                "value": "eun1"
+              },
+              {
+                "name": "Coreia",
+                "value": "kr"
+              },
+              {
+                "name": "Japão",
+                "value": "jp1"
+              },
+              {
+                "name": "Oceania",
+                "value": "oc1"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "zoeira",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "xbox",
+        "description": "Vincule sua gamertag Xbox",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "gamertag",
+            "description": "…",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "desvincular",
+    "description": "Desvincule uma conta de jogo",
+    "type": 1,
+    "options": [
+      {
+        "name": "tft",
+        "description": "Pare de compartilhar suas partidas",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "steam",
+        "description": "Desvincule sua conta Steam",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "lol",
+        "description": "Desvincule sua conta de LoL",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "xbox",
+        "description": "Desvincule sua conta Xbox",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "tft",
+    "description": "Estatísticas de TFT",
+    "type": 1,
+    "options": [
+      {
+        "name": "perfil",
+        "description": "Veja o perfil de TFT",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "ranking",
+        "description": "Veja o ranking de TFT do servidor",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "lol",
+    "description": "Estatísticas de LoL",
+    "type": 1,
+    "options": [
+      {
+        "name": "perfil",
+        "description": "Veja o perfil de LoL",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "maestria",
+        "description": "Veja as maiores maestrias de um membro",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "aovivo",
+        "description": "Veja quem está jogando LoL agora",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "ranking",
+        "description": "Veja o ranking solo de LoL do servidor",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "trivia",
+    "description": "Brinque de perguntas e respostas",
+    "type": 1,
+    "options": [
+      {
+        "name": "jogar",
+        "description": "Comece uma rodada de trivia neste canal",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "adicionar",
+        "description": "Adicione uma pergunta deste servidor",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "pergunta",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "correta",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "errada1",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "errada2",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "errada3",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "remover",
+        "description": "Remova uma pergunta deste servidor",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "pergunta",
+            "description": "…",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "forca",
+    "description": "Comece uma partida de forca no canal",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "termo",
+    "description": "Comece uma partida de termo no canal",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "chutar",
+    "description": "Dê um palpite na partida deste canal",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "palpite",
+        "description": "…",
+        "required": true
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "desistir",
+    "description": "Encerre sua partida de palavras",
+    "type": 1,
+    "options": [],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  },
+  {
+    "name": "xbox",
+    "description": "Conta e jogos Xbox",
+    "type": 1,
+    "options": [
+      {
+        "name": "perfil",
+        "description": "Veja o perfil Xbox de um membro",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "ranking",
+        "description": "Veja o ranking Xbox do servidor",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "online",
+        "description": "Veja quem está jogando no Xbox",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": [
+      0
+    ],
+    "integration_types": null
+  }
+]
