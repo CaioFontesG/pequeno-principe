@@ -4,6 +4,15 @@ import discord
 
 from pequeno_principe.domain.guide import GuideEmbed, GuideField, GuidePage, paginate
 
+GAME_AUTOMATION_HELP = (
+    "Apostas automáticas aparecem no canal de detalhes quando uma partida elegível de LoL "
+    "ou TFT é detectada nos primeiros 5 minutos. A janela termina 5 minutos após o início; "
+    "participantes vinculados da partida não podem apostar. Sem resultado em 6 horas, "
+    "os valores são devolvidos; remakes de LoL também são cancelados. "
+    "O resumo semanal sai no canal de conquistas aos domingos, às 21h (São Paulo), "
+    "quando há resultados. O Clash é consultado diariamente e avisado no mesmo canal."
+)
+
 AREAS = {
     "Música": (
         "tocar pular voltar pausar continuar parar fila tocando volume loop embaralhar "
@@ -28,7 +37,8 @@ INTRO = {
     "Economia e apostas": (
         "Pegue sua recompensa diária e acompanhe suas moedas. Como ganhar moedas: "
         "conquistas de jogos também rendem prêmios; veja as regras em /saldo. "
-        "Nas apostas, escolha um lado e informe o valor; novos valores são somados."
+        "Nas apostas, escolha um lado e informe o valor; novos valores são somados. "
+        + GAME_AUTOMATION_HELP
     ),
     "Loja": "Confira os itens e seus preços antes de comprar. A compra pede confirmação.",
     "Jogos": (

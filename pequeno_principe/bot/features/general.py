@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from pequeno_principe.bot.guide_content import GAME_AUTOMATION_HELP
 from pequeno_principe.bot.responses import embed, respond
 
 
@@ -33,7 +34,8 @@ def help_pages(command_list, permissions):
             page += line + "\n"
         if page:
             pages.append(embed(page, title=category[:256]))
-    return pages or [embed("Nenhum comando disponível.", title="Ajuda")]
+    pages.append(embed(GAME_AUTOMATION_HELP, title="Jogos e publicações automáticas"))
+    return pages
 
 
 class HelpView(discord.ui.View):

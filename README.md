@@ -169,12 +169,13 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
-O Clash é consultado diariamente com a chave LoL; avisos no canal de conquistas não geram menções e são registrados por torneio e servidor.
+O Clash é consultado diariamente com a chave LoL para torneios nos próximos sete dias; avisos no canal de conquistas mostram inscritos vinculados, não geram menções e são registrados por torneio e servidor.
 
 - O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings; na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
 
-As apostas automáticas de LoL e TFT aparecem apenas no canal de detalhes configurado,
-com prazo visível e sem menções. O acompanhamento consulta vínculos sequencialmente,
+As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; remakes de LoL com até cinco minutos também são cancelados e reembolsados. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
+
+As publicações mostram o prazo e não geram menções. O acompanhamento consulta vínculos sequencialmente,
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
 ou prazo de fechamento; resultados pendentes são consultados no máximo a cada cinco minutos.
 
@@ -183,7 +184,7 @@ respeitam um intervalo entre publicações. A consulta usa caches limitados, or�
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 
 - LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas, e o histórico LoL consulta somente as filas 420 e 440.
-- A base de apostas automáticas registra prazos e participantes no SQLite, impede entradas depois do fechamento e devolve os valores quando não há resultado até o limite. Ela não cria tarefas de consulta em segundo plano.
+- Os prazos e participantes das apostas automáticas ficam no SQLite, inclusive após reinício. Sem chaves de jogos, os novos loops de apostas, resumo e Clash não são iniciados.
 
 ### Fontes de dados de jogos
 

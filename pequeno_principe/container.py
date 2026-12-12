@@ -375,7 +375,11 @@ class Container:
             weekly_repository, DiscordWeeklyPublisher(bot, self.game_channels), self.clock
         )
         self.pollers = (
-            (weekly,)
+            (
+                (weekly,)
+                if any((self.tft_source, self.lol_source, self.xbox_source, self.steam_provider))
+                else ()
+            )
             + (
                 (
                     ClashPoller(

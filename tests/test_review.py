@@ -1,6 +1,9 @@
 import asyncio
 import signal
+import subprocess
+import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -15,6 +18,32 @@ from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.guild_settings import ChannelKind
 from pequeno_principe.infra.database import Database
+
+
+def test_import_main_without_token(monkeypatch):
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    result = subprocess.run(
+        [sys.executable, "-c", "import main"], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
+
+
+async def test_lote2_migrations_are_idempotent(tmp_path):
+    db = Database(tmp_path / "lote2.db")
+    await db.open()
+    try:
+        await db.migrate()
+        migrations = Path("pequeno_principe/infra/migrations")
+        async with db.connection() as conn:
+            for number in ("032", "033", "034"):
+                path = await asyncio.to_thread(
+                    lambda prefix=number: next(migrations.glob(f"{prefix}_*.sql"))
+                )
+                script = await asyncio.to_thread(path.read_text, encoding="utf-8")
+                await conn.executescript(script)
+                await conn.executescript(script)
+    finally:
+        await db.close()
 
 
 async def test_migration_sql_and_duplicate(tmp_path):
@@ -65,6 +94,7 @@ def test_help_limits_groups_and_permissions():
     assert all(len(page) <= 6000 and len(page.description) <= 4096 for page in pages)
     text = "".join(page.description for page in pages)
     assert "/publico subgrupo cmd0" in text and "/admin" not in text
+    assert "5 minutos" in text and "6 horas" in text and "Clash" in text
     assert "/admin segredo" in "".join(
         page.description
         for page in help_pages([admin], discord.Permissions(manage_guild=True).value)
@@ -163,6 +193,8 @@ async def test_shutdown_waits_for_tasks_and_flushes_counters(tmp_path, monkeypat
 async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, lol):
     monkeypatch.setenv("DISCORD_TOKEN", "test")
     monkeypatch.delenv("RIOT_API_KEY", raising=False)
+    monkeypatch.delenv("OPENXBL_API_KEY", raising=False)
+    monkeypatch.delenv("STEAM_API_KEY", raising=False)
     for name, enabled in (("RIOT_TFT_API_KEY", tft), ("RIOT_LOL_API_KEY", lol)):
         if enabled:
             monkeypatch.setenv(name, "test-key")
@@ -171,7 +203,7 @@ async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, 
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
     container = Container(Settings.from_env(load_file=False))
     bot = container.create_bot()
-    assert len(container.pollers) == 1 + 2 * (tft + lol) + lol
+    assert len(container.pollers) == bool(tft or lol) + 2 * (tft + lol) + lol
     assert bool(container.lol_poller) == lol
     assert bool(container.game_poller) == tft
     assert (
@@ -181,7 +213,7 @@ async def test_pollers_start_independently_and_stop(tmp_path, monkeypatch, tft, 
     )
     await bot.setup_hook()
     tasks = bot._poller_tasks.copy()
-    assert len(tasks) == 1 + 2 * (tft + lol) + lol
+    assert len(tasks) == bool(tft or lol) + 2 * (tft + lol) + lol
     await bot.close()
     assert all(task.cancelled() for task in tasks)
 
