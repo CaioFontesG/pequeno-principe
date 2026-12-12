@@ -1,6 +1,7 @@
 from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.config import Settings
+from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.database import Database
@@ -42,6 +43,7 @@ from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
 from pequeno_principe.services.game_following import GameFollowingService
+from pequeno_principe.services.game_stats import GameLinkService, ServerRankingService
 from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
 from pequeno_principe.services.music_cache import MusicCacheManager
@@ -62,6 +64,12 @@ class Container:
         self.database: Database = Database(settings.database_path)
         self.game_stats_repository = SQLiteGameStats(self.database)
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
+        self.tft_links = (
+            GameLinkService(self.tft_source, self.game_stats_repository, "tft")
+            if self.tft_source
+            else None
+        )
+        self.tft_ranking = ServerRankingService(self.game_stats_repository, "tft", Queue.RANKED_TFT)
         self.guide = GuideService(SQLiteGuideRepository(self.database))
         self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.betting = BettingService(SQLiteBettingRepository(self.database))

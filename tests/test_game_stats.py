@@ -5,6 +5,7 @@ from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.riot import SlidingWindowLimiter, TftRiotSource
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnavailable
+from pequeno_principe.services.game_stats import GameLinkService, ServerRankingService
 
 
 def test_rank_order():
@@ -175,3 +176,31 @@ async def test_retry_after_blocks_other_acquisitions():
         await source.account("a", "b")
     await limiter.acquire()
     assert delays == [7]
+
+
+async def test_link_unlink_and_server_ranking(tmp_path):
+    class Resolver:
+        async def account(self, name, tag, platform):
+            return name
+
+    db = Database(tmp_path / "links.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteGameStats(db)
+        service = GameLinkService(Resolver(), repo, "tft")
+        first = await service.link(1, 1, "first", "tag")
+        second = await service.link(1, 2, "second", "tag")
+        other = await service.link(2, 3, "other", "tag")
+        await repo.save_rank(first, Queue.RANKED_TFT, Rank(Tier.GOLD, "I", 1))
+        await repo.save_rank(second, Queue.RANKED_TFT, Rank(Tier.DIAMOND, "IV", 0))
+        await repo.save_rank(other, Queue.RANKED_TFT, Rank(Tier.MASTER, None, 1))
+        ranking = ServerRankingService(repo, "tft", Queue.RANKED_TFT)
+        assert [link.user_id for link, _ in await ranking.ranking(1)] == [2, 1]
+        await repo.mark_match(first, "match")
+        assert await service.unlink(1, 1)
+        first = await service.link(1, 1, "first", "tag")
+        assert await repo.latest_match(first) is None
+        assert await repo.get_rank(first, Queue.RANKED_TFT) is None
+    finally:
+        await db.close()

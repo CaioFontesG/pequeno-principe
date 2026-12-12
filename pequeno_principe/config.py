@@ -28,6 +28,7 @@ class Settings:
     music_mode: str = "download"
     music_max_track_minutes: int = 30
     riot_api_key: str | None = field(default=None, repr=False)
+    tft_data_source: str = "riot_api"
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -72,6 +73,9 @@ class Settings:
         mode = os.getenv("MUSIC_MODE", "download").strip().lower()
         if mode not in {"download", "stream"}:
             raise ConfigError("MUSIC_MODE deve ser download ou stream.")
+        tft_data_source = os.getenv("TFT_DATA_SOURCE", "riot_api").strip().lower()
+        if tft_data_source != "riot_api":
+            raise ConfigError("TFT_DATA_SOURCE deve ser riot_api.")
         return cls(
             token,
             db,
@@ -86,4 +90,5 @@ class Settings:
             mode,
             positive("MUSIC_MAX_TRACK_MINUTES", "30", int),
             os.getenv("RIOT_API_KEY", "").strip() or None,
+            tft_data_source,
         )

@@ -44,6 +44,24 @@ class SQLiteGameStats:
             row = await cursor.fetchone()
             return GameLink(*row) if row else None
 
+    async def delete_link(self, guild_id: int, user_id: int, game: str) -> bool:
+        async with self.database.transaction() as db:
+            cursor = await db.execute(
+                "DELETE FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                (guild_id, user_id, game),
+            )
+            return cursor.rowcount == 1
+
+    async def list_links(self, guild_id: int, game: str) -> list[GameLink]:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT * FROM game_links WHERE guild_id=? AND game=? ORDER BY user_id",
+                (guild_id, game),
+            ) as cursor,
+        ):
+            return [GameLink(*row) for row in await cursor.fetchall()]
+
     async def save_rank(self, link: GameLink, queue: Queue, rank: Rank | RatedRank) -> None:
         async with self.database.transaction() as db:
             await db.execute(
