@@ -181,8 +181,10 @@ apenas a TFT e riot/account-v1; não pressupõe acesso a LoL ou VALORANT.
 
 Configure `RIOT_TFT_API_KEY` no ambiente; `RIOT_API_KEY` é alternativa de compatibilidade. Nunca
 compartilhe a chave. Sem ela, a integração fica desativada e os comandos informam isso em privado.
-Um administrador usa `/configurar jogos [conquistas] [tft]` para selecionar ou criar canais de
-conquistas e partidas. O bot precisa ter permissão para enviar mensagens nesses canais.
+Um administrador pode rodar `/configurar jogos` sem escolher nada para criar ou reaproveitar a
+categoria e os canais de conquistas e partidas. Também pode escolher canais existentes nos
+parâmetros opcionais. Sem integração configurada, o comando não cria canais de jogos. O bot precisa
+ter permissão para enviar mensagens nesses canais.
 
 Cada pessoa participa voluntariamente com `/vincular tft` em cada servidor. O bot armazena Riot ID,
 identificador da conta, região, elos e identificadores de partidas para montar perfis, ranking e

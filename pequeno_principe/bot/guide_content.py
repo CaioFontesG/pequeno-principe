@@ -41,7 +41,8 @@ INTRO = {
     "Stats e lembretes": "Veja a atividade do servidor ou crie um lembrete para você.",
     "Configuração e admin": (
         "Configure os canais de quotes, boas-vindas e anúncios. "
-        "Aqui você também encontra as opções do guia."
+        "Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher "
+        "nada. Aqui você também encontra as opções do guia."
     ),
     "Outros": "Conheça mais comandos disponíveis no servidor.",
 }

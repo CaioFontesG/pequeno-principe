@@ -76,6 +76,12 @@ class Container:
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
+        enabled_games = (("tft", "tft", "♟️・tft"),) if self.tft_source else ()
+        self.game_channel_specs = (
+            (("achievements", "conquistas", "🏆・conquistas"), *enabled_games)
+            if enabled_games
+            else ()
+        )
         self.tft_links = (
             GameLinkService(self.tft_source, self.game_stats_repository, "tft")
             if self.tft_source

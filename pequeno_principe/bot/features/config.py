@@ -14,7 +14,13 @@ class Config(
     def __init__(self, container):
         self.container = container
 
-    @app_commands.command(name="jogos", description="Configure os canais de jogos")
+    @app_commands.command(
+        name="jogos", description="Cria a categoria 🎮 Jogos e os canais (ou use canais existentes)"
+    )
+    @app_commands.describe(
+        conquistas="Opcional — deixe vazio para eu criar o canal",
+        tft="Opcional — deixe vazio para eu criar o canal",
+    )
     @app_commands.checks.has_permissions(administrator=True)
     async def games(
         self,
@@ -23,27 +29,32 @@ class Config(
         tft: discord.TextChannel | None = None,
     ):
         await interaction.response.defer(ephemeral=True, thinking=True)
+        if not self.container.game_channel_specs:
+            await respond(interaction, "Nenhuma integração de jogos está configurada.")
+            return
         guild = interaction.guild
         service = self.container.game_channels
         try:
             category = discord.utils.get(guild.categories, name="🎮 Jogos")
+            category_status = "reaproveitada"
+            if category is None:
+                category = await guild.create_category("🎮 Jogos")
+                category_status = "criada"
             channels = []
-            for key, supplied, name in (
-                ("achievements", conquistas, "🏆・conquistas"),
-                ("tft", tft, "♟️・tft"),
-            ):
-                channel = supplied
+            supplied_channels = {"conquistas": conquistas, "tft": tft}
+            for key, parameter, name in self.container.game_channel_specs:
+                channel = supplied_channels.get(parameter)
+                status = "você escolheu" if channel is not None else "já existia (reaproveitado)"
                 if channel is None:
                     saved = await service.get_channel(guild.id, key)
                     channel = guild.get_channel(saved) if saved else None
                 if channel is None:
-                    if category is None:
-                        category = await guild.create_category("🎮 Jogos")
                     channel = discord.utils.get(category.text_channels, name=name)
                     if channel is None:
                         channel = await guild.create_text_channel(name, category=category)
-                channels.append((key, channel))
-            for key, channel in channels:
+                        status = "criado"
+                channels.append((key, channel, status))
+            for key, channel, _ in channels:
                 await service.set_channel(guild.id, key, channel.id)
         except discord.Forbidden:
             await respond(
@@ -58,7 +69,8 @@ class Config(
         else:
             await respond(
                 interaction,
-                f"Canais configurados: <#{channels[0][1].id}> e <#{channels[1][1].id}>.",
+                f"Categoria 🎮 Jogos: {category_status}.\n"
+                + "\n".join(f"✅ <#{channel.id}>: {status}" for _, channel, status in channels),
             )
 
     @app_commands.command(name="canal", description="Escolha um canal de postagem")

@@ -133,7 +133,61 @@ async def test_config_games_is_idempotent():
         response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
         followup=SimpleNamespace(send=AsyncMock()),
     )
-    cog = Config(SimpleNamespace(game_channels=repo))
+    specs = (("achievements", "conquistas", "🏆・conquistas"), ("tft", "tft", "♟️・tft"))
+    cog = Config(SimpleNamespace(game_channels=repo, game_channel_specs=specs))
     await cog.games.callback(cog, interaction)
+    first = interaction.followup.send.await_args.kwargs["embed"].description
+    assert "Categoria 🎮 Jogos: reaproveitada" in first
+    assert "<#1>: criado" in first and "<#2>: criado" in first
     await cog.games.callback(cog, interaction)
+    second = interaction.followup.send.await_args.kwargs["embed"].description
+    assert second.count("já existia (reaproveitado)") == 2
     assert guild.create_text_channel.await_count == 2
+
+    await cog.games.callback(cog, interaction, conquistas=channels[2])
+    chosen = interaction.followup.send.await_args.kwargs["embed"].description
+    assert "<#2>: você escolheu" in chosen
+
+
+async def test_config_games_without_integrations_creates_nothing():
+    guild = SimpleNamespace(create_category=AsyncMock(), create_text_channel=AsyncMock())
+    interaction = SimpleNamespace(
+        guild=guild,
+        is_expired=lambda: False,
+        response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    cog = Config(SimpleNamespace(game_channel_specs=()))
+    await cog.games.callback(cog, interaction)
+    assert "Nenhuma integração" in interaction.followup.send.await_args.kwargs["embed"].description
+    guild.create_category.assert_not_awaited()
+    guild.create_text_channel.assert_not_awaited()
+
+
+async def test_config_games_creates_category():
+    category = SimpleNamespace(name="🎮 Jogos", text_channels=[])
+    channel = SimpleNamespace(id=5)
+    guild = SimpleNamespace(
+        id=1,
+        categories=[],
+        get_channel=lambda _: None,
+        create_category=AsyncMock(return_value=category),
+        create_text_channel=AsyncMock(return_value=channel),
+    )
+    interaction = SimpleNamespace(
+        guild=guild,
+        is_expired=lambda: False,
+        response=SimpleNamespace(defer=AsyncMock(), is_done=lambda: True),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    cog = Config(
+        SimpleNamespace(
+            game_channels=Repository(),
+            game_channel_specs=(("achievements", "conquistas", "🏆・conquistas"),),
+        )
+    )
+    await cog.games.callback(cog, interaction)
+    assert (
+        "Categoria 🎮 Jogos: criada"
+        in interaction.followup.send.await_args.kwargs["embed"].description
+    )
