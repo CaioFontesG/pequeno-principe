@@ -45,3 +45,16 @@ class SnapshotDiff:
     new_matches: tuple[Match, ...]
     # None means the complete queue counts are unknown (e.g. truncated history).
     new_match_counts: dict[Queue, int] | None = None
+
+
+def promotion_delivery_key(promotion: Promotion) -> str:
+    rank = promotion.after
+    division = rank.division if isinstance(rank, Rank) else None
+    return (
+        f"promotion:{promotion.link.user_id}:{promotion.queue.value}:"
+        f"{rank.tier.value}:{division or '-'}"
+    )
+
+
+def match_delivery_key(match: RankedMatchEvent) -> str:
+    return f"match:{match.match_id}"

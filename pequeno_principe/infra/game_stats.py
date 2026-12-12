@@ -13,13 +13,14 @@ class SQLiteGameStats:
                 (link.guild_id, link.user_id, link.game),
             ) as cursor:
                 previous = await cursor.fetchone()
-            if previous and previous != (link.puuid, link.platform):
+            if previous:
                 await db.execute(
                     "DELETE FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
                     (link.guild_id, link.user_id, link.game),
                 )
             await db.execute(
-                "INSERT INTO game_links VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "INSERT INTO game_links (guild_id,user_id,game,name,tag,puuid,platform) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(guild_id,user_id,game) DO UPDATE SET name=excluded.name, "
                 "tag=excluded.tag, puuid=excluded.puuid, platform=excluded.platform",
                 (
@@ -37,7 +38,8 @@ class SQLiteGameStats:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT * FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
+                "WHERE guild_id=? AND user_id=? AND game=?",
                 (guild_id, user_id, game),
             ) as cursor,
         ):
@@ -56,11 +58,92 @@ class SQLiteGameStats:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT * FROM game_links WHERE guild_id=? AND game=? ORDER BY user_id",
+                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
+                "WHERE guild_id=? AND game=? ORDER BY user_id",
                 (guild_id, game),
             ) as cursor,
         ):
             return [GameLink(*row) for row in await cursor.fetchall()]
+
+    async def all_links(self, game: str) -> list[GameLink]:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT guild_id,user_id,game,name,tag,puuid,platform FROM game_links "
+                "WHERE game=? ORDER BY guild_id,user_id",
+                (game,),
+            ) as cursor,
+        ):
+            return [GameLink(*row) for row in await cursor.fetchall()]
+
+    async def is_baselined(self, link: GameLink) -> bool:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT baselined FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
+                (link.guild_id, link.user_id, link.game),
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            return bool(row and row[0])
+
+    async def was_match_processed(self, link: GameLink, match_id: str) -> bool:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT 1 FROM game_processed_matches WHERE guild_id=? AND user_id=? "
+                "AND game=? AND match_id=?",
+                (link.guild_id, link.user_id, link.game, match_id),
+            ) as cursor,
+        ):
+            return await cursor.fetchone() is not None
+
+    async def save_snapshot(
+        self, link: GameLink, ranks: dict[Queue, Rank | RatedRank], match_ids: list[str]
+    ) -> None:
+        async with self.database.transaction() as db:
+            for queue, rank in ranks.items():
+                await db.execute(
+                    "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET "
+                    "tier=excluded.tier, division=excluded.division, points=excluded.points",
+                    (
+                        link.guild_id,
+                        link.user_id,
+                        link.game,
+                        queue.value,
+                        rank.tier.value,
+                        rank.division if isinstance(rank, Rank) else None,
+                        rank.points if isinstance(rank, Rank) else rank.rating,
+                    ),
+                )
+            for match_id in reversed(match_ids):
+                await db.execute(
+                    "INSERT INTO game_processed_matches (guild_id,user_id,game,match_id) "
+                    "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                    (link.guild_id, link.user_id, link.game, match_id),
+                )
+            await db.execute(
+                "UPDATE game_links SET baselined=1 WHERE guild_id=? AND user_id=? AND game=?",
+                (link.guild_id, link.user_id, link.game),
+            )
+
+    async def was_delivered(self, guild_id: int, game: str, key: str) -> bool:
+        async with (
+            self.database.connection() as db,
+            db.execute(
+                "SELECT 1 FROM game_deliveries WHERE guild_id=? AND game=? AND key=?",
+                (guild_id, game, key),
+            ) as cursor,
+        ):
+            return await cursor.fetchone() is not None
+
+    async def mark_delivered(self, guild_id: int, game: str, key: str) -> None:
+        async with self.database.transaction() as db:
+            await db.execute(
+                "INSERT INTO game_deliveries VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                (guild_id, game, key),
+            )
 
     async def save_rank(self, link: GameLink, queue: Queue, rank: Rank | RatedRank) -> None:
         async with self.database.transaction() as db:
