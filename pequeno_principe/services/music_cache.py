@@ -82,7 +82,7 @@ class MusicCacheManager:
         async with self.lock:
             rows = await self.index.all()
             names = {row[1] for row in rows if self.fs.safe_name(row[1])}
-            for name in self.fs.list_files():
+            for name in await asyncio.to_thread(self.fs.list_files):
                 if name.endswith(".part") or name not in names:
                     self.fs.unlink(name)
             for key, name, _, _ in rows:

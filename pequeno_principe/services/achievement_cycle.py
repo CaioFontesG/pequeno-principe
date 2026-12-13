@@ -56,7 +56,8 @@ class AchievementCycle:
         now = self.clock.now()
         links = await self.repository.links(self.platform)
         ids = list(dict.fromkeys(player.player_id for player in links))
-        self._last_poll = {key: value for key, value in self._last_poll.items() if key in ids}
+        id_set = set(ids)
+        self._last_poll = {key: value for key, value in self._last_poll.items() if key in id_set}
         presence_ok = True
         stopped = False
         try:

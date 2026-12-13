@@ -1,3 +1,5 @@
+import asyncio
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,6 +10,31 @@ from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
 from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
 from pequeno_principe.infra.music_spotify import parse_spotify_page
 from pequeno_principe.services.music_cache import MusicCacheManager
+
+
+async def test_reconcile_directory_scan_does_not_block_loop(tmp_path):
+    started = threading.Event()
+    release = threading.Event()
+
+    class SlowFileSystem(MusicCacheFileSystem):
+        def list_files(self):
+            started.set()
+            assert release.wait(5)
+            return super().list_files()
+
+    class Index:
+        async def all(self):
+            return []
+
+    fs = SlowFileSystem(tmp_path)
+    cache = MusicCacheManager(Index(), fs, None)
+    task = asyncio.create_task(cache.reconcile())
+    try:
+        assert await asyncio.to_thread(started.wait, 5)
+        assert not task.done()
+    finally:
+        release.set()
+        await task
 
 
 async def test_cache_reconcile_pins_ttl_and_disk(tmp_path):
