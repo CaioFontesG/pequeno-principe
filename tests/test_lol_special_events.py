@@ -27,7 +27,7 @@ def test_special_events_require_opt_in_and_follow_chronological_order():
         ("new", "pentakill", 1),
         ("new", "quadrakill", 2),
     ]
-    assert batch.loss_streaks[0][1] == 0
+    assert batch.snapshot_updates[0][1].loss_streak == 0
     disabled = replace(link, zoeira=False)
     batch = engine.diff((SnapshotDiff(disabled, {}, {}, matches),))
     assert [event.kind for event in batch.lol_events] == ["pentakill", "quadrakill"]

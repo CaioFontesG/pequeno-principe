@@ -8,8 +8,10 @@ from pequeno_principe.domain.game_events import (
     Promotion,
     RankedMatchEvent,
     SnapshotDiff,
+    SnapshotUpdate,
 )
 from pequeno_principe.domain.game_stats import LolParticipant, Participant, Rank, RatedRank, Tier
+from pequeno_principe.ports.game_events import MatchSummarizer
 
 
 class TftMatchSummarizer:
@@ -25,6 +27,9 @@ class TftMatchSummarizer:
             tuple(unit for unit in participant.units if unit.stars == 3),
             delta,
         )
+
+    def special_events(self, snapshot, queues):
+        return (), None
 
 
 class LolMatchSummarizer:
@@ -58,29 +63,29 @@ class LolMatchSummarizer:
                     )
                 if not participant.win and streak >= 3:
                     events.append(LolSpecialEvent(snapshot.link, match.id, "loss_streak", streak))
-        return events, streak
+        return tuple(events), SnapshotUpdate(streak)
 
 
 class SnapshotEventEngine:
     """Build one batch for a game from already fetched snapshot differences."""
 
-    def __init__(self, game, queues, summarizer=None):
+    def __init__(self, game, queues, summarizer: MatchSummarizer):
         self.game = game
         self.queues = frozenset(queues)
-        self.summarizer = summarizer or TftMatchSummarizer()
+        self.summarizer = summarizer
 
     def diff(self, snapshots: tuple[SnapshotDiff, ...]) -> EventBatch:
         promotions = []
         grouped = defaultdict(list)
         special_events = []
-        streaks = []
+        updates = []
         for snapshot in snapshots:
             if snapshot.link.game != self.game:
                 continue
-            if hasattr(self.summarizer, "special_events"):
-                events, streak = self.summarizer.special_events(snapshot, self.queues)
-                special_events.extend(events)
-                streaks.append((snapshot.link, streak))
+            events, update = self.summarizer.special_events(snapshot, self.queues)
+            special_events.extend(events)
+            if update is not None:
+                updates.append((snapshot.link, update))
             for queue in self.queues:
                 before = snapshot.previous_ranks.get(queue)
                 after = snapshot.current_ranks.get(queue)
@@ -127,5 +132,5 @@ class SnapshotEventEngine:
             tuple(promotions),
             matches,
             lol_events=tuple(special_events),
-            loss_streaks=tuple(streaks),
+            snapshot_updates=tuple(updates),
         )

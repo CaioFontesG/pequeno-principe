@@ -1,11 +1,15 @@
 import pytest
 
-from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
+from pequeno_principe.domain.game_events import (
+    SnapshotUpdate,
+    match_delivery_key,
+    promotion_delivery_key,
+)
 from pequeno_principe.domain.game_stats import GameLink, Match, Participant, Queue, Rank, Tier
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.ports.game_stats import GameUnauthorized
-from pequeno_principe.services.game_events import SnapshotEventEngine
+from pequeno_principe.services.game_events import SnapshotEventEngine, TftMatchSummarizer
 from pequeno_principe.services.game_poller import GamePoller
 
 Q = Queue.RANKED_TFT
@@ -51,7 +55,13 @@ async def setup(tmp_path):
     source = Source()
     publisher = Publisher()
     poller = GamePoller(
-        "tft", [Q], source, source, repo, SnapshotEventEngine("tft", [Q]), publisher
+        "tft",
+        [Q],
+        source,
+        source,
+        repo,
+        SnapshotEventEngine("tft", [Q], TftMatchSummarizer()),
+        publisher,
     )
     yield repo, source, publisher, poller
     await db.close()
@@ -205,7 +215,7 @@ async def test_stale_snapshot_writes_do_not_modify_replacement(setup):
     new = GameLink(1, 1, "tft", "b", "tag", "b")
     await repo.save_link(old)
     await repo.save_link(new)
-    await repo.save_snapshot(old, {Q: Rank(Tier.GOLD, "IV", 0)}, ["old"], 4)
+    await repo.save_snapshot(old, {Q: Rank(Tier.GOLD, "IV", 0)}, ["old"], SnapshotUpdate(4))
     await repo.save_collector_snapshot(old, "test", "old")
     await repo.save_rank(old, Q, Rank(Tier.GOLD, "IV", 0))
     await repo.mark_match(old, "old2")

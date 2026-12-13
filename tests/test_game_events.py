@@ -11,14 +11,14 @@ from pequeno_principe.domain.game_stats import (
     Trait,
     Unit,
 )
-from pequeno_principe.services.game_events import SnapshotEventEngine
+from pequeno_principe.services.game_events import SnapshotEventEngine, TftMatchSummarizer
 
 
 def test_promotions_and_falls():
     link = GameLink(1, 1, "tft", "a", "b", "p")
     queue = Queue.RANKED_TFT
     turbo = Queue.RANKED_TFT_TURBO
-    engine = SnapshotEventEngine("tft", [queue, turbo])
+    engine = SnapshotEventEngine("tft", [queue, turbo], TftMatchSummarizer())
     old = {queue: Rank(Tier.DIAMOND, "I", 90), turbo: RatedRank(RatedTier.BLUE, 3000)}
     new = {queue: Rank(Tier.MASTER, None, 0), turbo: RatedRank(RatedTier.PURPLE, 2900)}
     batch = engine.diff((SnapshotDiff(link, old, new, ()),))
@@ -44,7 +44,7 @@ def test_shared_match_is_grouped_and_points_are_conservative():
     )
     old = {queue: Rank(Tier.GOLD, "I", 10)}
     new = {queue: Rank(Tier.GOLD, "I", 30)}
-    batch = SnapshotEventEngine("tft", [queue]).diff(
+    batch = SnapshotEventEngine("tft", [queue], TftMatchSummarizer()).diff(
         tuple(
             SnapshotDiff(link, old, new, (match,), {queue: count})
             for link, count in ((first, 1), (second, 2), (other, 1))
@@ -65,7 +65,11 @@ def test_unknown_counts_and_other_games_do_not_generate_points_or_events():
     new = {queue: Rank(Tier.GOLD, "I", 20)}
     snapshot = SnapshotDiff(link, old, new, (match,))
     assert (
-        SnapshotEventEngine("tft", [queue]).diff((snapshot,)).matches[0].results[0].points_change
+        SnapshotEventEngine("tft", [queue], TftMatchSummarizer())
+        .diff((snapshot,))
+        .matches[0]
+        .results[0]
+        .points_change
         is None
     )
-    assert not SnapshotEventEngine("other", [queue]).diff((snapshot,)).matches
+    assert not SnapshotEventEngine("other", [queue], TftMatchSummarizer()).diff((snapshot,)).matches

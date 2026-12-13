@@ -128,13 +128,13 @@ async def test_challenge_collector_level_change_and_title_only(rewards):
         Achievement(1, "A", "GOLD", "old"),
         Achievement(2, "B", "PLATINUM", "old"),
     )
-    _, baseline = await collector.collect(link, None)
+    baseline = (await collector.collect(link, None)).snapshot
     provider.achievements.return_value = (
         Achievement(1, "A", "PLATINUM", "old"),
         Achievement(2, "B", "PLATINUM", "new"),
     )
-    changes, _ = await collector.collect(link, baseline)
-    levels = collector.level_changes(link, baseline, changes)
+    result = await collector.collect(link, baseline)
+    changes, levels = result.achievements, result.challenge_level_changes
     assert levels == {(2, 1, "PLATINUM")}
     batch = EventBatch((), (), ((link, changes),), challenge_level_changes=frozenset(levels))
     publisher = DiscordGamePublisher(

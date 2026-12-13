@@ -1,10 +1,11 @@
 import json
 from dataclasses import asdict
 
+from pequeno_principe.domain.game_events import CollectorResult
+
 
 class ChallengeCollector:
     name = "challenges"
-    batch_field = "achievements"
     levels = (
         "IRON",
         "BRONZE",
@@ -51,12 +52,15 @@ class ChallengeCollector:
                 item.title and (not prior or item.title != prior["title"])
             ):
                 changes.append(item)
-        return tuple(changes), json.dumps([asdict(item) for item in current])
+        return CollectorResult(
+            snapshot=json.dumps([asdict(item) for item in current]),
+            achievements=tuple(changes),
+            challenge_level_changes=frozenset(self.level_changes(link, previous, changes)),
+        )
 
 
 class MasteryCollector:
     name = "masteries"
-    batch_field = "masteries"
 
     def __init__(self, provider):
         self.provider = provider
@@ -75,4 +79,6 @@ class MasteryCollector:
             and item.level >= 10
             and item.level // 5 > max(old.get(item.champion, 0), 5) // 5
         )
-        return changes, json.dumps([asdict(item) for item in current])
+        return CollectorResult(
+            snapshot=json.dumps([asdict(item) for item in current]), masteries=changes
+        )

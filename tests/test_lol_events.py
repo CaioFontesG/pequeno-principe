@@ -13,7 +13,10 @@ from pequeno_principe.domain.game_stats import (
 )
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
-from pequeno_principe.services.game_events import LolMatchSummarizer, SnapshotEventEngine
+from pequeno_principe.services.game_events import (
+    LolMatchSummarizer,
+    SnapshotEventEngine,
+)
 from pequeno_principe.services.game_poller import GamePoller
 from pequeno_principe.services.lol_collectors import ChallengeCollector, MasteryCollector
 
@@ -65,14 +68,16 @@ async def test_collector_baselines_and_changes():
     provider = Provider()
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     challenges, mastery = ChallengeCollector(provider), MasteryCollector(provider)
-    changes, challenge_baseline = await challenges.collect(link, None)
+    result = await challenges.collect(link, None)
+    changes, challenge_baseline = result.achievements, result.snapshot
     assert not changes
-    changes, mastery_baseline = await mastery.collect(link, None)
+    result = await mastery.collect(link, None)
+    changes, mastery_baseline = result.masteries, result.snapshot
     assert not changes
     provider.challenges = (Achievement(1, "A", "PLATINUM", None),)
     provider.mastery = (Mastery(1, 10, 200),)
-    assert len((await challenges.collect(link, challenge_baseline))[0]) == 1
-    assert len((await mastery.collect(link, mastery_baseline))[0]) == 1
+    assert len((await challenges.collect(link, challenge_baseline)).achievements) == 1
+    assert len((await mastery.collect(link, mastery_baseline)).masteries) == 1
 
 
 async def test_challenges_group_levels_and_new_titles():
@@ -86,7 +91,7 @@ async def test_challenges_group_levels_and_new_titles():
     collector = ChallengeCollector(provider)
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     provider.items = (Achievement(1, "A", "SILVER", "Antigo"), Achievement(2, "B", "GOLD", None))
-    _, baseline = await collector.collect(link, None)
+    baseline = (await collector.collect(link, None)).snapshot
     provider.items = (
         Achievement(1, "A", "GOLD", "Novo"),
         Achievement(2, "B", "PLATINUM", None),
@@ -94,9 +99,10 @@ async def test_challenges_group_levels_and_new_titles():
         Achievement(4, "D", "GOLD", "Título novo"),
         Achievement(5, "E", "DIAMOND", None),
     )
-    changes, snapshot = await collector.collect(link, baseline)
+    result = await collector.collect(link, baseline)
+    changes, snapshot = result.achievements, result.snapshot
     assert [item.id for item in changes] == [1, 2, 4, 5]
-    assert (await collector.collect(link, snapshot))[0] == ()
+    assert (await collector.collect(link, snapshot)).achievements == ()
 
 
 async def test_mastery_milestones():
@@ -110,9 +116,9 @@ async def test_mastery_milestones():
     collector = MasteryCollector(provider)
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     provider.items = tuple(Mastery(i, level, 0) for i, level in enumerate((9, 10, 14, 15, 19)))
-    _, baseline = await collector.collect(link, None)
+    baseline = (await collector.collect(link, None)).snapshot
     provider.items = tuple(Mastery(i, level, 0) for i, level in enumerate((10, 11, 15, 19, 20)))
-    changes, _ = await collector.collect(link, baseline)
+    changes = (await collector.collect(link, baseline)).masteries
     assert [item.champion for item in changes] == [0, 2, 4]
 
 
@@ -130,10 +136,12 @@ async def test_mastery_snapshot_includes_champions_outside_top():
         Mastery(10, 9, 10),
         Mastery(11, 10, 5),
     )
-    changes, baseline = await collector.collect(link, None)
+    result = await collector.collect(link, None)
+    changes, baseline = result.masteries, result.snapshot
     assert changes == ()
     provider.items = provider.items[:10] + (Mastery(10, 10, 11), Mastery(11, 10, 1001))
-    changes, snapshot = await collector.collect(link, baseline)
+    result = await collector.collect(link, baseline)
+    changes, snapshot = result.masteries, result.snapshot
     assert [item.champion for item in changes] == [10]
     assert len(json.loads(snapshot)) == 12
 
@@ -182,7 +190,7 @@ async def test_poll_collector_failure_relink_and_migration_idempotence(tmp_path)
             provider,
             provider,
             repo,
-            SnapshotEventEngine("lol", []),
+            SnapshotEventEngine("lol", [], LolMatchSummarizer()),
             publisher,
             collectors=(ChallengeCollector(provider), MasteryCollector(provider)),
         )
@@ -198,5 +206,56 @@ async def test_poll_collector_failure_relink_and_migration_idempotence(tmp_path)
         assert await repo.get_collector_snapshot(link, "masteries") is None
         await poller.cycle()
         assert len(publisher.batches) == 1
+    finally:
+        await db.close()
+
+
+async def test_relink_during_collection_discards_collector_events(tmp_path):
+    db = Database(tmp_path / "relink.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteGameStats(db)
+        old = GameLink(1, 1, "lol", "A", "BR", "a")
+        new = GameLink(1, 1, "lol", "B", "BR", "b")
+        await repo.save_link(old)
+
+        class Provider:
+            level = "GOLD"
+            relink = False
+
+            async def achievements(self, *args):
+                if self.relink:
+                    await repo.save_link(new)
+                return (Achievement(1, "A", self.level, None),)
+
+            async def ranks(self, *args):
+                return {}
+
+            async def match_ids(self, *args):
+                return []
+
+        class Publisher:
+            batches = []
+
+            async def publish(self, guild, game, batch):
+                self.batches.append(batch)
+
+        provider, publisher = Provider(), Publisher()
+        poller = GamePoller(
+            "lol",
+            [],
+            provider,
+            provider,
+            repo,
+            SnapshotEventEngine("lol", [], LolMatchSummarizer()),
+            publisher,
+            collectors=(ChallengeCollector(provider),),
+        )
+        await poller.cycle()
+        provider.level, provider.relink = "PLATINUM", True
+        await poller.cycle()
+        assert publisher.batches == []
+        assert await repo.get_collector_snapshot(new, "challenges") is None
     finally:
         await db.close()

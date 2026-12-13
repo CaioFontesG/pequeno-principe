@@ -82,8 +82,21 @@ class EventBatch:
     achievements: tuple[tuple[GameLink, tuple[Achievement, ...]], ...] = ()
     masteries: tuple[tuple[GameLink, tuple[Mastery, ...]], ...] = ()
     lol_events: tuple[LolSpecialEvent, ...] = ()
-    loss_streaks: tuple[tuple[GameLink, int], ...] = ()
+    snapshot_updates: tuple[tuple[GameLink, SnapshotUpdate], ...] = ()
     challenge_level_changes: frozenset[tuple[int, int, str]] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class CollectorResult:
+    snapshot: str
+    achievements: tuple[Achievement, ...] = ()
+    masteries: tuple[Mastery, ...] = ()
+    challenge_level_changes: frozenset[tuple[int, int, str]] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class SnapshotUpdate:
+    loss_streak: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

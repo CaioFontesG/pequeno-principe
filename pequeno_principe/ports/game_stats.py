@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from pequeno_principe.domain.game_events import EventBatch
+from pequeno_principe.domain.game_events import EventBatch, SnapshotUpdate
 from pequeno_principe.domain.game_stats import (
     Achievement,
     GameLink,
@@ -85,7 +85,7 @@ class GameStatsRepository(Protocol):
         link: GameLink,
         ranks: dict[Queue, Rank | RatedRank],
         match_ids: list[str],
-        loss_streak: int | None = None,
+        update: SnapshotUpdate | None = None,
     ) -> None: ...
 
 

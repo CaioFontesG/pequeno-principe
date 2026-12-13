@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from dataclasses import replace
 
 from pequeno_principe.domain.game_events import SnapshotDiff
+from pequeno_principe.ports.game_events import GameCollector
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ class GamePoller:
         engine,
         publisher,
         *,
-        collectors=(),
+        collectors: tuple[GameCollector, ...] = (),
         sleep=asyncio.sleep,
         jitter=random.uniform,
     ):
@@ -42,27 +43,21 @@ class GamePoller:
             guilds[link.guild_id].append(link)
         cache = {}
         for guild, links in guilds.items():
-            diffs, pending, collected, collector_pending = [], [], defaultdict(list), []
-            challenge_level_changes = defaultdict(set)
+            diffs, pending, collected, collector_pending = [], [], [], []
             for link in links:
                 for collector in self.collectors:
                     try:
                         previous = await self.repository.get_collector_snapshot(
                             link, collector.name
                         )
-                        events, snapshot = await collector.collect(link, previous)
+                        result = await collector.collect(link, previous)
                         if previous is None:
                             await self.repository.save_collector_snapshot(
-                                link, collector.name, snapshot
+                                link, collector.name, result.snapshot
                             )
                         else:
-                            if events:
-                                collected[collector.batch_field].append((link, events))
-                                if hasattr(collector, "level_changes"):
-                                    challenge_level_changes[link].update(
-                                        collector.level_changes(link, previous, events)
-                                    )
-                            collector_pending.append((link, collector.name, snapshot))
+                            collected.append((link, result))
+                            collector_pending.append((link, collector.name, result.snapshot))
                     except GameUnauthorized:
                         logger.error("chave da API recusada")
                     except GameRateLimited:
@@ -111,23 +106,26 @@ class GamePoller:
             diffs = [diff for diff in diffs if current_links[diff.link]]
             pending = [item for item in pending if current_links[item[0]]]
             collector_pending = [item for item in collector_pending if current_links[item[0]]]
-            collected = {
-                key: [item for item in value if current_links[item[0]]]
-                for key, value in collected.items()
-            }
+            collected = [(link, result) for link, result in collected if current_links[link]]
             if not pending and not collector_pending:
                 continue
             try:
                 batch = self.engine.diff(tuple(diffs))
                 batch = replace(
                     batch,
+                    achievements=tuple(
+                        (link, result.achievements)
+                        for link, result in collected
+                        if result.achievements
+                    ),
+                    masteries=tuple(
+                        (link, result.masteries) for link, result in collected if result.masteries
+                    ),
                     challenge_level_changes=frozenset(
                         change
-                        for link, changes in challenge_level_changes.items()
-                        if current_links[link]
-                        for change in changes
+                        for _, result in collected
+                        for change in result.challenge_level_changes
                     ),
-                    **{key: tuple(value) for key, value in collected.items()},
                 )
                 await self.publisher.publish(guild, self.game, batch)
             except GameUnauthorized:
@@ -138,12 +136,9 @@ class GamePoller:
             except Exception:
                 logger.warning("Falha ao publicar eventos de jogo", exc_info=True)
                 continue
-            streaks = dict(batch.loss_streaks)
+            updates = dict(batch.snapshot_updates)
             for link, current, ids in pending:
-                if link in streaks:
-                    await self.repository.save_snapshot(link, current, ids, streaks[link])
-                else:
-                    await self.repository.save_snapshot(link, current, ids)
+                await self.repository.save_snapshot(link, current, ids, updates.get(link))
             for link, name, snapshot in collector_pending:
                 await self.repository.save_collector_snapshot(link, name, snapshot)
             await self.repository.clear_deliveries(guild, self.game)

@@ -1,3 +1,4 @@
+from pequeno_principe.domain.game_events import SnapshotUpdate
 from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank, RatedTier, Tier
 from pequeno_principe.infra.database import Database
 
@@ -148,16 +149,16 @@ class SQLiteGameStats:
         link: GameLink,
         ranks: dict[Queue, Rank | RatedRank],
         match_ids: list[str],
-        loss_streak: int | None = None,
+        update: SnapshotUpdate | None = None,
     ) -> None:
         async with self.database.transaction() as db:
             if not await self._current(db, link):
                 return
-            if loss_streak is not None:
+            if update is not None and update.loss_streak is not None:
                 await db.execute(
                     "UPDATE game_event_preferences SET loss_streak=? "
                     "WHERE guild_id=? AND user_id=? AND game=?",
-                    (loss_streak, link.guild_id, link.user_id, link.game),
+                    (update.loss_streak, link.guild_id, link.user_id, link.game),
                 )
             for queue, rank in ranks.items():
                 await db.execute(

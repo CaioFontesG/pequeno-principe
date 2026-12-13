@@ -72,7 +72,11 @@ from pequeno_principe.services.economy import EconomyService
 from pequeno_principe.services.events import EventService
 from pequeno_principe.services.fun import FunService
 from pequeno_principe.services.fun_extra import FunExtraService
-from pequeno_principe.services.game_events import LolMatchSummarizer, SnapshotEventEngine
+from pequeno_principe.services.game_events import (
+    LolMatchSummarizer,
+    SnapshotEventEngine,
+    TftMatchSummarizer,
+)
 from pequeno_principe.services.game_following import GameFollowingService
 from pequeno_principe.services.game_pass_digest import GamePassDigest
 from pequeno_principe.services.game_poller import GamePoller
@@ -299,7 +303,7 @@ class Container:
                 self.tft_source,
                 self.tft_source,
                 self.game_stats_repository,
-                SnapshotEventEngine("tft", queues),
+                SnapshotEventEngine("tft", queues, TftMatchSummarizer()),
                 RecordingPublisher(
                     weekly_repository,
                     GameRewardPublisher(
