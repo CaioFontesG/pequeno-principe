@@ -184,7 +184,7 @@
       {
         "inline": false,
         "name": "⭐ O essencial",
-        "value": "/aniversario definir — Cadastre um aniversário.\n/evento criar — Marque um evento. Ex.: `/evento criar quando:amanhã 20h`\n/evento lista — Veja os próximos eventos.\n/jogo seguir — Receba chamados para um jogo.\n/jogo bora — Chame quem segue um jogo."
+        "value": "/aniversario definir — Cadastre um aniversário.\n/evento criar — Marque um evento. Ex.: `/evento criar quando:amanhã 20h`\n/evento lista — Veja os próximos eventos.\n/jogo seguir — Receba chamados para um jogo.\n/jogo promocoes — Controle os avisos de promoção. Ex.: `/jogo promocoes avisar:False`\n/jogo bora — Chame quem segue um jogo."
       },
       {
         "inline": false,

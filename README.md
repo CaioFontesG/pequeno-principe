@@ -14,7 +14,7 @@ Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvor
 
 - **Apostas e duelos:** `/aposta criar pergunta lado_a lado_b`, `/aposta lista [pagina]`, `/velha fulano [aposta]`, `/duelo fulano valor`. Apostas em partidas são reservadas no aceite e partidas inacabadas são reembolsadas após reinício.
 - **Jogos:** `/trivia jogar`, `/trivia adicionar pergunta correta errada1 errada2 errada3`, `/trivia remover pergunta`, `/forca`, `/termo`, `/chutar palpite`, `/desistir`. Forca e Termo atualizam o mesmo tabuleiro e expiram após dez minutos sem jogadas. No Termo, são seis tentativas de cinco letras, com marcadores textuais; qualquer sequência de cinco letras é aceita.
-- **Comunidade:** `/jogo seguir nome`, `/jogo deixar nome`, `/jogo lista`, `/jogo bora nome [mensagem]`, `/evento criar nome quando [descricao]`, `/evento lista`, `/evento cancelar evento`, `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista`, `/aniversario proximos`. Aniversários são anunciados às 9h no fuso configurado; 29/02 é celebrado em 28/02 em anos comuns.
+- **Comunidade:** `/jogo seguir nome`, `/jogo deixar nome`, `/jogo lista`, `/jogo promocoes avisar`, `/jogo bora nome [mensagem]`, `/evento criar nome quando [descricao]`, `/evento lista`, `/evento cancelar evento`, `/aniversario definir dia mes [usuario]`, `/aniversario remover`, `/aniversario lista`, `/aniversario proximos`. Aniversários são anunciados às 9h no fuso configurado; 29/02 é celebrado em 28/02 em anos comuns.
 - **Lembretes e estatísticas:** `/lembrar tempo texto`, `/lembretes`, `/lembrete cancelar lembrete`, `/stats usuario [usuario] [periodo] [publico]`, `/stats servidor [periodo]`, `/wrapped [ano] [usuario] [publico]`. Lembretes vão por DM; se ela for recusada, vão ao canal original com aviso. Consultas individuais são privadas por padrão; use `publico:True` para compartilhar. Estatísticas refletem a atividade registrada desde a entrada do bot.
 
 ## Recompensas por conquistas
@@ -169,6 +169,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
+
 O catálogo do Game Pass é consultado no máximo uma vez por dia, compartilhado entre servidores. As novidades são entregues apenas aos servidores com canal Xbox configurado no momento da descoberta; configurar um canal depois não recupera anúncios antigos. Se não houver nenhum canal, as novidades aguardam até que um canal esteja disponível. Envios pendentes são retomados sem consultar novamente a API, por até sete dias, com limite de 1.000 entregas pendentes por plataforma; ao atingir o limite, as mais antigas são descartadas.
 
 Lembretes de eventos registram os destinatários em lotes de até 50 pessoas e retomam os lotes pendentes após falhas temporárias, com espera de um minuto. O agendador atende outros vencimentos entre lotes e encerra as tentativas quando o evento começa; canais removidos ou sem permissão não geram novas tentativas.
@@ -242,7 +244,7 @@ dados associados daquele servidor e interrompe o acompanhamento; mensagens já p
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
-Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox]`,
+Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox] [promocoes]`,
 `/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
 `/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
 `/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
@@ -257,6 +259,14 @@ por padrão e só é usada com opt-in. O bot guarda o Riot ID, identificador pr�
 região e dados de partidas, elos, desafios e maestrias para perfis e anúncios no servidor.
 Quem tiver acesso aos canais pode ver as publicações; `/desvincular lol` remove os dados associados
 naquele servidor, mas não apaga mensagens já publicadas.
+
+### Promoções Xbox e Steam
+
+Configure o canal 🏷️・promocoes com `/configurar jogos`. Sem canal configurado, nada é consultado nem enviado. A checagem ocorre uma vez por dia e publica quando pelo menos metade do top 10 de uma loja é nova: no máximo um post por dia, sem repetição quando não há renovação.
+
+Quem usa `/jogo seguir` recebe DM uma vez por produto e preço. Para desativar os avisos em um servidor, use `/jogo promocoes avisar:False`. O casamento usa nome exato, ignorando acentos, pontuação e edição.
+
+As fontes são OpenXBL `/v2/marketplace/deals` (somente os cerca de 25 itens da lista, ignorando preços exclusivos para assinantes) e endpoints públicos não oficiais da loja Steam (`featuredcategories`, `storesearch`, `appdetails`), sem chave e com ritmo baixo; esses endpoints podem mudar. Não há nova variável de ambiente.
 
 ### Xbox e conquistas
 

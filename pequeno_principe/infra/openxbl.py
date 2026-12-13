@@ -30,7 +30,7 @@ class OpenXblProvider:
             await self._session.close()
             self._session = None
 
-    async def _request(self, path, priority, route, *, player=False, body=None):
+    async def request(self, path, priority, route, *, player=False, body=None):
         if not self._budget.try_acquire(priority):
             raise GameRateLimited(f"{route}: HTTP 429")
         try:
@@ -73,7 +73,7 @@ class OpenXblProvider:
         return [item for item in data[key] if isinstance(item, dict)]
 
     async def resolve(self, name):
-        data = await self._request(
+        data = await self.request(
             "/search/" + quote(name.strip(), safe=""),
             Priority.ACHIEVEMENTS,
             "search",
@@ -123,7 +123,7 @@ class OpenXblProvider:
         raise GameNotFound("search: HTTP 200")
 
     async def profile(self, player_id):
-        data = await self._request(
+        data = await self.request(
             "/account/" + quote(player_id, safe=""), Priority.ACHIEVEMENTS, "account", player=True
         )
         items = self._items(data, "profileUsers", "account")
@@ -132,7 +132,7 @@ class OpenXblProvider:
         return maps.profile(items[0], player_id)
 
     async def recent_games(self, player_id):
-        data = await self._request(
+        data = await self.request(
             "/player/titleHistory/" + quote(player_id, safe=""),
             Priority.ACHIEVEMENTS,
             "titleHistory",
@@ -146,7 +146,7 @@ class OpenXblProvider:
 
     async def achievements(self, player_id, title_id):
         path = "/achievements/player/" + quote(player_id, safe="") + "/" + quote(title_id, safe="")
-        data = await self._request(path, Priority.ACHIEVEMENTS, "achievements", player=True)
+        data = await self.request(path, Priority.ACHIEVEMENTS, "achievements", player=True)
         return [
             maps.achievement(x, title_id)
             for x in self._items(data, "achievements", "achievements")
@@ -158,7 +158,7 @@ class OpenXblProvider:
         for start in range(0, len(player_ids), 50):
             chunk = player_ids[start : start + 50]
             path = "/" + ",".join(quote(x, safe="") for x in chunk) + "/presence"
-            data = await self._request(path, Priority.PRESENCE, "presence", player=True)
+            data = await self.request(path, Priority.PRESENCE, "presence", player=True)
             if not isinstance(data, list):
                 raise GameUnavailable("presence: HTTP 200")
             for item in data:
@@ -167,7 +167,7 @@ class OpenXblProvider:
         return result
 
     async def catalog(self):
-        data = await self._request("/gamepass/all", Priority.GAMEPASS, "gamepass/all")
+        data = await self.request("/gamepass/all", Priority.GAMEPASS, "gamepass/all")
         if not isinstance(data, list):
             raise GameUnavailable("gamepass/all: HTTP 200")
         ids = list(
@@ -182,7 +182,7 @@ class OpenXblProvider:
     async def names(self, product_ids):
         result = []
         for start in range(0, len(product_ids), 20):
-            data = await self._request(
+            data = await self.request(
                 "/marketplace/details",
                 Priority.GAMEPASS,
                 "marketplace/details",

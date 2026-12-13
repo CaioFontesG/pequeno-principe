@@ -22,6 +22,7 @@ class Config(
         tft="Opcional — deixe vazio para eu criar o canal",
         lol="Opcional — deixe vazio para eu criar o canal",
         xbox="Opcional — deixe vazio para eu criar o canal",
+        promocoes="Opcional — deixe vazio para eu criar o canal de promoções",
     )
     @app_commands.checks.has_permissions(administrator=True)
     async def games(
@@ -31,6 +32,7 @@ class Config(
         tft: discord.TextChannel | None = None,
         lol: discord.TextChannel | None = None,
         xbox: discord.TextChannel | None = None,
+        promocoes: discord.TextChannel | None = None,
     ):
         await interaction.response.defer(ephemeral=True, thinking=True)
         if not self.container.game_channel_specs:
@@ -50,6 +52,7 @@ class Config(
                 "tft": tft,
                 "lol": lol,
                 "xbox": xbox,
+                "promocoes": promocoes,
             }
             for key, parameter, name in self.container.game_channel_specs:
                 channel = supplied_channels.get(parameter)

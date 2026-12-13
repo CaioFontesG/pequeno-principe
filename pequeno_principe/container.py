@@ -2,6 +2,7 @@ from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublish
 from pequeno_principe.bot.auto_betting_publisher import DiscordAutoBetPublisher
 from pequeno_principe.bot.clash import DiscordClashPublisher
 from pequeno_principe.bot.client import PrinceBot
+from pequeno_principe.bot.deals_publisher import DiscordDealsPublisher
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.responses import embed
@@ -17,6 +18,7 @@ from pequeno_principe.infra.betting import SQLiteBettingRepository
 from pequeno_principe.infra.birthdays import SQLiteBirthdays
 from pequeno_principe.infra.clash import SQLiteClashRepository
 from pequeno_principe.infra.database import Database
+from pequeno_principe.infra.deals_repository import SQLiteDeals
 from pequeno_principe.infra.duel_games import SQLiteGameEscrows
 from pequeno_principe.infra.economy import SQLiteEconomyRepository
 from pequeno_principe.infra.events import SQLiteEvents
@@ -36,6 +38,7 @@ from pequeno_principe.infra.music_radio import YouTubeMixRecommender
 from pequeno_principe.infra.music_spotify import SpotifyClient
 from pequeno_principe.infra.music_ytdlp import YTDLPResolver
 from pequeno_principe.infra.openxbl import OpenXblProvider
+from pequeno_principe.infra.openxbl_deals import OpenXblDeals
 from pequeno_principe.infra.play_together import SQLiteInviteCooldowns
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
@@ -49,6 +52,7 @@ from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordR
 from pequeno_principe.infra.stats import SQLiteStats
 from pequeno_principe.infra.steam import SteamWebApiProvider
 from pequeno_principe.infra.steam_achievements import SteamAchievementProvider
+from pequeno_principe.infra.steam_store import SteamStoreDeals
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.ttl_cache import TtlCache
@@ -67,6 +71,7 @@ from pequeno_principe.services.betting import BettingService
 from pequeno_principe.services.birthdays import BirthdayService
 from pequeno_principe.services.channel_games import ChannelGames
 from pequeno_principe.services.clash import ClashPoller
+from pequeno_principe.services.deals import DealsService
 from pequeno_principe.services.duel_games import DuelGames
 from pequeno_principe.services.economy import EconomyService
 from pequeno_principe.services.events import EventService
@@ -98,6 +103,7 @@ from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.play_together import PlayTogetherService
 from pequeno_principe.services.reminders import ReminderService
 from pequeno_principe.services.rewards import RewardService
+from pequeno_principe.services.scheduler import Scheduler
 from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.stats import StatsService
 from pequeno_principe.services.sync import CommandSyncService
@@ -141,6 +147,8 @@ class Container:
             if enabled_games or self.steam_source
             else ()
         )
+        if self.xbox_source or self.steam_source:
+            self.game_channel_specs += (("deals", "promocoes", "🏷️・promocoes"),)
         self.tft_links = (
             GameLinkService(self.tft_source, self.game_stats_repository, "tft")
             if self.tft_source
@@ -251,6 +259,17 @@ class Container:
         )
         self.reminders = ReminderService(SQLiteReminders(self.database), self.clock)
         self.game_following = GameFollowingService(SQLiteGameFollowing(self.database), self.clock)
+        self.deals = (
+            DealsService(
+                [SteamStoreDeals()]
+                + ([OpenXblDeals(self.xbox_source)] if self.xbox_source else []),
+                SQLiteDeals(self.database),
+                self.game_following,
+                self.clock,
+            )
+            if self.xbox_source or self.steam_source
+            else None
+        )
         self.events = EventService(SQLiteEvents(self.database), self.clock, settings.timezone)
         self.birthdays = BirthdayService(
             SQLiteBirthdays(self.database), self.clock, settings.timezone
@@ -392,6 +411,14 @@ class Container:
         weekly = WeeklySummary(
             weekly_repository, DiscordWeeklyPublisher(bot, self.game_channels), self.clock
         )
+        deals_pollers = ()
+        if self.deals:
+            deals_publisher = DiscordDealsPublisher(bot, self.game_channels, self.game_following)
+
+            async def run_deals():
+                await self.deals.run(deals_publisher)
+
+            deals_pollers = (Scheduler(self.clock, self.deals.next_due, run_deals),)
         self.pollers = (
             (
                 (weekly,)
@@ -412,6 +439,7 @@ class Container:
                 else ()
             )
             + auto_pollers
+            + deals_pollers
             + tuple(
                 poller
                 for poller in (

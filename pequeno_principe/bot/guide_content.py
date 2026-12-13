@@ -150,6 +150,7 @@ ESSENTIAL = {
         "evento criar": "Marque um evento. Ex.: `/evento criar quando:amanhã 20h`",
         "evento lista": "Veja os próximos eventos.",
         "jogo seguir": "Receba chamados para um jogo.",
+        "jogo promocoes": "Controle os avisos de promoção. Ex.: `/jogo promocoes avisar:False`",
         "jogo bora": "Chame quem segue um jogo.",
         "aniversario definir": "Cadastre um aniversário.",
     },

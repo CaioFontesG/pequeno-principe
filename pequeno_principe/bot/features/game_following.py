@@ -12,6 +12,7 @@ class GameFollowing(
 ):
     def __init__(self, bot, container):
         self.service = container.game_following
+        self.deals = getattr(container, "deals", None)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
@@ -57,12 +58,32 @@ class GameFollowing(
         await respond(
             interaction,
             {
-                "ok": "Fechado! Você está seguindo esse jogo. 🎮",
+                "ok": "Fechado! Você está seguindo esse jogo. 🎮"
+                + (
+                    " Se entrar em promoção, aviso por DM (desligue em /jogo promocoes)."
+                    if self.deals
+                    else ""
+                ),
                 "already": "Você já segue esse jogo!",
                 "games_limit": "Este servidor chegou ao limite de 100 jogos.",
                 "followers_limit": "Esse jogo chegou ao limite de 100 seguidores.",
             }[result],
         )
+
+    @app_commands.command(
+        name="promocoes",
+        description="Ligue ou desligue avisos por DM de jogos seguidos em promoção",
+    )
+    @app_commands.describe(avisar="Receber avisos por DM neste servidor")
+    async def promotions(self, interaction: discord.Interaction, avisar: bool):
+        await interaction.response.defer(ephemeral=True)
+        if self.deals is None:
+            return await respond(
+                interaction, "O aviso de promoções não está configurado neste bot."
+            )
+        await self.deals.set_alerts(interaction.guild_id, interaction.user.id, avisar)
+        message = "Avisos de promoções ativados!" if avisar else "Avisos de promoções desativados!"
+        await respond(interaction, message)
 
     @app_commands.command(name="deixar", description="Deixe de seguir um jogo")
     @app_commands.autocomplete(nome=followed_autocomplete)

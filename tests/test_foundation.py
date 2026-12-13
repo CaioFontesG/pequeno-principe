@@ -227,6 +227,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
         }
         assert {command.name for command in bot.tree.get_command("jogo").commands} == {
             "seguir",
+            "promocoes",
             "deixar",
             "bora",
             "lista",

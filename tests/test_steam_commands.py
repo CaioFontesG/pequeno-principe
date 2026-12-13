@@ -93,6 +93,9 @@ def test_steam_channel_specs(tmp_path):
         steam_api_key="key",
     )
     container = Container(settings)
-    assert container.game_channel_specs == (("achievements", "conquistas", "🏆・conquistas"),)
+    assert container.game_channel_specs == (
+        ("achievements", "conquistas", "🏆・conquistas"),
+        ("deals", "promocoes", "🏷️・promocoes"),
+    )
     assert "steam" not in {parameter.name for parameter in Config.games.parameters}
     assert container.steam_links is not None and container.steam_queries is not None
