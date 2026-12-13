@@ -8,9 +8,10 @@ class WordGames:
         self.games, self.rewards, self.words = games, rewards, words
         self.clock, self.timezone, self.random = clock, timezone, random
 
-    def start(self, guild_id, channel_id, owner, kind):
+    def start(self, guild_id, channel_id, owner, kind, *, opening=False):
         game = WordGame(kind, self.random.choice(self.words[kind]), owner)
-        return game if self.games.start(guild_id, channel_id, game, self.duration) else None
+        duration = float("inf") if opening else self.duration
+        return game if self.games.start(guild_id, channel_id, game, duration) else None
 
     async def play(self, guild_id, channel_id, user_id, move):
         game = self.games.get(guild_id, channel_id)

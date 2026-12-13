@@ -39,3 +39,7 @@ class ChannelGames:
         key = (guild_id, channel_id)
         if self.get(guild_id, channel_id) is game:
             self.games[key] = (time.monotonic() + duration, game)
+
+    def deadline(self, guild_id: int, channel_id: int, game: ChannelGame):
+        entry = self.games.get((guild_id, channel_id))
+        return entry[0] if entry and entry[1] is game else None

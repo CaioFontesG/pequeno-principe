@@ -14,6 +14,82 @@ from pequeno_principe.services.channel_games import ChannelGames
 from pequeno_principe.services.word_games import WordGames
 
 
+@pytest.mark.parametrize(("kind", "word"), [("forca", "casa"), ("termo", "arara")])
+async def test_guess_waits_until_board_is_published(kind, word, monkeypatch):
+    opened, release = asyncio.Event(), asyncio.Event()
+    replies = []
+
+    class Response:
+        async def send_message(self, **kwargs):
+            opened.set()
+            await release.wait()
+
+        async def defer(self, **kwargs):
+            pass
+
+    async def respond(interaction, message, **kwargs):
+        replies.append(message)
+
+    class Rewards:
+        async def reward(self, *args):
+            pytest.fail("A partida ainda não deveria premiar ninguém")
+
+    monkeypatch.setattr("pequeno_principe.bot.features.word_games.respond", respond)
+    service = WordGames(
+        ChannelGames(), Rewards(), {kind: [word]}, None, UTC, SimpleNamespace(choice=lambda x: x[0])
+    )
+    cog = WordGamesCog(None, SimpleNamespace(word_games=service))
+    interaction = SimpleNamespace(
+        guild_id=1, channel_id=2, user=SimpleNamespace(id=3), response=Response(), channel=None
+    )
+    interaction.original_response = lambda: asyncio.sleep(0, result=SimpleNamespace())
+    opening = asyncio.create_task(cog.start_game(interaction, kind))
+    await opened.wait()
+    try:
+        game = service.games.get(1, 2)
+        assert service.start(1, 2, 4, kind) is None
+        await cog.chutar.callback(cog, interaction, word)
+        assert not game.finished and game.winner is None
+        assert "tabuleiro" in replies[-1].lower()
+        if kind == "forca":
+            await cog.on_message(
+                SimpleNamespace(
+                    guild=SimpleNamespace(id=1),
+                    channel=SimpleNamespace(id=2),
+                    author=SimpleNamespace(id=3, bot=False),
+                    content="c",
+                )
+            )
+            assert not game.letters
+    finally:
+        release.set()
+        await opening
+        await cog.cog_unload()
+
+
+async def test_failed_publication_releases_channel():
+    class Response:
+        async def send_message(self, **kwargs):
+            raise RuntimeError("falha ao publicar")
+
+    service = WordGames(
+        ChannelGames(),
+        None,
+        {"forca": ["casa"]},
+        None,
+        UTC,
+        SimpleNamespace(choice=lambda values: values[0]),
+    )
+    cog = WordGamesCog(None, SimpleNamespace(word_games=service))
+    interaction = SimpleNamespace(
+        guild_id=1, channel_id=2, user=SimpleNamespace(id=3), response=Response()
+    )
+    with pytest.raises(RuntimeError):
+        await cog.start_game(interaction, "forca")
+    assert service.games.get(1, 2) is None
+    assert service.start(1, 2, 3, "forca") is not None
+
+
 def test_words_and_repeated_letters():
     words = load_words()
     assert len(words["forca"]) >= 300
@@ -57,10 +133,10 @@ async def test_board_recreated_only_when_missing():
 
     cog = WordGamesCog(None, SimpleNamespace(word_games=None))
     game, channel = WordGame("forca", "casa", 1), Channel()
-    game.board = Board(missing=True)
+    cog.sessions[game] = (Board(missing=True), None)
     await cog.update_board(game, channel)
     await cog.update_board(game, channel)
-    assert len(channel.sent) == 1 and game.board.edits == 1
+    assert len(channel.sent) == 1 and cog.sessions[game][0].edits == 1
 
 
 async def test_expiry_reveals_word_on_board():
@@ -70,13 +146,13 @@ async def test_expiry_reveals_word_on_board():
 
     registry = ChannelGames()
     game = WordGame("termo", "arara", 1)
-    registry.start(1, 2, game, 600)
-    game.board = Board()
-    game.deadline = asyncio.get_running_loop().time()
+    registry.start(1, 2, game, 0)
     cog = WordGamesCog(None, SimpleNamespace(word_games=SimpleNamespace(games=registry)))
+    board = Board()
+    cog.sessions[game] = (board, None)
     await cog.expire(1, 2, game, None)
-    assert "⏰ Partida encerrada por inatividade" in game.board.description
-    assert "ARARA" in game.board.description
+    assert "⏰ Partida encerrada por inatividade" in board.description
+    assert "ARARA" in board.description
     assert registry.get(1, 2) is None
 
 

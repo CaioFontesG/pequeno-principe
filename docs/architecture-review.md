@@ -39,7 +39,7 @@ Não é necessário reorganizar pastas.
 |---|---|---|---|---|
 | 10 | Interpretação de `Retry-After` repetida nos clientes HTTP. | `infra/riot.py`; `infra/steam.py`; `infra/openxbl.py` | Helper único; políticas de tentativa continuam separadas, pois diferem. | **Resolvido**. |
 | 11 | Fluxo de vínculo por Riot ID repetido em LoL e TFT. | `bot/features/lol.py`; `bot/features/tft.py` | Função comum em `bot/game_commands.py`. | **Resolvido** (`5e15af5`). |
-| 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py:11`; `bot/features/word_games.py:131,168` | Só aceitar palpite depois de publicar o tabuleiro. | Pendente (muda comportamento). |
+| 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py`; `bot/features/word_games.py` | Só aceitar palpite depois de publicar o tabuleiro. | Resolvido. |
 | 13 | Contratos de repositório mais amplos que seus consumidores. | `ports/game_stats.py:65`; `ports/achievement_repository.py:7` | Protocols por consumidor. | Pendente (interfaces muito usadas). |
 | 14 | Métodos privados usados entre módulos (`_change` da carteira, `_track` do yt-dlp). | `infra/rewards.py:49`; `infra/word_games.py:25`; `infra/music_radio.py:29` | Operações públicas explícitas. | Pendente (seguro, baixa prioridade). |
 | 15 | Mapeamento de elo e `UPSERT` de elo duplicados. | `infra/lol_mappers.py:22`; `infra/tft_mappers.py:21`; `infra/game_stats.py:150,199` | Compartilhar. | Pendente (seguro, baixa prioridade). |
