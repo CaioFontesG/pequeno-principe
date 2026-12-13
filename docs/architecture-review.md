@@ -18,14 +18,14 @@ Não é necessário reorganizar pastas.
 
 | # | Achado | Evidência | Correção proposta | Situação |
 |---|---|---|---|---|
-| 1 | Trocar de conta durante uma consulta grava dados da conta antiga no vínculo novo (elo errado e partida antiga marcada como processada). A auditoria reproduziu em SQLite em memória. | `services/game_poller.py:39,73`; `infra/game_stats.py:30,136` | Versionar o vínculo (ou conferir o `puuid`) dentro da transação de gravação e descartar resultados obsoletos antes de publicar. | **Pendente de decisão:** é correção de bug, muda comportamento. |
+| 1 | Trocar de conta durante uma consulta grava dados da conta antiga no vínculo novo (elo errado e partida antiga marcada como processada). A auditoria reproduziu em SQLite em memória. | `services/game_poller.py:39,73`; `infra/game_stats.py:30,136` | Versionar o vínculo (ou conferir o `puuid`) dentro da transação de gravação e descartar resultados obsoletos antes de publicar. | **Resolvido** (`36d6a4b`). |
 
 ## Médio
 
 | # | Achado | Evidência | Correção proposta | Situação |
 |---|---|---|---|---|
-| 2 | Lembrete de evento é marcado como enviado antes do envio; falha no Discord perde o aviso de parte ou de todos os inscritos. | `bot/features/events.py:149`; `infra/events.py:108` | Registrar a entrega por lote e retomar o que faltar. | Resolvido: lotes persistidos e retentativas até o início do evento. |
-| 3 | Game Pass: se um servidor recebe e outro falha, o jogo fica visto para todos; sem canal nenhum, também. | `bot/achievement_publisher.py`; `services/game_pass_digest.py` | Registrar entrega por servidor. | Resolvido (migração 037; fila limitada e com expiração). |
+| 2 | Lembrete de evento é marcado como enviado antes do envio; falha no Discord perde o aviso de parte ou de todos os inscritos. | `bot/features/events.py:149`; `infra/events.py:108` | Registrar a entrega por lote e retomar o que faltar. | **Resolvido** (`cdbbd13`): lotes persistidos e retentativas até o início do evento. |
+| 3 | Game Pass: se um servidor recebe e outro falha, o jogo fica visto para todos; sem canal nenhum, também. | `bot/achievement_publisher.py`; `services/game_pass_digest.py` | Registrar entrega por servidor. | **Resolvido** (`0a0bfe8`): migração 037, fila limitada e com expiração. |
 | 4 | O guia dependia da ordem de carga dos cogs, com caso especial para TFT no carregador. | `bot/client.py`; `bot/guide_content.py` | Ordem definida pelo próprio guia. | **Resolvido** (`055f153`). |
 | 5 | Cogs e publicador acessam `service.repository` (eventos, apostas, aniversários, economia; boas-vindas lê o repositório do guia). | `bot/features/events.py:53,111`; `bot/auto_betting_publisher.py:15,26`; `bot/features/betting.py:166,201,231`; `bot/features/reminders.py:119` | Operações específicas nos serviços. | Pendente (muda interfaces usadas em vários cogs). |
 | 6 | `container.py` (433 linhas) monta em duas fases (`__init__` e `create_bot`); o cliente conhece o ciclo de vida concreto de SQLite e OpenXBL. | `container.py:105,290`; `bot/client.py` | Uma função de montagem por subsistema, mantendo um único composition root. | Pendente (mudança ampla). |
@@ -39,7 +39,7 @@ Não é necessário reorganizar pastas.
 |---|---|---|---|---|
 | 10 | Interpretação de `Retry-After` repetida nos clientes HTTP. | `infra/riot.py`; `infra/steam.py`; `infra/openxbl.py` | Helper único; políticas de tentativa continuam separadas, pois diferem. | **Resolvido**. |
 | 11 | Fluxo de vínculo por Riot ID repetido em LoL e TFT. | `bot/features/lol.py`; `bot/features/tft.py` | Função comum em `bot/game_commands.py`. | **Resolvido** (`5e15af5`). |
-| 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py`; `bot/features/word_games.py` | Só aceitar palpite depois de publicar o tabuleiro. | Resolvido. |
+| 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py`; `bot/features/word_games.py` | Só aceitar palpite depois de publicar o tabuleiro. | **Resolvido** (`9772c3a`). |
 | 13 | Contratos de repositório mais amplos que seus consumidores. | `ports/game_stats.py:65`; `ports/achievement_repository.py:7` | Protocols por consumidor. | Pendente (interfaces muito usadas). |
 | 14 | Métodos privados usados entre módulos (`_change` da carteira, `_track` do yt-dlp). | `infra/rewards.py:49`; `infra/word_games.py:25`; `infra/music_radio.py:29` | Operações públicas explícitas. | Pendente (seguro, baixa prioridade). |
 | 15 | Mapeamento de elo e `UPSERT` de elo duplicados. | `infra/lol_mappers.py:22`; `infra/tft_mappers.py:21`; `infra/game_stats.py:150,199` | Compartilhar. | Pendente (seguro, baixa prioridade). |
