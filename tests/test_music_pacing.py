@@ -69,6 +69,49 @@ def test_real_player_recovers_from_stall(monkeypatch):
     assert source.cleaned
 
 
+def test_send_stall_does_not_cause_back_to_back_packets(monkeypatch):
+    clock, voice, _, _, player, sent, _ = make_player(monkeypatch)
+
+    def send(data, *, encode):
+        if len(sent) == 2:
+            clock.now += 0.1
+        sent.append((clock.now, data, encode))
+
+    voice.send_audio_packet = send
+    player.run()
+    assert len(sent) == 8
+    assert all(sent[i + 1][0] - sent[i][0] >= 0.0199 for i in range(2, 7))
+
+
+def test_resume_during_reanchor_does_not_cause_back_to_back_packets(monkeypatch):
+    clock, _, _, _, player, sent, _ = make_player(monkeypatch, [0, 0, 0, 0.1])
+    original_counter = clock.perf_counter
+    interleaved = False
+    subtractions = 0
+
+    class ResumeDuringSubtract(float):
+        def __sub__(self, other):
+            nonlocal interleaved, subtractions
+            subtractions += 1
+            if subtractions == 2:
+                interleaved = True
+                clock.now += 0.1
+                player.resume()
+            return super().__sub__(other)
+
+    def counter():
+        value = original_counter()
+        if player.loops == 3 and not interleaved:
+            return ResumeDuringSubtract(value)
+        return value
+
+    monkeypatch.setattr(clock, "perf_counter", counter)
+    player.run()
+    assert interleaved
+    assert len(sent) == 8
+    assert all(sent[i + 1][0] - sent[i][0] >= 0.0199 for i in range(3, 7))
+
+
 def test_small_lateness_does_not_reanchor(monkeypatch):
     _, _, _, _, player, sent, _ = make_player(monkeypatch, [0, 0, 0, 0.04])
     player.run()

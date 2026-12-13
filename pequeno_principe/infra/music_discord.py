@@ -36,7 +36,8 @@ class PacedAudioSource(discord.AudioSource):
         ideal = player._start + player.DELAY * (player.loops + 1) if player.loops else player._start
         lateness = now - ideal
         if lateness > 0.05:
-            player._start = now - player.DELAY * (player.loops + 1)
+            time.sleep(player.DELAY)
+            player._start = time.perf_counter() - player.DELAY * (player.loops + 1)
             if self._last_warning is None or now - self._last_warning >= 60:
                 log.warning(
                     "Áudio atrasado em %.3f s; %d ocorrências suprimidas",
