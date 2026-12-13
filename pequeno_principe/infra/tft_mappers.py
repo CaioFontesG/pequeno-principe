@@ -4,11 +4,10 @@ from pequeno_principe.domain.game_stats import (
     Queue,
     Rank,
     RatedRank,
-    RatedTier,
-    Tier,
     Trait,
     Unit,
 )
+from pequeno_principe.infra.rank_mappers import map_ranks as map_game_ranks
 
 # Riot's TFT queue identifiers. Unknown and non-ranked queues are ignored.
 RANKED_QUEUES = {
@@ -19,25 +18,7 @@ RANKED_QUEUES = {
 
 
 def map_ranks(data: list[dict]) -> dict[Queue, Rank | RatedRank]:
-    result = {}
-    for item in data or []:
-        try:
-            queue = Queue(item["queueType"])
-            if queue not in RANKED_QUEUES.values():
-                continue
-            if queue == Queue.RANKED_TFT_TURBO:
-                result[queue] = RatedRank(RatedTier(item["ratedTier"]), int(item["ratedRating"]))
-                continue
-            tier = Tier(item["tier"])
-            division = (
-                None
-                if tier in (Tier.MASTER, Tier.GRANDMASTER, Tier.CHALLENGER)
-                else item.get("rank")
-            )
-            result[queue] = Rank(tier, division, int(item.get("leaguePoints", 0)))
-        except KeyError, TypeError, ValueError:
-            continue
-    return result
+    return map_game_ranks(data or [], RANKED_QUEUES.values())
 
 
 def map_match(data: dict, match_id: str) -> Match:

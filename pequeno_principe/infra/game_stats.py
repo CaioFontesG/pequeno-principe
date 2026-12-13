@@ -7,6 +7,22 @@ class SQLiteGameStats:
     def __init__(self, database: Database):
         self.database = database
 
+    async def _save_rank(self, db, link, queue, rank):
+        await db.execute(
+            "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET "
+            "tier=excluded.tier, division=excluded.division, points=excluded.points",
+            (
+                link.guild_id,
+                link.user_id,
+                link.game,
+                queue.value,
+                rank.tier.value,
+                rank.division if isinstance(rank, Rank) else None,
+                rank.points if isinstance(rank, Rank) else rank.rating,
+            ),
+        )
+
     async def _current(self, db, link):
         async with db.execute(
             "SELECT 1 FROM game_links WHERE guild_id=? AND user_id=? AND game=? "
@@ -161,20 +177,7 @@ class SQLiteGameStats:
                     (update.loss_streak, link.guild_id, link.user_id, link.game),
                 )
             for queue, rank in ranks.items():
-                await db.execute(
-                    "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET "
-                    "tier=excluded.tier, division=excluded.division, points=excluded.points",
-                    (
-                        link.guild_id,
-                        link.user_id,
-                        link.game,
-                        queue.value,
-                        rank.tier.value,
-                        rank.division if isinstance(rank, Rank) else None,
-                        rank.points if isinstance(rank, Rank) else rank.rating,
-                    ),
-                )
+                await self._save_rank(db, link, queue, rank)
             for match_id in reversed(match_ids):
                 await db.execute(
                     "INSERT INTO game_processed_matches (guild_id,user_id,game,match_id) "
@@ -213,20 +216,7 @@ class SQLiteGameStats:
         async with self.database.transaction() as db:
             if not await self._current(db, link):
                 return
-            await db.execute(
-                "INSERT INTO game_ranks VALUES (?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET tier=excluded.tier, "
-                "division=excluded.division, points=excluded.points",
-                (
-                    link.guild_id,
-                    link.user_id,
-                    link.game,
-                    queue.value,
-                    rank.tier.value,
-                    rank.division if isinstance(rank, Rank) else None,
-                    rank.points if isinstance(rank, Rank) else rank.rating,
-                ),
-            )
+            await self._save_rank(db, link, queue, rank)
 
     async def get_rank(self, link: GameLink, queue: Queue) -> Rank | RatedRank | None:
         async with (
