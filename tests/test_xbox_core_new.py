@@ -17,7 +17,7 @@ from pequeno_principe.infra.achievements import SQLiteAchievements
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.openxbl import OpenXblProvider
 from pequeno_principe.infra.request_budget import RequestBudget
-from pequeno_principe.ports.achievements import PrivacyRestricted
+from pequeno_principe.ports.achievements import AmbiguousPlayer, PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameRateLimited,
@@ -53,6 +53,85 @@ class Session:
     def post(self, url, **kwargs):
         self.calls.append((url, kwargs, "POST"))
         return self.responses.pop(0)
+
+
+@pytest.fixture
+def search_people():
+    return [
+        {
+            "xuid": "1",
+            "gamertag": "Astro Antigo",
+            "modernGamertag": "Astro",
+            "modernGamertagSuffix": "1234",
+            "uniqueModernGamertag": "Astro#1234",
+        },
+        {
+            "xuid": "2",
+            "gamertag": "Outra Conta",
+            "modernGamertag": "Astro",
+            "modernGamertagSuffix": "5678",
+        },
+        {"xuid": None, "gamertag": ["Astro"]},
+        {"xuid": "3", "gamertag": None, "modernGamertag": {}, "uniqueModernGamertag": []},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("typed", "player_id", "display", "query"),
+    [
+        (" Astro # 12 34 ", "1", "Astro#1234", "Astro"),
+        ("astro 1234", "1", "Astro#1234", "astro%201234"),
+        ("astro#5678", "2", "Astro#5678", "astro"),
+        ("astro antigo", "1", "Astro#1234", "astro%20antigo"),
+    ],
+)
+async def test_resolve_modern_and_classic(search_people, typed, player_id, display, query):
+    session = Session([Response({"people": search_people})])
+    provider = OpenXblProvider("secret", RequestBudget(), session=session)
+    assert await provider.resolve(typed) == PlayerAccount("xbox", player_id, display)
+    assert session.calls[0][0].endswith("/search/" + query)
+
+
+async def test_resolve_ambiguity_precedence_and_deduplication(search_people):
+    async def resolve(people, name):
+        provider = OpenXblProvider(
+            "secret", RequestBudget(), session=Session([Response({"people": people})])
+        )
+        return await provider.resolve(name)
+
+    with pytest.raises(AmbiguousPlayer):
+        await resolve(search_people, "Astro")
+    assert (await resolve([search_people[0], search_people[0]], "Astro")).player_id == "1"
+    assert (await resolve([search_people[0]], "Astro")).name == "Astro#1234"
+    classic = {"xuid": "4", "gamertag": "Astro"}
+    assert (await resolve(search_people + [classic], "Astro")).player_id == "4"
+    with pytest.raises(AmbiguousPlayer):
+        await resolve([classic, {"xuid": "5", "gamertag": "Astro"}], "Astro")
+    with pytest.raises(AmbiguousPlayer):
+        await resolve([search_people[0], {**search_people[0], "xuid": "5"}], "Astro#1234")
+    with pytest.raises(GameNotFound) as caught:
+        await resolve(search_people, "Inexistente")
+    assert type(caught.value) is GameNotFound
+
+
+async def test_resolved_name_is_stored(tmp_path, search_people):
+    db = Database(tmp_path / "xbox.sqlite")
+    await db.open()
+    await db.migrate()
+    try:
+        provider = OpenXblProvider(
+            "secret", RequestBudget(), session=Session([Response({"people": search_people})])
+        )
+
+        class Collector:
+            async def collect(self, player):
+                return False
+
+        links = AchievementLinks(provider, SQLiteAchievements(db), Collector(), Clock())
+        await links.link(1, 2, "Astro#1234")
+        assert (await links.get_link(1, 2, "xbox")).name == "Astro#1234"
+    finally:
+        await db.close()
 
 
 async def test_provider_operation_urls_and_methods():

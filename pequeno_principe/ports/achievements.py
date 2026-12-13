@@ -7,7 +7,11 @@ from pequeno_principe.domain.achievements import (
     PlayerProfile,
     UnlockedAchievement,
 )
-from pequeno_principe.ports.game_stats import GameSourceError
+from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
+
+
+class AmbiguousPlayer(GameNotFound):
+    """More than one player matches the supplied name."""
 
 
 class PrivacyRestricted(GameSourceError):

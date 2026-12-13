@@ -8,7 +8,7 @@ from pequeno_principe.bot.features.xbox import Xbox
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.achievements import GameProgress, PlayerProfile
-from pequeno_principe.ports.achievements import PrivacyRestricted
+from pequeno_principe.ports.achievements import AmbiguousPlayer, PrivacyRestricted
 from pequeno_principe.ports.game_stats import GameNotFound
 
 
@@ -49,6 +49,11 @@ async def test_link_disabled_and_not_found(setup_cog):
     cog.container.xbox_links.link.side_effect = GameNotFound()
     await cog.link(interaction(), "tag")
     assert "Não encontrei" in messages[-1]
+    cog.container.xbox_links.link.side_effect = AmbiguousPlayer()
+    await cog.link(interaction(), "tag")
+    assert (
+        messages[-1] == "Há mais de uma conta com esse nome. Informe também o sufixo (Nome#1234)."
+    )
 
 
 @pytest.mark.parametrize("blocked,pending", [(True, True), (False, True), (False, False)])
@@ -79,7 +84,9 @@ async def test_ranking_and_online(setup_cog):
 
 async def test_profile_recent_games_sorted_and_bounded(setup_cog):
     cog, messages = setup_cog
-    cog.container.xbox_links.get_link.return_value = SimpleNamespace(player_id="123")
+    cog.container.xbox_links.get_link.return_value = SimpleNamespace(
+        player_id="123", name="Astro#1234"
+    )
     cog.container.xbox_queries.profile.return_value = PlayerProfile("123", "Jogador", 1000)
     now = datetime.now(UTC)
     games = [
@@ -90,6 +97,7 @@ async def test_profile_recent_games_sorted_and_bounded(setup_cog):
     cog.container.xbox_queries.recent_games.return_value = list(reversed(games))
     await cog.profile.callback(cog, interaction())
     result = messages[-1]
+    assert "Astro#1234" in result and "Jogador" not in result
     assert "Gamerscore: 1,000 G" in result
     assert result.index(r"Jogo \*0\*") < result.index(r"Jogo \*4\*")
     assert r"Jogo \*5\*" not in result and "Sem data" not in result
@@ -104,7 +112,9 @@ async def test_profile_recent_games_sorted_and_bounded(setup_cog):
 @pytest.mark.parametrize("history", [[], PrivacyRestricted()])
 async def test_profile_private_history(setup_cog, history):
     cog, messages = setup_cog
-    cog.container.xbox_links.get_link.return_value = SimpleNamespace(player_id="123")
+    cog.container.xbox_links.get_link.return_value = SimpleNamespace(
+        player_id="123", name="Astro#1234"
+    )
     cog.container.xbox_queries.profile.return_value = PlayerProfile("123", "Jogador", 1)
     if isinstance(history, Exception):
         cog.container.xbox_queries.recent_games.side_effect = history

@@ -8,7 +8,7 @@ from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.infra import openxbl_mappers as maps
 from pequeno_principe.infra.game_http import retry_after
 from pequeno_principe.infra.request_budget import Priority
-from pequeno_principe.ports.achievements import PrivacyRestricted
+from pequeno_principe.ports.achievements import AmbiguousPlayer, PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameRateLimited,
@@ -74,14 +74,52 @@ class OpenXblProvider:
 
     async def resolve(self, name):
         data = await self._request(
-            "/search/" + quote(name, safe=""), Priority.ACHIEVEMENTS, "search"
+            "/search/" + quote(name.split("#", 1)[0].strip(), safe=""),
+            Priority.ACHIEVEMENTS,
+            "search",
         )
-        wanted = name.replace("#", "").casefold()
+
+        def normalize(value):
+            return "".join(c for c in value.casefold() if c != "#" and not c.isspace())
+
+        wanted = normalize(name)
+        candidates = [{}, {}, {}]
         for item in self._items(data, "people", "search"):
-            if str(item.get("gamertag", "")).replace("#", "").casefold() == wanted and item.get(
-                "xuid"
-            ):
-                return PlayerAccount(self.platform, str(item["xuid"]), str(item["gamertag"]))
+            xuid = item.get("xuid")
+            if not isinstance(xuid, (str, int)) or isinstance(xuid, bool) or not xuid:
+                continue
+            classic, modern, suffix, unique = (
+                item.get("gamertag"),
+                item.get("modernGamertag"),
+                item.get("modernGamertagSuffix"),
+                item.get("uniqueModernGamertag"),
+            )
+            classic = classic if isinstance(classic, str) else ""
+            modern = modern if isinstance(modern, str) else ""
+            suffix = (
+                str(suffix)
+                if isinstance(suffix, (str, int)) and not isinstance(suffix, bool)
+                else ""
+            )
+            unique = unique if isinstance(unique, str) else ""
+            combined = f"{modern}#{suffix}" if modern and suffix else ""
+            display = unique or combined or classic
+            if not wanted or not display:
+                continue
+            if any(value and normalize(value) == wanted for value in (unique, combined)):
+                level = 0
+            elif classic and normalize(classic) == wanted:
+                level = 1
+            elif "#" not in name and modern and normalize(modern) == wanted:
+                level = 2
+            else:
+                continue
+            candidates[level][str(xuid)] = PlayerAccount(self.platform, str(xuid), display)
+        for matches in candidates:
+            if len(matches) > 1:
+                raise AmbiguousPlayer("search: HTTP 200")
+            if matches:
+                return next(iter(matches.values()))
         raise GameNotFound("search: HTTP 200")
 
     async def profile(self, player_id):

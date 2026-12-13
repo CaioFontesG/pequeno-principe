@@ -9,7 +9,7 @@ from pequeno_principe.bot.game_commands import (
     unregister_game,
 )
 from pequeno_principe.bot.responses import respond
-from pequeno_principe.ports.achievements import PrivacyRestricted
+from pequeno_principe.ports.achievements import AmbiguousPlayer, PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameRateLimited,
@@ -20,6 +20,8 @@ from pequeno_principe.ports.game_stats import (
 
 
 def error_message(error):
+    if isinstance(error, AmbiguousPlayer):
+        return "Há mais de uma conta com esse nome. Informe também o sufixo (Nome#1234)."
     if isinstance(error, GameNotFound):
         return "Não encontrei essa conta Xbox. Confira a gamertag."
     if isinstance(error, PrivacyRestricted):
@@ -112,7 +114,7 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
         except GameSourceError as error:
             await respond(interaction, error_message(error))
             return
-        lines = [f"**{discord.utils.escape_markdown(profile.name)[:100]}**", f"Gamerscore: {score}"]
+        lines = [f"**{discord.utils.escape_markdown(link.name)[:100]}**", f"Gamerscore: {score}"]
         if games is None or (not games and profile.score is not None and profile.score > 0):
             lines.append(
                 'O histórico de jogos é privado. Ajuste a privacidade do Xbox para "Todos".'
