@@ -6,7 +6,7 @@ from pequeno_principe.ports.auto_betting import AutoBetRepository
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
     GameSourceError,
-    GameStatsRepository,
+    GuildGameLinks,
     MatchHistoryProvider,
 )
 from pequeno_principe.services.betting import BettingService
@@ -17,7 +17,7 @@ class AutoBetService:
         self,
         repository: AutoBetRepository,
         betting: BettingService,
-        links: GameStatsRepository,
+        links: GuildGameLinks,
         matches: MatchHistoryProvider,
         *,
         clock=time.time,

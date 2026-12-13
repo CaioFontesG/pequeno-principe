@@ -1,7 +1,7 @@
 from typing import Protocol
 
 from pequeno_principe.domain.clash import ClashTeam, ClashTournament
-from pequeno_principe.domain.game_stats import GameLink
+from pequeno_principe.ports.game_stats import AllGameLinks, GameLinkReader
 
 
 class ClashProvider(Protocol):
@@ -10,9 +10,8 @@ class ClashProvider(Protocol):
     async def clash_team(self, team_id: str, platform: str) -> ClashTeam: ...
 
 
-class ClashLinks(Protocol):
-    async def all_links(self, game: str) -> list[GameLink]: ...
-    async def get_link(self, guild_id: int, user_id: int, game: str) -> GameLink | None: ...
+class ClashLinks(AllGameLinks, GameLinkReader, Protocol):
+    pass
 
 
 class ClashRepository(Protocol):

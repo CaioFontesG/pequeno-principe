@@ -3,6 +3,8 @@ import logging
 import random
 import time
 
+from pequeno_principe.ports.game_stats import AutoBetPollerLinks
+
 logger = logging.getLogger(__name__)
 
 
@@ -10,7 +12,7 @@ class AutoBetPoller:
     def __init__(
         self,
         game,
-        links,
+        links: AutoBetPollerLinks,
         live,
         service,
         publisher,

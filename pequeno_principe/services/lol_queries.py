@@ -3,13 +3,13 @@ import time
 from collections import OrderedDict
 
 from pequeno_principe.domain.game_stats import GameLink, LiveGame, Mastery
-from pequeno_principe.ports.game_stats import GameStatsRepository, LiveGameProvider, MasteryProvider
+from pequeno_principe.ports.game_stats import GuildGameLinks, LiveGameProvider, MasteryProvider
 
 
 class LolQueries:
     def __init__(
         self,
-        repository: GameStatsRepository,
+        repository: GuildGameLinks,
         mastery: MasteryProvider,
         live: LiveGameProvider,
         *,

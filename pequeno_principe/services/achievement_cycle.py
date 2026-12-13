@@ -12,6 +12,7 @@ from pequeno_principe.domain.achievements import (
 )
 from pequeno_principe.domain.play_together import NowPlaying, PlayInvite
 from pequeno_principe.domain.rewards import claims_for_achievement_events
+from pequeno_principe.ports.achievement_repository import AchievementCycleRepository
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
 from pequeno_principe.services.achievement_logging import AchievementWarnings
 
@@ -30,7 +31,7 @@ class AchievementCycle:
         self,
         platform,
         provider,
-        repository,
+        repository: AchievementCycleRepository,
         collector,
         play_together,
         publisher,

@@ -6,7 +6,11 @@ from dataclasses import replace
 
 from pequeno_principe.domain.game_events import SnapshotDiff
 from pequeno_principe.ports.game_events import GameCollector
-from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
+from pequeno_principe.ports.game_stats import (
+    GamePollerRepository,
+    GameRateLimited,
+    GameUnauthorized,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +22,7 @@ class GamePoller:
         queues,
         ranks,
         history,
-        repository,
+        repository: GamePollerRepository,
         engine,
         publisher,
         *,

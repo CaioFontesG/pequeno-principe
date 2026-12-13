@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from pequeno_principe.domain.game_stats import GameLink, Participant, Queue, Rank, RatedRank
 from pequeno_principe.ports.game_names import GameNameResolver
-from pequeno_principe.ports.game_stats import GameStatsRepository, MatchHistoryProvider
+from pequeno_principe.ports.game_stats import GameRankReader, MatchHistoryProvider
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,7 @@ class GameProfile:
 class GameProfileService:
     def __init__(
         self,
-        repository: GameStatsRepository,
+        repository: GameRankReader,
         history: MatchHistoryProvider,
         *,
         ttl: float = 60,

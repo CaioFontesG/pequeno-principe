@@ -1,8 +1,17 @@
+from pequeno_principe.ports.achievement_repository import AchievementQueryRepository
+
+
 class AchievementQueries:
     """Inject bounded caches configured for 600 seconds and 60 seconds, maxsize 128."""
 
     def __init__(
-        self, platform, provider, repository, profile_cache, presence_cache, recent_games_cache
+        self,
+        platform,
+        provider,
+        repository: AchievementQueryRepository,
+        profile_cache,
+        presence_cache,
+        recent_games_cache,
     ):
         self.platform, self.provider, self.repository = platform, provider, repository
         self.profile_cache, self.presence_cache = profile_cache, presence_cache

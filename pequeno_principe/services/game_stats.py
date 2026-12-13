@@ -1,9 +1,14 @@
 from pequeno_principe.domain.game_stats import GameLink, Queue, Rank
-from pequeno_principe.ports.game_stats import AccountResolver, GameStatsRepository
+from pequeno_principe.ports.game_stats import (
+    AccountResolver,
+    GameChannelRepository,
+    GameLinkRepository,
+    ServerRankingRepository,
+)
 
 
 class GameLinkService:
-    def __init__(self, resolver: AccountResolver, repository: GameStatsRepository, game: str):
+    def __init__(self, resolver: AccountResolver, repository: GameLinkRepository, game: str):
         self.resolver = resolver
         self.repository = repository
         self.game = game
@@ -30,7 +35,7 @@ class GameLinkService:
 
 
 class ServerRankingService:
-    def __init__(self, repository: GameStatsRepository, game: str, queue: Queue):
+    def __init__(self, repository: ServerRankingRepository, game: str, queue: Queue):
         self.repository = repository
         self.game = game
         self.queue = queue
@@ -45,7 +50,7 @@ class ServerRankingService:
 
 
 class GameChannelService:
-    def __init__(self, repository):
+    def __init__(self, repository: GameChannelRepository):
         self.repository = repository
 
     async def get_channel(self, guild_id, key):

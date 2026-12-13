@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from pequeno_principe.domain.achievements import LinkedPlayer
+from pequeno_principe.ports.achievement_repository import AchievementLinkRepository
 from pequeno_principe.ports.game_stats import GameSourceError
 
 
@@ -12,7 +13,7 @@ class LinkResult:
 
 
 class AchievementLinks:
-    def __init__(self, provider, repository, collector, clock):
+    def __init__(self, provider, repository: AchievementLinkRepository, collector, clock):
         self.provider, self.repository, self.collector, self.clock = (
             provider,
             repository,

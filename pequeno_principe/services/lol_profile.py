@@ -4,7 +4,7 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Queue, Rank
-from pequeno_principe.ports.game_stats import GameStatsRepository, MatchHistoryProvider
+from pequeno_principe.ports.game_stats import GameRankReader, MatchHistoryProvider
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,7 +18,7 @@ class LolProfile:
 class LolProfileService:
     def __init__(
         self,
-        repository: GameStatsRepository,
+        repository: GameRankReader,
         history: MatchHistoryProvider,
         *,
         ttl: float = 60,

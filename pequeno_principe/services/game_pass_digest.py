@@ -1,11 +1,13 @@
 import logging
 from datetime import timedelta
 
+from pequeno_principe.ports.achievement_repository import GamePassDigestRepository
+
 logger = logging.getLogger(__name__)
 
 
 class GamePassDigest:
-    def __init__(self, platform, catalog, repository, clock):
+    def __init__(self, platform, catalog, repository: GamePassDigestRepository, clock):
         self.platform, self.catalog, self.repository, self.clock = (
             platform,
             catalog,

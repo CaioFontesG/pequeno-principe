@@ -3,6 +3,7 @@ from pequeno_principe.domain.achievements import (
     AchievementEvent,
     AchievementKind,
 )
+from pequeno_principe.ports.achievement_repository import AchievementCollectorRepository
 from pequeno_principe.ports.achievements import PrivacyRestricted
 
 
@@ -10,7 +11,7 @@ class AchievementCollector:
     def __init__(
         self,
         provider,
-        repository,
+        repository: AchievementCollectorRepository,
         clock,
         *,
         max_titles=5,
