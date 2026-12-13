@@ -3,13 +3,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.game_commands import (
-    confirm_unlink,
-    link_riot_account,
     paginate_lines,
-    region_choices,
-    register_game,
     riot_ranking_lines,
-    unregister_game,
 )
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.domain.game_stats import Queue
@@ -28,46 +23,6 @@ class LoL(commands.Cog):
             return False
         return True
 
-    async def link_lol(
-        self,
-        interaction: discord.Interaction,
-        riot_id: str,
-        regiao: str = "br1",
-        zoeira: bool | None = None,
-    ):
-        if not await self.lol_enabled(interaction):
-            return
-        if await link_riot_account(
-            interaction, riot_id, regiao, self.container.lol_links.link, zoeira, game="lol"
-        ):
-            self.container.lol_profile.invalidate(interaction.guild_id, interaction.user.id)
-            self.container.lol_queries.invalidate(interaction.guild_id, interaction.user.id)
-            await respond(
-                interaction,
-                "Conta de LoL vinculada! Suas partidas poderão ser compartilhadas neste servidor. "
-                "Use /desvincular lol para sair.",
-            )
-
-    async def unlink_lol(self, interaction: discord.Interaction):
-        if not await self.lol_enabled(interaction):
-            return
-
-        async def action(confirmation):
-            removed = await self.container.lol_links.unlink(
-                confirmation.guild_id, confirmation.user.id
-            )
-            self.container.lol_profile.invalidate(confirmation.guild_id, confirmation.user.id)
-            self.container.lol_queries.invalidate(confirmation.guild_id, confirmation.user.id)
-            await respond(
-                confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
-            )
-
-        await confirm_unlink(
-            interaction,
-            action,
-            "Desvincular sua conta e apagar seus dados de LoL neste servidor?",
-        )
-
     @lol.command(name="perfil", description="Veja o perfil de LoL")
     @app_commands.guild_only()
     async def lol_profile(
@@ -80,7 +35,11 @@ class LoL(commands.Cog):
             interaction.guild_id, (membro or interaction.user).id
         )
         if not link:
-            await respond(interaction, "Esse membro ainda não vinculou uma conta de LoL.")
+            await respond(
+                interaction,
+                "Esse membro ainda não vinculou uma conta de LoL. "
+                "Use /vincular riot para participar.",
+            )
             return
         try:
             profile = await self.container.lol_profile.profile(link)
@@ -131,7 +90,11 @@ class LoL(commands.Cog):
             interaction.guild_id, (membro or interaction.user).id
         )
         if not link:
-            await respond(interaction, "Esse membro ainda não vinculou uma conta de LoL.")
+            await respond(
+                interaction,
+                "Esse membro ainda não vinculou uma conta de LoL. "
+                "Use /vincular riot para participar.",
+            )
             return
         try:
             masteries = await self.container.lol_queries.masteries(link)
@@ -189,29 +152,6 @@ class LoL(commands.Cog):
             title="Ranking LoL · Solo",
         )
 
-    async def cog_unload(self):
-        unregister_game(self.bot, "lol")
-
 
 async def setup(bot, container):
-    cog = LoL(container)
-    cog.bot = bot
-    await bot.add_cog(cog)
-
-    @app_commands.command(name="lol", description="Vincule seu Riot ID ao LoL")
-    @app_commands.guild_only()
-    @app_commands.choices(regiao=region_choices())
-    async def link(
-        interaction: discord.Interaction,
-        riot_id: str,
-        regiao: str = "br1",
-        zoeira: bool | None = None,
-    ):
-        await cog.link_lol(interaction, riot_id, regiao, zoeira)
-
-    @app_commands.command(name="lol", description="Desvincule sua conta de LoL")
-    @app_commands.guild_only()
-    async def unlink(interaction: discord.Interaction):
-        await cog.unlink_lol(interaction)
-
-    register_game(bot, "lol", link, unlink)
+    await bot.add_cog(LoL(container))

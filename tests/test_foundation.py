@@ -147,8 +147,8 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
 
         help_text = "\n".join(page.description for page in help_pages(bot.tree.get_commands(), 0))
         for name in (
-            "vincular tft",
-            "desvincular tft",
+            "vincular riot",
+            "desvincular riot",
             "tft perfil",
             "tft ranking",
             "vincular xbox",

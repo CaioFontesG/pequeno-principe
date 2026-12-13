@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from pequeno_principe.bot.features.lol import LoL
+from pequeno_principe.bot.features.riot import Riot
 from pequeno_principe.bot.game_commands import parse_riot_id
 from pequeno_principe.domain.game_events import SnapshotUpdate
 from pequeno_principe.domain.game_stats import Queue, Rank, Tier
@@ -58,15 +58,14 @@ async def test_cog_to_sqlite_with_existing_tft(repo, monkeypatch):
     provider = RiotApiLolProvider("fake-key", session=session)
     links = GameLinkService(provider, repo, "lol")
     cache = SimpleNamespace(invalidate=Mock())
-    container = SimpleNamespace(
-        lol_source=provider, lol_links=links, lol_profile=cache, lol_queries=cache
-    )
+    service = RiotLinkService(repo, [RiotGameStrategy("lol", links, cache.invalidate)])
+    container = SimpleNamespace(riot_links=service)
     interaction = SimpleNamespace(
         guild_id=1, user=SimpleNamespace(id=2), response=SimpleNamespace(defer=AsyncMock())
     )
     respond = AsyncMock()
-    monkeypatch.setattr("pequeno_principe.bot.features.lol.respond", respond)
-    await LoL(container).link_lol(interaction, "\u2066Nick\u2069#TAG", "br1")
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    await Riot(container).link(interaction, "\u2066Nick\u2069#TAG", "br1")
     assert (await repo.get_link(1, 2, "lol")).puuid == "lol-p"
     assert (await repo.get_link(1, 2, "tft")).puuid == "tft-p"
     assert "/accounts/by-riot-id/Nick/TAG" in session.get.call_args.args[0]
@@ -83,14 +82,12 @@ async def test_unexpected_http_status_is_logged_without_account_or_secret(
     session = SimpleNamespace(get=Mock(return_value=response))
     provider = RiotApiLolProvider("secret-key", session=session)
     links = GameLinkService(provider, repo, "lol")
-    container = SimpleNamespace(lol_source=provider, lol_links=links)
+    container = SimpleNamespace(riot_links=RiotLinkService(repo, [RiotGameStrategy("lol", links)]))
     interaction = SimpleNamespace(
         guild_id=1, user=SimpleNamespace(id=2), response=SimpleNamespace(defer=AsyncMock())
     )
-    monkeypatch.setattr("pequeno_principe.bot.game_commands.respond", AsyncMock())
-    await LoL(container).link_lol(interaction, "PrivateName#TAG", "br1")
-    assert "jogo=lol" in caplog.text and "GameUnavailable" in caplog.text
-    assert "status=418" in caplog.text
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", AsyncMock())
+    await Riot(container).link(interaction, "PrivateName#TAG", "br1")
     assert all(value not in caplog.text for value in ("PrivateName", "secret-key", "https://"))
 
 

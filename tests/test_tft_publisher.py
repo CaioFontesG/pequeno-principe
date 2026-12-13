@@ -107,7 +107,9 @@ async def test_lol_mastery_command_shows_top_ten_by_points():
 
 
 async def test_unlink_requires_confirmation_and_expires():
-    links = SimpleNamespace(unlink=AsyncMock(return_value=True))
+    from pequeno_principe.bot.features.riot import Riot
+
+    links = SimpleNamespace(unlink=AsyncMock(return_value={"tft": True, "lol": True}))
     message = SimpleNamespace(edit=AsyncMock())
     interaction = SimpleNamespace(
         guild_id=1,
@@ -115,7 +117,7 @@ async def test_unlink_requires_confirmation_and_expires():
         response=SimpleNamespace(send_message=AsyncMock()),
         original_response=AsyncMock(return_value=message),
     )
-    cog = TFT(SimpleNamespace(tft_source=object(), tft_links=links))
+    cog = Riot(SimpleNamespace(riot_links=links))
     await cog.unlink(interaction)
     view = interaction.response.send_message.await_args.kwargs["view"]
     links.unlink.assert_not_awaited()

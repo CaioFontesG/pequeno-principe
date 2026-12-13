@@ -132,11 +132,9 @@ async def test_real_tree(tmp_path, monkeypatch):
         await bot.setup_hook()
         names = {command.qualified_name for command in bot.tree.walk_commands()}
         assert {
-            "vincular tft",
-            "vincular lol",
+            "vincular riot",
             "vincular xbox",
-            "desvincular tft",
-            "desvincular lol",
+            "desvincular riot",
             "desvincular xbox",
             "xbox perfil",
             "xbox ranking",

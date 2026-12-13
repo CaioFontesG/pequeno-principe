@@ -236,17 +236,17 @@ categoria e os canais de conquistas e partidas. Também pode escolher canais exi
 parâmetros opcionais. Sem integração configurada, o comando não cria canais de jogos. O bot precisa
 ter permissão para enviar mensagens nesses canais.
 
-Cada pessoa participa voluntariamente com `/vincular tft` em cada servidor. O bot armazena Riot ID,
+Cada pessoa participa voluntariamente com `/vincular riot` em cada servidor. O bot armazena Riot ID,
 identificador da conta, região, elos e identificadores de partidas para montar perfis, ranking e
 anúncios nesse servidor; membros com acesso aos canais podem ver as publicações. O primeiro ciclo
-estabelece uma referência sem publicar partidas antigas. `/desvincular tft` remove o vínculo e seus
+estabelece uma referência sem publicar partidas antigas. `/desvincular riot` remove o vínculo e seus
 dados associados daquele servidor e interrompe o acompanhamento; mensagens já publicadas continuam
 nos canais. O poller espera o bot ficar pronto e dorme entre ciclos; o cliente limita requisições,
 respeita `Retry-After` e usa prazos. Entregas são registradas por servidor e evento.
 
 Comandos de jogos: `/configurar jogos [conquistas] [tft] [lol] [xbox] [promocoes]`,
-`/vincular tft riot_id [regiao]`, `/desvincular tft`, `/tft perfil [membro]` e
-`/tft ranking`, `/vincular lol riot_id [regiao] [zoeira]`, `/desvincular lol`,
+`/vincular riot riot_id [regiao] [zoeira]`, `/desvincular riot`, `/tft perfil [membro]` e
+`/tft ranking`,
 `/lol perfil [membro]`, `/lol ranking`, `/lol maestria [membro]` e `/lol aovivo`. LoL usa sua própria chave e resolve seu próprio
 identificador da conta. A participação é voluntária por servidor; desvincular remove os dados
 associados naquele servidor. O perfil mostra até dez partidas recentes e usa cache limitado de
@@ -255,9 +255,11 @@ ao vivo usam cache limitado de 30 segundos; as contas do servidor são consultad
 
 Configure `RIOT_LOL_API_KEY` para habilitar LoL independentemente do TFT. `/configurar jogos`
 cria ou reaproveita `#⚔️・lol` quando LoL está habilitado. Ao vincular, `zoeira` é desativada
-por padrão e só é usada com opt-in. O bot guarda o Riot ID, identificador próprio da chave LoL,
+por padrão em novos vínculos e só é usada com opt-in; omitir a opção mantém a preferência existente.
+O comando informa o resultado de cada jogo, inclusive quando uma integração não está configurada.
+O bot guarda o Riot ID, identificador próprio da chave LoL,
 região e dados de partidas, elos, desafios e maestrias para perfis e anúncios no servidor.
-Quem tiver acesso aos canais pode ver as publicações; `/desvincular lol` remove os dados associados
+Quem tiver acesso aos canais pode ver as publicações; `/desvincular riot` remove os dados associados
 naquele servidor, mas não apaga mensagens já publicadas.
 
 ### Promoções Xbox e Steam

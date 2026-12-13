@@ -1,65 +1,64 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 
 import pytest
 
-from pequeno_principe.bot.features.lol import LoL
-from pequeno_principe.bot.features.tft import TFT
-from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
+from pequeno_principe.bot.features.riot import Riot
+from pequeno_principe.services.riot_link import LinkStatus, RiotLinkResult
 
 
-@pytest.mark.parametrize("game", ["lol", "tft"])
 @pytest.mark.parametrize(
-    ("riot_id", "error", "message"),
+    ("statuses", "expected"),
     [
-        ("invalid", None, "Informe seu Riot ID no formato Nick#TAG."),
-        (" Nick # TAG ", GameNotFound, "Não encontrei esse Riot ID. Confira nome, tag e região."),
-        (" Nick # TAG ", GameSourceError, "Não consegui consultar a Riot agora. Tente novamente."),
-        (" Nick # TAG ", None, None),
+        ([LinkStatus.LINKED, LinkStatus.UPDATED], ["Conta vinculada", "Vínculo atualizado"]),
+        ([LinkStatus.LINKED, LinkStatus.NOT_FOUND], ["Conta vinculada", "Não encontrei"]),
+        ([LinkStatus.UNAVAILABLE, LinkStatus.NOT_CONFIGURED], ["Não consegui", "não configurada"]),
+        ([LinkStatus.NOT_CONFIGURED, LinkStatus.NOT_CONFIGURED], ["não configurada"]),
     ],
 )
-async def test_riot_link_flow(game, riot_id, error, message, monkeypatch):
-    response = AsyncMock()
-    monkeypatch.setattr("pequeno_principe.bot.game_commands.respond", response)
-    monkeypatch.setattr(f"pequeno_principe.bot.features.{game}.respond", response)
-    link = AsyncMock(side_effect=error)
-    profile = SimpleNamespace(invalidate=Mock())
-    queries = SimpleNamespace(invalidate=Mock())
-    container = SimpleNamespace(
-        lol_source=object(),
-        tft_source=object(),
-        lol_links=SimpleNamespace(link=link),
-        tft_links=SimpleNamespace(link=link),
-        lol_profile=profile,
-        lol_queries=queries,
+async def test_link(statuses, expected, monkeypatch):
+    service = SimpleNamespace(
+        link=AsyncMock(
+            return_value=[
+                RiotLinkResult(game, status)
+                for game, status in zip(("tft", "lol"), statuses, strict=True)
+            ]
+        )
     )
     interaction = SimpleNamespace(
         guild_id=1, user=SimpleNamespace(id=2), response=SimpleNamespace(defer=AsyncMock())
     )
-    if game == "lol":
-        await LoL(container).link_lol(interaction, riot_id, "na1", True)
-    else:
-        await TFT(container).link(interaction, riot_id, "na1")
+    respond = AsyncMock()
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    await Riot(SimpleNamespace(riot_links=service)).link(interaction, " *Nick* # TAG ", "na1", True)
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+    service.link.assert_awaited_once_with(1, 2, "*Nick*", "TAG", "na1", True)
+    message = respond.await_args.args[1]
+    assert all(value in message for value in expected)
+    assert "\\*Nick\\*#TAG" in message and "/desvincular riot" in message
+    respond.assert_awaited_once()
 
-    if riot_id == "invalid":
-        interaction.response.defer.assert_not_awaited()
-        link.assert_not_awaited()
-    else:
-        interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
-        args = (1, 2, "Nick", "TAG", "na1")
-        link.assert_awaited_once_with(*args, *((True,) if game == "lol" else ()))
-    if message is None:
-        message = (
-            "Conta de LoL vinculada! Suas partidas poderão ser compartilhadas neste servidor. "
-            "Use /desvincular lol para sair."
-            if game == "lol"
-            else "Conta vinculada! A participação é voluntária: suas ranqueadas serão postadas "
-            "nos canais de jogos. Use /desvincular tft para sair."
-        )
-    response.assert_awaited_once_with(interaction, message)
-    if game == "lol" and riot_id != "invalid" and error is None:
-        profile.invalidate.assert_called_once_with(1, 2)
-        queries.invalidate.assert_called_once_with(1, 2)
-    else:
-        profile.invalidate.assert_not_called()
-        queries.invalidate.assert_not_called()
+
+async def test_invalid_id(monkeypatch):
+    respond = AsyncMock()
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    service = SimpleNamespace(link=AsyncMock())
+    interaction = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock()))
+    await Riot(SimpleNamespace(riot_links=service)).link(interaction, "invalid")
+    service.link.assert_not_awaited()
+    assert "Nick#TAG" in respond.await_args.args[1]
+
+
+@pytest.mark.parametrize("removed", [True, False])
+async def test_unlink_confirmation(removed, monkeypatch):
+    confirm = AsyncMock()
+    respond = AsyncMock()
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.confirm_unlink", confirm)
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    service = SimpleNamespace(unlink=AsyncMock(return_value={"tft": removed, "lol": False}))
+    interaction = SimpleNamespace(guild_id=1, user=SimpleNamespace(id=2))
+    await Riot(SimpleNamespace(riot_links=service)).unlink(interaction)
+    service.unlink.assert_not_awaited()
+    await confirm.await_args.args[1](interaction)
+    service.unlink.assert_awaited_once_with(1, 2)
+    assert ("desvinculadas" if removed else "não tem") in respond.await_args.args[1]

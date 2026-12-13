@@ -416,8 +416,8 @@ async def test_real_tree(tmp_path, monkeypatch):
         games = next(p for p in pages if p.key == "Jogos")
         game_text = "\n".join(f.value for e in games.embeds for f in e.fields)
         for name in (
-            "vincular tft",
-            "desvincular tft",
+            "vincular riot",
+            "desvincular riot",
             "tft perfil",
             "tft ranking",
             "vincular xbox",

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import discord
 from discord.ext import commands
 
-from pequeno_principe.bot.features import lol, tft
+from pequeno_principe.bot.features import lol, riot, tft
 from pequeno_principe.bot.features.lol import LoL
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Match, Queue, Rank, Tier
 from pequeno_principe.infra.ttl_cache import TtlCache
@@ -49,11 +49,9 @@ async def test_lol_commands_share_existing_link_groups_and_disabled_message():
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
     await lol.setup(bot, None)
     await tft.setup(bot, None)
-    assert {command.name for command in bot.tree.get_command("vincular").commands} >= {"tft", "lol"}
-    assert {command.name for command in bot.tree.get_command("desvincular").commands} >= {
-        "tft",
-        "lol",
-    }
+    await riot.setup(bot, None)
+    assert {command.name for command in bot.tree.get_command("vincular").commands} == {"riot"}
+    assert {command.name for command in bot.tree.get_command("desvincular").commands} == {"riot"}
     await bot.close()
     interaction = SimpleNamespace(
         response=SimpleNamespace(is_done=lambda: False, send_message=AsyncMock()),

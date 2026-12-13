@@ -130,12 +130,12 @@
       {
         "inline": false,
         "name": "⭐ O essencial",
-        "value": "/velha — Desafie alguém para uma partida.\n/steam perfil — Veja jogos recentes. Ex.: `/steam perfil`\n/steam ranking — Veja níveis Steam. Ex.: `/steam ranking`\n/vincular tft — Participe vinculando seu Riot ID.\n/vincular steam — Vincule seu perfil. Ex.: `/vincular steam perfil:meuapelido`\n/vincular lol — Vincule seu Riot ID e escolha se aceita zoeira.\n/vincular xbox — Vincule sua gamertag.\n/desvincular tft — Pare de compartilhar seus resultados neste servidor.\n/desvincular steam — Apague seus dados Steam. Ex.: `/desvincular steam`\n/desvincular lol — Apague seus dados de LoL deste servidor.\n/desvincular xbox — Pare de compartilhar no servidor.\n/tft perfil — Veja o perfil de uma conta vinculada.\n/tft ranking — Veja o ranking de contas vinculadas do servidor.\n/lol perfil — Veja o perfil de uma conta vinculada.\n/lol ranking — Veja o ranking de LoL do servidor.\n/trivia jogar — Responda a uma pergunta pelos botões.\n/forca — Comece uma partida de forca.\n/termo — Adivinhe a palavra de 5 letras em 6 tentativas."
+        "value": "/velha — Desafie alguém para uma partida.\n/steam perfil — Veja jogos recentes. Ex.: `/steam perfil`\n/steam ranking — Veja níveis Steam. Ex.: `/steam ranking`\n/vincular riot — Vincule seu Riot ID para TFT e LoL e escolha se aceita zoeira.\n/vincular steam — Vincule seu perfil. Ex.: `/vincular steam perfil:meuapelido`\n/vincular xbox — Vincule sua gamertag.\n/desvincular riot — Pare de compartilhar seus resultados de TFT e LoL neste servidor.\n/desvincular steam — Apague seus dados Steam. Ex.: `/desvincular steam`\n/desvincular xbox — Pare de compartilhar no servidor.\n/tft perfil — Veja o perfil de uma conta vinculada.\n/tft ranking — Veja o ranking de contas vinculadas do servidor.\n/lol perfil — Veja o perfil de uma conta vinculada.\n/lol ranking — Veja o ranking de LoL do servidor.\n/trivia jogar — Responda a uma pergunta pelos botões.\n/forca — Comece uma partida de forca.\n/termo — Adivinhe a palavra de 5 letras em 6 tentativas.\n/chutar — Dê um palpite no jogo de palavras.\n/xbox perfil — Veja um perfil Xbox."
       },
       {
         "inline": false,
         "name": "⭐ O essencial (continuação)",
-        "value": "/chutar — Dê um palpite no jogo de palavras.\n/xbox perfil — Veja um perfil Xbox.\n/xbox ranking — Veja o ranking de gamerscore.\n/xbox online — Veja quem está jogando."
+        "value": "/xbox ranking — Veja o ranking de gamerscore.\n/xbox online — Veja quem está jogando."
       },
       {
         "inline": false,

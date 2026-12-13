@@ -3,12 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.game_commands import (
-    confirm_unlink,
-    link_riot_account,
-    region_choices,
-    register_game,
     riot_ranking_lines,
-    unregister_game,
 )
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.game_stats import GameSourceError
@@ -26,36 +21,6 @@ class TFT(commands.Cog):
             return False
         return True
 
-    async def link(self, interaction: discord.Interaction, riot_id: str, regiao: str = "br1"):
-        if not await self.enabled(interaction):
-            return
-        if await link_riot_account(
-            interaction, riot_id, regiao, self.container.tft_links.link, game="tft"
-        ):
-            await respond(
-                interaction,
-                "Conta vinculada! A participação é voluntária: suas ranqueadas serão postadas "
-                "nos canais de jogos. Use /desvincular tft para sair.",
-            )
-
-    async def unlink(self, interaction: discord.Interaction):
-        if not await self.enabled(interaction):
-            return
-
-        async def action(confirmation):
-            removed = await self.container.tft_links.unlink(
-                confirmation.guild_id, confirmation.user.id
-            )
-            await respond(
-                confirmation, "Conta desvinculada." if removed else "Você não tem conta vinculada."
-            )
-
-        await confirm_unlink(
-            interaction,
-            action,
-            "Desvincular sua conta e apagar seus dados de TFT neste servidor?",
-        )
-
     @tft.command(name="perfil", description="Veja o perfil de TFT")
     @app_commands.guild_only()
     async def profile(self, interaction: discord.Interaction, membro: discord.Member | None = None):
@@ -65,7 +30,11 @@ class TFT(commands.Cog):
         member = membro or interaction.user
         link = await self.container.tft_links.get_link(interaction.guild_id, member.id)
         if not link:
-            await respond(interaction, "Esse membro ainda não vinculou uma conta de TFT.")
+            await respond(
+                interaction,
+                "Esse membro ainda não vinculou uma conta de TFT. "
+                "Use /vincular riot para participar.",
+            )
             return
         try:
             profile = await self.container.tft_profile.profile(link)
@@ -103,24 +72,6 @@ class TFT(commands.Cog):
             title="Ranking TFT",
         )
 
-    async def cog_unload(self):
-        unregister_game(self.bot, "tft")
-
 
 async def setup(bot, container):
-    cog = TFT(container)
-    cog.bot = bot
-    await bot.add_cog(cog)
-
-    @app_commands.command(name="tft", description="Vincule seu Riot ID ao TFT")
-    @app_commands.guild_only()
-    @app_commands.choices(regiao=region_choices())
-    async def link(interaction: discord.Interaction, riot_id: str, regiao: str = "br1"):
-        await cog.link(interaction, riot_id, regiao)
-
-    @app_commands.command(name="tft", description="Pare de compartilhar suas partidas")
-    @app_commands.guild_only()
-    async def unlink(interaction: discord.Interaction):
-        await cog.unlink(interaction)
-
-    register_game(bot, "tft", link, unlink)
+    await bot.add_cog(TFT(container))

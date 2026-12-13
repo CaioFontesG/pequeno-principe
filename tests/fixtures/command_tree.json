@@ -827,6 +827,56 @@
     "integration_types": null
   },
   {
+    "name": "lol",
+    "description": "Estatísticas de LoL",
+    "type": 1,
+    "options": [
+      {
+        "name": "perfil",
+        "description": "Veja o perfil de LoL",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "maestria",
+        "description": "Veja as maiores maestrias de um membro",
+        "type": 1,
+        "options": [
+          {
+            "type": 6,
+            "name": "membro",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "aovivo",
+        "description": "Veja quem está jogando LoL agora",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "ranking",
+        "description": "Veja o ranking solo de LoL do servidor",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
     "name": "tocar",
     "description": "Busque uma música ou adicione uma playlist",
     "type": 1,
@@ -1201,6 +1251,137 @@
     "integration_types": null
   },
   {
+    "name": "vincular",
+    "description": "Vincule uma conta de jogo",
+    "type": 1,
+    "options": [
+      {
+        "name": "riot",
+        "description": "Vincule seu Riot ID ao TFT e LoL",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "riot_id",
+            "description": "…",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "regiao",
+            "description": "…",
+            "required": false,
+            "choices": [
+              {
+                "name": "Brasil",
+                "value": "br1"
+              },
+              {
+                "name": "América do Norte",
+                "value": "na1"
+              },
+              {
+                "name": "América Latina Norte",
+                "value": "la1"
+              },
+              {
+                "name": "América Latina Sul",
+                "value": "la2"
+              },
+              {
+                "name": "Europa Oeste",
+                "value": "euw1"
+              },
+              {
+                "name": "Europa Nordeste",
+                "value": "eun1"
+              },
+              {
+                "name": "Coreia",
+                "value": "kr"
+              },
+              {
+                "name": "Japão",
+                "value": "jp1"
+              },
+              {
+                "name": "Oceania",
+                "value": "oc1"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "zoeira",
+            "description": "…",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "steam",
+        "description": "Vincule seu perfil Steam",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "perfil",
+            "description": "…",
+            "required": true
+          }
+        ]
+      },
+      {
+        "name": "xbox",
+        "description": "Vincule sua gamertag Xbox",
+        "type": 1,
+        "options": [
+          {
+            "type": 3,
+            "name": "gamertag",
+            "description": "…",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "desvincular",
+    "description": "Desvincule uma conta de jogo",
+    "type": 1,
+    "options": [
+      {
+        "name": "riot",
+        "description": "Desvincule suas contas de TFT e LoL",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "steam",
+        "description": "Desvincule sua conta Steam",
+        "type": 1,
+        "options": []
+      },
+      {
+        "name": "xbox",
+        "description": "Desvincule sua conta Xbox",
+        "type": 1,
+        "options": []
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
     "name": "comprar",
     "description": "Compre itens personalizados",
     "type": 1,
@@ -1430,200 +1611,6 @@
     "integration_types": null
   },
   {
-    "name": "vincular",
-    "description": "Vincule uma conta de jogo",
-    "type": 1,
-    "options": [
-      {
-        "name": "tft",
-        "description": "Vincule seu Riot ID ao TFT",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "riot_id",
-            "description": "…",
-            "required": true
-          },
-          {
-            "type": 3,
-            "name": "regiao",
-            "description": "…",
-            "required": false,
-            "choices": [
-              {
-                "name": "Brasil",
-                "value": "br1"
-              },
-              {
-                "name": "América do Norte",
-                "value": "na1"
-              },
-              {
-                "name": "América Latina Norte",
-                "value": "la1"
-              },
-              {
-                "name": "América Latina Sul",
-                "value": "la2"
-              },
-              {
-                "name": "Europa Oeste",
-                "value": "euw1"
-              },
-              {
-                "name": "Europa Nordeste",
-                "value": "eun1"
-              },
-              {
-                "name": "Coreia",
-                "value": "kr"
-              },
-              {
-                "name": "Japão",
-                "value": "jp1"
-              },
-              {
-                "name": "Oceania",
-                "value": "oc1"
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "name": "steam",
-        "description": "Vincule seu perfil Steam",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "perfil",
-            "description": "…",
-            "required": true
-          }
-        ]
-      },
-      {
-        "name": "lol",
-        "description": "Vincule seu Riot ID ao LoL",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "riot_id",
-            "description": "…",
-            "required": true
-          },
-          {
-            "type": 3,
-            "name": "regiao",
-            "description": "…",
-            "required": false,
-            "choices": [
-              {
-                "name": "Brasil",
-                "value": "br1"
-              },
-              {
-                "name": "América do Norte",
-                "value": "na1"
-              },
-              {
-                "name": "América Latina Norte",
-                "value": "la1"
-              },
-              {
-                "name": "América Latina Sul",
-                "value": "la2"
-              },
-              {
-                "name": "Europa Oeste",
-                "value": "euw1"
-              },
-              {
-                "name": "Europa Nordeste",
-                "value": "eun1"
-              },
-              {
-                "name": "Coreia",
-                "value": "kr"
-              },
-              {
-                "name": "Japão",
-                "value": "jp1"
-              },
-              {
-                "name": "Oceania",
-                "value": "oc1"
-              }
-            ]
-          },
-          {
-            "type": 5,
-            "name": "zoeira",
-            "description": "…",
-            "required": false
-          }
-        ]
-      },
-      {
-        "name": "xbox",
-        "description": "Vincule sua gamertag Xbox",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "gamertag",
-            "description": "…",
-            "required": true
-          }
-        ]
-      }
-    ],
-    "nsfw": false,
-    "dm_permission": false,
-    "default_member_permissions": null,
-    "contexts": null,
-    "integration_types": null
-  },
-  {
-    "name": "desvincular",
-    "description": "Desvincule uma conta de jogo",
-    "type": 1,
-    "options": [
-      {
-        "name": "tft",
-        "description": "Pare de compartilhar suas partidas",
-        "type": 1,
-        "options": []
-      },
-      {
-        "name": "steam",
-        "description": "Desvincule sua conta Steam",
-        "type": 1,
-        "options": []
-      },
-      {
-        "name": "lol",
-        "description": "Desvincule sua conta de LoL",
-        "type": 1,
-        "options": []
-      },
-      {
-        "name": "xbox",
-        "description": "Desvincule sua conta Xbox",
-        "type": 1,
-        "options": []
-      }
-    ],
-    "nsfw": false,
-    "dm_permission": false,
-    "default_member_permissions": null,
-    "contexts": null,
-    "integration_types": null
-  },
-  {
     "name": "tft",
     "description": "Estatísticas de TFT",
     "type": 1,
@@ -1644,56 +1631,6 @@
       {
         "name": "ranking",
         "description": "Veja o ranking de TFT do servidor",
-        "type": 1,
-        "options": []
-      }
-    ],
-    "nsfw": false,
-    "dm_permission": false,
-    "default_member_permissions": null,
-    "contexts": null,
-    "integration_types": null
-  },
-  {
-    "name": "lol",
-    "description": "Estatísticas de LoL",
-    "type": 1,
-    "options": [
-      {
-        "name": "perfil",
-        "description": "Veja o perfil de LoL",
-        "type": 1,
-        "options": [
-          {
-            "type": 6,
-            "name": "membro",
-            "description": "…",
-            "required": false
-          }
-        ]
-      },
-      {
-        "name": "maestria",
-        "description": "Veja as maiores maestrias de um membro",
-        "type": 1,
-        "options": [
-          {
-            "type": 6,
-            "name": "membro",
-            "description": "…",
-            "required": false
-          }
-        ]
-      },
-      {
-        "name": "aovivo",
-        "description": "Veja quem está jogando LoL agora",
-        "type": 1,
-        "options": []
-      },
-      {
-        "name": "ranking",
-        "description": "Veja o ranking solo de LoL do servidor",
         "type": 1,
         "options": []
       }
