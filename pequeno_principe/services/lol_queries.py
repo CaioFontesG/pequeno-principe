@@ -1,9 +1,10 @@
 import asyncio
-import time
-from collections import OrderedDict
 
 from pequeno_principe.domain.game_stats import GameLink, LiveGame, Mastery
+from pequeno_principe.ports.cache import Cache
 from pequeno_principe.ports.game_stats import GuildGameLinks, LiveGameProvider, MasteryProvider
+
+_MISSING = object()
 
 
 class LolQueries:
@@ -12,38 +13,26 @@ class LolQueries:
         repository: GuildGameLinks,
         mastery: MasteryProvider,
         live: LiveGameProvider,
-        *,
-        ttl: float = 30,
-        max_entries: int = 256,
-        clock=time.monotonic,
+        cache: Cache,
     ):
-        if ttl <= 0 or max_entries <= 0:
-            raise ValueError("Cache inválido")
         self.repository, self.mastery_provider, self.live_provider = repository, mastery, live
-        self.ttl, self.max_entries, self.clock = ttl, max_entries, clock
-        self._cache = OrderedDict()
+        self._cache = cache
         self._lock = asyncio.Lock()
 
     def invalidate(self, guild_id: int, user_id: int) -> None:
-        for key in list(self._cache):
-            if key[1:3] == (guild_id, user_id):
-                del self._cache[key]
+        self._cache.remove_if(lambda key: key[1:3] == (guild_id, user_id))
 
     async def _query(self, kind: str, link: GameLink):
         key = (kind, link.guild_id, link.user_id, link.puuid, link.platform)
         async with self._lock:
-            cached = self._cache.get(key)
-            if cached and cached[0] > self.clock():
-                self._cache.move_to_end(key)
-                return cached[1]
+            cached = self._cache.get(key, _MISSING)
+            if cached is not _MISSING:
+                return cached
             if kind == "mastery":
                 result = await self.mastery_provider.masteries(link.puuid, link.platform)
             else:
                 result = await self.live_provider.live_game(link.puuid, link.platform)
-            self._cache[key] = (self.clock() + self.ttl, result)
-            self._cache.move_to_end(key)
-            while len(self._cache) > self.max_entries:
-                self._cache.popitem(last=False)
+            self._cache.put(key, result)
             return result
 
     async def masteries(self, link: GameLink) -> tuple[Mastery, ...]:

@@ -1,9 +1,9 @@
 import asyncio
-import time
-from collections import Counter, OrderedDict
+from collections import Counter
 from dataclasses import dataclass
 
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Queue, Rank
+from pequeno_principe.ports.cache import Cache
 from pequeno_principe.ports.game_stats import GameRankReader, MatchHistoryProvider
 
 
@@ -20,30 +20,21 @@ class LolProfileService:
         self,
         repository: GameRankReader,
         history: MatchHistoryProvider,
-        *,
-        ttl: float = 60,
-        max_entries: int = 128,
-        clock=time.monotonic,
+        cache: Cache,
     ):
-        if ttl <= 0 or max_entries <= 0:
-            raise ValueError("Cache inválido")
         self.repository, self.history = repository, history
-        self.ttl, self.max_entries, self.clock = ttl, max_entries, clock
-        self._cache = OrderedDict()
+        self._cache = cache
         self._lock = asyncio.Lock()
 
     def invalidate(self, guild_id: int, user_id: int) -> None:
-        for key in list(self._cache):
-            if key[:2] == (guild_id, user_id):
-                del self._cache[key]
+        self._cache.remove_if(lambda key: key[:2] == (guild_id, user_id))
 
     async def profile(self, link: GameLink) -> LolProfile:
         key = (link.guild_id, link.user_id, link.puuid, link.platform)
         async with self._lock:
             cached = self._cache.get(key)
-            if cached and cached[0] > self.clock():
-                self._cache.move_to_end(key)
-                return cached[1]
+            if cached is not None:
+                return cached
             ranks = {}
             for queue in (Queue.RANKED_SOLO_5x5, Queue.RANKED_FLEX_SR):
                 rank = await self.repository.get_rank(link, queue)
@@ -62,8 +53,5 @@ class LolProfileService:
                 100 * sum(p.win for p in matches) / len(matches) if matches else None,
                 tuple(sorted(champions.items(), key=lambda item: (-item[1], item[0]))),
             )
-            self._cache[key] = (self.clock() + self.ttl, profile)
-            self._cache.move_to_end(key)
-            while len(self._cache) > self.max_entries:
-                self._cache.popitem(last=False)
+            self._cache.put(key, profile)
             return profile

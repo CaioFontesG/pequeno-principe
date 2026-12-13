@@ -7,6 +7,7 @@ from pequeno_principe.domain.game_stats import (
     Tier,
     Trait,
 )
+from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.services.game_profile import GameProfileService
 
 
@@ -29,7 +30,7 @@ async def test_profile_uses_saved_ranks_and_caches_history():
             return Match(match_id, (Participant("player", placement, 8, (Trait("trait", 1, 2),)),))
 
     history = History()
-    service = GameProfileService(Repository(), history)
+    service = GameProfileService(Repository(), history, TtlCache(60, 128))
     profile = await service.profile(link)
     assert profile.placements == (1, 6)
     assert profile.average == 3.5

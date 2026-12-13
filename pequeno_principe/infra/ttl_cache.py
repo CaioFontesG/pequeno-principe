@@ -9,14 +9,17 @@ class TtlCache:
         self.ttl, self.maxsize, self.clock = ttl, maxsize, clock
         self._items = OrderedDict()
 
-    def get(self, key):
+    def __len__(self):
+        return len(self._items)
+
+    def get(self, key, default=None):
         item = self._items.get(key)
         if item is None:
-            return None
+            return default
         expires, value = item
         if expires <= self.clock():
             del self._items[key]
-            return None
+            return default
         self._items.move_to_end(key)
         return value
 
@@ -25,3 +28,8 @@ class TtlCache:
         self._items.move_to_end(key)
         while len(self._items) > self.maxsize:
             self._items.popitem(last=False)
+
+    def remove_if(self, predicate):
+        for key in list(self._items):
+            if predicate(key):
+                del self._items[key]

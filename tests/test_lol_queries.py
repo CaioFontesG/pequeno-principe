@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from pequeno_principe.domain.game_stats import GameLink, LiveGame, Mastery
+from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.ports.game_stats import GameUnavailable
 from pequeno_principe.services.lol_queries import LolQueries
 
@@ -21,7 +22,7 @@ async def test_live_games_are_sequential_scoped_and_cached():
         return None
 
     source = SimpleNamespace(live_game=live, masteries=AsyncMock())
-    service = LolQueries(repository, source, source, ttl=30, clock=lambda: now[0])
+    service = LolQueries(repository, source, source, TtlCache(30, 256, lambda: now[0]))
     result = await service.live_games(1)
     assert [(link.user_id, champion) for link, _, champion in result] == [(2, "103")]
     assert calls == ["1", "2", "3"]
@@ -36,7 +37,7 @@ async def test_live_games_are_sequential_scoped_and_cached():
 async def test_mastery_cache_invalidation_and_failures():
     link = GameLink(1, 2, "lol", "Nome", "TAG", "p")
     source = SimpleNamespace(masteries=AsyncMock(return_value=(Mastery(103, 7, 100),)))
-    service = LolQueries(SimpleNamespace(), source, source, max_entries=1)
+    service = LolQueries(SimpleNamespace(), source, source, TtlCache(30, 1))
     assert await service.masteries(link) == (Mastery(103, 7, 100),)
     await service.masteries(link)
     source.masteries.assert_awaited_once_with("p", "br1")

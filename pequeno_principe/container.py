@@ -147,7 +147,12 @@ class Container:
             else None
         )
         self.tft_profile = (
-            GameProfileService(self.game_stats_repository, self.tft_source, names=self.game_names)
+            GameProfileService(
+                self.game_stats_repository,
+                self.tft_source,
+                TtlCache(60, 128),
+                names=self.game_names,
+            )
             if self.tft_source
             else None
         )
@@ -158,12 +163,14 @@ class Container:
             else None
         )
         self.lol_profile = (
-            LolProfileService(self.game_stats_repository, self.lol_source)
+            LolProfileService(self.game_stats_repository, self.lol_source, TtlCache(60, 128))
             if self.lol_source
             else None
         )
         self.lol_queries = (
-            LolQueries(self.game_stats_repository, self.lol_source, self.lol_source)
+            LolQueries(
+                self.game_stats_repository, self.lol_source, self.lol_source, TtlCache(30, 256)
+            )
             if self.lol_source
             else None
         )

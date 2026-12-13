@@ -7,6 +7,7 @@ from discord.ext import commands
 from pequeno_principe.bot.features import lol, tft
 from pequeno_principe.bot.features.lol import LoL
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Match, Queue, Rank, Tier
+from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.services.lol_profile import LolProfileService
 
 
@@ -32,7 +33,7 @@ async def test_lol_profile_calculates_and_caches_recent_matches():
             ]
         ),
     )
-    service = LolProfileService(repository, history)
+    service = LolProfileService(repository, history, TtlCache(60, 128))
     profile = await service.profile(link)
     assert profile.winrate == 50
     assert profile.champions == (("Ahri", 2),)
