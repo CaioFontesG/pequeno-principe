@@ -10,6 +10,7 @@ from pequeno_principe.domain.game_events import SnapshotUpdate
 from pequeno_principe.domain.game_stats import Queue, Rank, Tier
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
+from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.ports.game_stats import GameNotFound, GameUnavailable
 from pequeno_principe.services.game_stats import GameLinkService
@@ -88,6 +89,7 @@ async def test_unexpected_http_status_is_logged_without_account_or_secret(
     )
     monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", AsyncMock())
     await Riot(container).link(interaction, "PrivateName#TAG", "br1")
+    assert "jogo=lol" in caplog.text and "GameUnavailable" in caplog.text and "418" in caplog.text
     assert all(value not in caplog.text for value in ("PrivateName", "secret-key", "https://"))
 
 
@@ -99,10 +101,11 @@ async def test_orchestration_preserves_and_replaces(repo):
     lol = GameLinkService(lol_source, repo, "lol")
     hook = Mock()
     service = RiotLinkService(
-        repo, [RiotGameStrategy("tft", tft), RiotGameStrategy("lol", lol, hook)]
+        repo, [RiotGameStrategy("tft", tft), RiotGameStrategy("lol", lol, hook, True)]
     )
     results = await service.link(1, 2, "Nick", "TAG", zoeira=True)
     assert [r.status for r in results] == [LinkStatus.LINKED, LinkStatus.LINKED]
+    assert not (await repo.get_link(1, 2, "tft")).zoeira
     link = await repo.get_link(1, 2, "lol")
     rank = Rank(Tier.GOLD, "II", 10)
     await repo.save_snapshot(
@@ -149,3 +152,46 @@ async def test_orchestration_preserves_and_replaces(repo):
 
 def test_riot_id_removes_formatting():
     assert parse_riot_id("\u2066 Nick\u2069#\u200bTAG ") == ("Nick", "TAG")
+
+
+@pytest.mark.parametrize("provider", [TftRiotSource, RiotApiLolProvider])
+@pytest.mark.parametrize(
+    ("platform", "host"),
+    [("br1", "americas"), ("euw1", "europe"), ("kr", "asia"), ("oc1", "americas")],
+)
+async def test_account_region(provider, platform, host):
+    source = provider("fake")
+    source._request = AsyncMock(return_value={"puuid": "p"})
+    assert await source.account("name", "tag", platform) == "p"
+    assert source._request.await_args.args[0] == host
+
+
+async def test_existing_production_state_survives_repeated_command(repo, monkeypatch):
+    await repo.delete_link(1, 2, "tft")
+    tft = GameLinkService(SimpleNamespace(account=AsyncMock(return_value="tft-p")), repo, "tft")
+    lol = GameLinkService(SimpleNamespace(account=AsyncMock(return_value="lol-p")), repo, "lol")
+    service = RiotLinkService(
+        repo, [RiotGameStrategy("tft", tft), RiotGameStrategy("lol", lol, supports_zoeira=True)]
+    )
+    await service.link(1, 2, "Nick", "TAG", zoeira=True)
+    rank = Rank(Tier.GOLD, "II", 10)
+    for game in ("tft", "lol"):
+        link = await repo.get_link(1, 2, game)
+        await repo.save_snapshot(
+            link, {Queue.RANKED_SOLO_5x5: rank}, ["match"], SnapshotUpdate(loss_streak=3)
+        )
+    interaction = SimpleNamespace(
+        guild_id=1, user=SimpleNamespace(id=2), response=SimpleNamespace(defer=AsyncMock())
+    )
+    respond = AsyncMock()
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    for _ in range(2):
+        await Riot(SimpleNamespace(riot_links=service)).link(interaction, "Nick#TAG")
+        assert respond.await_args.args[1].count("Vínculo atualizado") == 2
+        for game, puuid in (("tft", "tft-p"), ("lol", "lol-p")):
+            link = await repo.get_link(1, 2, game)
+            assert link.puuid == puuid and link.platform == "br1" and link.loss_streak == 3
+            assert link.zoeira == (game == "lol")
+            assert await repo.is_baselined(link)
+            assert await repo.get_rank(link, Queue.RANKED_SOLO_5x5) == rank
+            assert await repo.was_match_processed(link, "match")

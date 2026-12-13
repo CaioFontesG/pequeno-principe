@@ -21,16 +21,6 @@ class RiotApiLolProvider(RiotSource):
         self._clock = clock
         self._configs = OrderedDict()
 
-    async def account(self, name, tag, platform="br1"):
-        region = self._region(platform)
-        data = await self._request(
-            region,
-            f"/riot/account/v1/accounts/by-riot-id/{quote(name, safe='')}/{quote(tag, safe='')}",
-        )
-        if not isinstance(data, dict) or not data.get("puuid"):
-            raise GameUnavailable("Resposta Riot incompleta")
-        return data["puuid"]
-
     async def ranks(self, puuid, platform="br1"):
         self._region(platform)
         return map_ranks(

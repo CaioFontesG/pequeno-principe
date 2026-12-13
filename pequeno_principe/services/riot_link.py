@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -5,6 +6,8 @@ from enum import StrEnum
 from pequeno_principe.domain.game_stats import GameLink
 from pequeno_principe.ports.game_stats import GameLinkRepository, GameNotFound, GameSourceError
 from pequeno_principe.ports.riot_link import RiotGameLinker
+
+logger = logging.getLogger(__name__)
 
 
 class LinkStatus(StrEnum):
@@ -20,6 +23,7 @@ class RiotGameStrategy:
     game: str
     service: RiotGameLinker | None
     after_change: Callable[[int, int], None] | None = None
+    supports_zoeira: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,16 +58,30 @@ class RiotLinkService:
                 continue
             try:
                 current = await strategy.service.link(
-                    guild_id, user_id, name, tag, platform, zoeira
+                    guild_id,
+                    user_id,
+                    name,
+                    tag,
+                    platform,
+                    zoeira if strategy.supports_zoeira else None,
                 )
-            except GameNotFound:
-                results.append(
-                    RiotLinkResult(strategy.game, LinkStatus.NOT_FOUND, previous, previous)
+            except GameSourceError as error:
+                status = getattr(error, "status", None)
+                logger.warning(
+                    "Falha no vínculo Riot: jogo=%s erro=%s status_http=%s",
+                    strategy.game,
+                    type(error).__name__,
+                    status if isinstance(status, int) else None,
                 )
-                continue
-            except GameSourceError:
                 results.append(
-                    RiotLinkResult(strategy.game, LinkStatus.UNAVAILABLE, previous, previous)
+                    RiotLinkResult(
+                        strategy.game,
+                        LinkStatus.NOT_FOUND
+                        if isinstance(error, GameNotFound)
+                        else LinkStatus.UNAVAILABLE,
+                        previous,
+                        previous,
+                    )
                 )
                 continue
             current = await self.repository.get_link(guild_id, user_id, strategy.game) or current

@@ -211,7 +211,7 @@ class Container:
             self.game_stats_repository,
             (
                 RiotGameStrategy("tft", self.tft_links),
-                RiotGameStrategy("lol", self.lol_links, invalidate_lol),
+                RiotGameStrategy("lol", self.lol_links, invalidate_lol, supports_zoeira=True),
             ),
         )
 

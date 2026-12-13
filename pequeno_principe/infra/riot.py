@@ -69,17 +69,25 @@ class RiotSource:
             if status == 200:
                 return data
             if status == 404:
-                raise GameNotFound("Registro não encontrado")
+                error = GameNotFound("Registro não encontrado")
+                error.status = status
+                raise error
             if status in (401, 403):
-                raise GameUnauthorized("Acesso à Riot não autorizado")
+                error = GameUnauthorized("Acesso à Riot não autorizado")
+                error.status = status
+                raise error
             if status == 429:
                 delay = retry_after(headers, 1.0, errors=(ValueError,))
                 self._limiter.defer(delay)
                 if attempt + 1 == self._attempts:
-                    raise GameRateLimited("Limite da Riot atingido")
+                    error = GameRateLimited("Limite da Riot atingido")
+                    error.status = status
+                    raise error
             elif 500 <= status < 600:
                 if attempt + 1 == self._attempts:
-                    raise GameUnavailable("Serviço Riot indisponível")
+                    error = GameUnavailable("Serviço Riot indisponível")
+                    error.status = status
+                    raise error
                 await self._sleep(2**attempt)
             else:
                 error = GameUnavailable("Resposta inesperada da Riot")
@@ -94,11 +102,13 @@ class RiotSource:
 
     async def account(self, name, tag, platform="br1"):
         region = self._region(platform)
+        if region == "sea":
+            region = "americas"
         data = await self._request(
             region,
             f"/riot/account/v1/accounts/by-riot-id/{quote(name, safe='')}/{quote(tag, safe='')}",
         )
-        if not data.get("puuid"):
+        if not isinstance(data, dict) or not data.get("puuid"):
             raise GameUnavailable("Resposta Riot incompleta")
         return data["puuid"]
 

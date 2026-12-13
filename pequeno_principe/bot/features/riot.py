@@ -34,13 +34,35 @@ class Riot(commands.Cog):
             LinkStatus.UNAVAILABLE: "Não consegui consultar a Riot agora. Tente novamente.",
         }
         name = discord.utils.escape_mentions(discord.utils.escape_markdown("#".join(parts)))
-        lines = [f"**{result.game.upper()}**: {messages[result.status]}" for result in results]
+
+        def escape(value):
+            return discord.utils.escape_mentions(discord.utils.escape_markdown(value))
+
+        none_configured = bool(results) and all(
+            result.status == LinkStatus.NOT_CONFIGURED for result in results
+        )
+        lines = ["Nenhuma integração Riot está configurada."] if none_configured else []
+        for result in results:
+            if none_configured and not result.previous:
+                continue
+            if none_configured:
+                old_id = escape(f"{result.previous.name}#{result.previous.tag}")
+                lines.append(f"**{result.game.upper()}**: Continua vinculado a {old_id}.")
+                continue
+            line = f"**{result.game.upper()}**: {messages[result.status]}"
+            if result.previous and result.status not in (LinkStatus.LINKED, LinkStatus.UPDATED):
+                old_id = escape(f"{result.previous.name}#{result.previous.tag}")
+                line += f" Continua vinculado a {old_id}."
+            lines.append(line)
+        footer = ""
+        if any(result.status in (LinkStatus.LINKED, LinkStatus.UPDATED) for result in results):
+            footer = (
+                "\nA participação é voluntária: suas partidas poderão ser compartilhadas "
+                "nos canais de jogos. Use /desvincular riot para sair."
+            )
         await respond(
             interaction,
-            f"Riot ID: {name}\n"
-            + "\n".join(lines)
-            + "\nA participação é voluntária: suas partidas poderão ser compartilhadas "
-            "nos canais de jogos. Use /desvincular riot para sair.",
+            f"Riot ID: {name}\n" + "\n".join(lines) + footer,
         )
 
     async def unlink(self, interaction):

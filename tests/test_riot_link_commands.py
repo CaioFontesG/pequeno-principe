@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from pequeno_principe.bot.features.riot import Riot
+from pequeno_principe.domain.game_stats import GameLink
 from pequeno_principe.services.riot_link import LinkStatus, RiotLinkResult
 
 
@@ -13,7 +14,7 @@ from pequeno_principe.services.riot_link import LinkStatus, RiotLinkResult
         ([LinkStatus.LINKED, LinkStatus.UPDATED], ["Conta vinculada", "Vínculo atualizado"]),
         ([LinkStatus.LINKED, LinkStatus.NOT_FOUND], ["Conta vinculada", "Não encontrei"]),
         ([LinkStatus.UNAVAILABLE, LinkStatus.NOT_CONFIGURED], ["Não consegui", "não configurada"]),
-        ([LinkStatus.NOT_CONFIGURED, LinkStatus.NOT_CONFIGURED], ["não configurada"]),
+        ([LinkStatus.NOT_CONFIGURED, LinkStatus.NOT_CONFIGURED], ["configurada"]),
     ],
 )
 async def test_link(statuses, expected, monkeypatch):
@@ -35,8 +36,28 @@ async def test_link(statuses, expected, monkeypatch):
     service.link.assert_awaited_once_with(1, 2, "*Nick*", "TAG", "na1", True)
     message = respond.await_args.args[1]
     assert all(value in message for value in expected)
-    assert "\\*Nick\\*#TAG" in message and "/desvincular riot" in message
+    assert "\\*Nick\\*#TAG" in message
+    assert ("/desvincular riot" in message) == any(
+        status in (LinkStatus.LINKED, LinkStatus.UPDATED) for status in statuses
+    )
     respond.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "status", [LinkStatus.NOT_FOUND, LinkStatus.UNAVAILABLE, LinkStatus.NOT_CONFIGURED]
+)
+async def test_previous_account_shown_on_failure(status, monkeypatch):
+    old = GameLink(1, 2, "lol", "*Antigo*", "TAG", "p", "br1")
+    service = SimpleNamespace(
+        link=AsyncMock(return_value=[RiotLinkResult("lol", status, old, old)])
+    )
+    interaction = SimpleNamespace(
+        guild_id=1, user=SimpleNamespace(id=2), response=SimpleNamespace(defer=AsyncMock())
+    )
+    respond = AsyncMock()
+    monkeypatch.setattr("pequeno_principe.bot.features.riot.respond", respond)
+    await Riot(SimpleNamespace(riot_links=service)).link(interaction, "Novo#TAG")
+    assert "Continua vinculado a \\*Antigo\\*#TAG" in respond.await_args.args[1]
 
 
 async def test_invalid_id(monkeypatch):
