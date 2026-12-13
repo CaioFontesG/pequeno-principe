@@ -78,6 +78,7 @@ def xbox_data():
         "currency": "BRL",
         "discountPercentage": 50,
         "endDateUtc": "2026-01-01T00:00:00Z",
+        "eligibilityInfo": {"eligibility": "None", "type": "Unknown"},
     }
     return {
         "productSummaries": [
@@ -136,10 +137,34 @@ def test_xbox_mapper_variants(caplog, monkeypatch):
     assert "unknown" in caplog.text and "secret" not in caplog.text
     caplog.clear()
     price["eligibilityInfo"] = {"type": "subscriber"}
-    assert map_deals(data) == []
+    assert map_deals(data)
     assert not caplog.records
     with pytest.raises(GameUnavailable):
         map_deals({})
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        {"eligibility": "none"},
+        {"eligibility": "  NoNe  "},
+        {"eligibility": ""},
+        {"eligibility": None},
+        {},
+        None,
+        "invalid",
+    ],
+)
+def test_xbox_public_eligibility(info):
+    data = xbox_data()
+    data["productSummaries"][0]["specificPrices"]["purchaseable"][0]["eligibilityInfo"] = info
+    assert map_deals(data)
+
+
+def test_xbox_public_eligibility_absent():
+    data = xbox_data()
+    del data["productSummaries"][0]["specificPrices"]["purchaseable"][0]["eligibilityInfo"]
+    assert map_deals(data)
 
 
 def test_xbox_empty_deals_warning_counts_and_keys(caplog, monkeypatch):
@@ -147,14 +172,16 @@ def test_xbox_empty_deals_warning_counts_and_keys(caplog, monkeypatch):
     data = xbox_data()
     product = data["productSummaries"][0]
     price = product["specificPrices"]["purchaseable"][0]
-    price["eligibilityInfo"] = {"type": "secret-subscriber"}
-    product["specificPrices"]["purchaseable"].append({**price, "listPrice": 5})
+    price["eligibilityInfo"] = {"eligibility": "secret-subscriber"}
+    product["specificPrices"]["purchaseable"].append(
+        {**price, "listPrice": 20, "eligibilityInfo": {"eligibility": "None"}}
+    )
 
     assert map_deals(data) == []
     assert map_deals(data) == []
     assert len(caplog.records) == 1
     message = caplog.records[0].getMessage()
-    assert "produtos=1, purchaseable=2, ignorados por eligibilityInfo=2" in message
+    assert "produtos=1, purchaseable=2, ignorados como exclusivos=1" in message
     assert "productId" in message and "eligibilityInfo" in message
     assert "fake1" not in message and "secret-subscriber" not in message
 

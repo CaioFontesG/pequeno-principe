@@ -10,6 +10,18 @@ logger = logging.getLogger(__name__)
 _empty_deals_warned = False
 
 
+def _is_exclusive(price):
+    info = price.get("eligibilityInfo")
+    if not isinstance(info, dict):
+        return False
+    eligibility = info.get("eligibility")
+    if eligibility is None:
+        return False
+    if isinstance(eligibility, str):
+        return eligibility.strip().casefold() not in ("", "none")
+    return True
+
+
 def _ends_at(value):
     if not isinstance(value, str):
         return None
@@ -43,7 +55,7 @@ def map_deals(data):
             if isinstance(price, dict):
                 if first_price is None:
                     first_price = price
-                if price.get("eligibilityInfo"):
+                if _is_exclusive(price):
                     eligibility_count += 1
         product_id, name = product.get("productId"), product.get("title")
         if not isinstance(product_id, str) or not product_id:
@@ -51,7 +63,7 @@ def map_deals(data):
         if not isinstance(name, str) or not name.strip():
             continue
         for price in prices:
-            if not isinstance(price, dict) or price.get("eligibilityInfo"):
+            if not isinstance(price, dict) or _is_exclusive(price):
                 continue
             full, current = price.get("msrp"), price.get("listPrice")
             if any(
@@ -86,7 +98,7 @@ def map_deals(data):
         _empty_deals_warned = True
         logger.warning(
             "marketplace/deals: nenhum deal; produtos=%d, purchaseable=%d, "
-            "ignorados por eligibilityInfo=%d; chaves do produto=%s; chaves do preço=%s",
+            "ignorados como exclusivos=%d; chaves do produto=%s; chaves do preço=%s",
             len(products),
             purchaseable_count,
             eligibility_count,
