@@ -1,23 +1,15 @@
-import contextlib
-
 import discord
 
 from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.views import ExpiringConfirmationView
 from pequeno_principe.domain.music_errors import MusicError
 
 
-class Confirm(discord.ui.View):
+class Confirm(ExpiringConfirmationView):
     def __init__(self, owner, action):
         super().__init__(timeout=60)
         self.owner, self.action = owner, action
         self.message = None
-
-    async def on_timeout(self):
-        for child in self.children:
-            child.disabled = True
-        if self.message:
-            with contextlib.suppress(discord.HTTPException):
-                await self.message.edit(content="⏰ Confirmação expirada", embed=None, view=self)
 
     @discord.ui.button(label="Confirmar", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction, button):

@@ -4,6 +4,7 @@ from discord.ext import commands
 
 from pequeno_principe.bot.guide_content import GAME_AUTOMATION_HELP
 from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.views import PaginatedView
 
 
 def help_pages(command_list, permissions):
@@ -38,7 +39,7 @@ def help_pages(command_list, permissions):
     return pages
 
 
-class HelpView(discord.ui.View):
+class HelpView(PaginatedView):
     def __init__(self, pages, owner_id):
         super().__init__(timeout=180)
         self.pages = pages
@@ -47,16 +48,12 @@ class HelpView(discord.ui.View):
         self.update_buttons()
 
     def update_buttons(self):
-        self.previous.disabled = self.index == 0
-        self.next_page.disabled = self.index == len(self.pages) - 1
+        self.update_page_buttons(self.index == 0, self.index == len(self.pages) - 1)
 
     async def interaction_check(self, interaction):
-        if interaction.user.id == self.owner_id:
-            return True
-        await interaction.response.send_message(
-            "Esta ajuda pertence a outra pessoa.", ephemeral=True
+        return await self.check_owner(
+            interaction, self.owner_id, "Esta ajuda pertence a outra pessoa."
         )
-        return False
 
     @discord.ui.button(label="Anterior", style=discord.ButtonStyle.secondary)
     async def previous(self, interaction, button):

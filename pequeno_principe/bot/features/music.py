@@ -9,6 +9,7 @@ from discord.ext import commands
 from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.music_panel import PanelController, PanelView, time_text
 from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.views import PaginatedView
 from pequeno_principe.domain.music_errors import MusicError
 from pequeno_principe.domain.music_queue import LoopMode, parse_position
 from pequeno_principe.services.music_autocomplete import MusicAutocomplete
@@ -17,15 +18,17 @@ from pequeno_principe.services.music_player import ConsecutivePlaybackFailures
 log = logging.getLogger(__name__)
 
 
-class QueueView(discord.ui.View):
+class QueueView(PaginatedView):
     def __init__(self, tracks, owner):
         super().__init__(timeout=180)
         self.tracks, self.owner, self.page = tracks, owner, 0
         self.update()
 
     def update(self):
-        self.previous.disabled = self.page == 0
-        self.next_page.disabled = (self.page + 1) * 10 >= len(self.tracks)
+        self.update_page_buttons(self.page == 0, (self.page + 1) * 10 >= len(self.tracks))
+
+    async def interaction_check(self, interaction):
+        return await self.check_owner(interaction, self.owner, "Esta fila pertence a outra pessoa.")
 
     def page_embed(self):
         start = self.page * 10
@@ -37,14 +40,6 @@ class QueueView(discord.ui.View):
         return embed(
             "\n".join(lines) or "A fila está vazia.", title=f"Fila • página {self.page + 1}"
         )
-
-    async def interaction_check(self, interaction):
-        if interaction.user.id == self.owner:
-            return True
-        await interaction.response.send_message(
-            "Esta fila pertence a outra pessoa.", ephemeral=True
-        )
-        return False
 
     @discord.ui.button(label="Anterior")
     async def previous(self, interaction, button):

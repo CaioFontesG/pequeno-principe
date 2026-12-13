@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import logging
 
 import discord
@@ -7,6 +6,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.views import ExpiringConfirmationView
 from pequeno_principe.domain.shop import (
     ITEMS,
     validate_color,
@@ -19,19 +19,12 @@ from pequeno_principe.ports.shop import ShopRequest
 logger = logging.getLogger(__name__)
 
 
-class PurchaseConfirmation(discord.ui.View):
+class PurchaseConfirmation(ExpiringConfirmationView):
     def __init__(self, service, request):
         super().__init__(timeout=120)
         self.service, self.request = service, request
         self.claimed = False
         self.message = None
-
-    async def on_timeout(self):
-        for child in self.children:
-            child.disabled = True
-        if self.message:
-            with contextlib.suppress(discord.HTTPException):
-                await self.message.edit(content="⏰ Confirmação expirada", embed=None, view=self)
 
     @discord.ui.button(label="Confirmar compra", style=discord.ButtonStyle.success)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
