@@ -15,14 +15,14 @@ class GameFollowing(
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
-        await self.service.repository.remove_member(member.guild.id, member.id)
+        await self.service.remove_member_follows(member.guild.id, member.id)
 
     async def autocomplete(self, interaction: discord.Interaction, current: str):
         try:
             key = normalize_name(current)[0] if current.strip() else ""
         except ValueError:
             return []
-        games = await self.service.repository.list_games(interaction.guild_id)
+        games = await self.service.list_followed_games(interaction.guild_id)
         return [
             app_commands.Choice(name=name, value=name)
             for game_key, name, _ in games
@@ -34,12 +34,12 @@ class GameFollowing(
             search = normalize_name(current)[0] if current.strip() else ""
         except ValueError:
             return []
-        games = await self.service.repository.list_games(interaction.guild_id)
+        games = await self.service.list_followed_games(interaction.guild_id)
         result = []
         for key, name, _ in games:
             if search not in key:
                 continue
-            followers = await self.service.repository.followers(interaction.guild_id, key)
+            followers = await self.service.list_followers(interaction.guild_id, key)
             if interaction.user.id in followers:
                 result.append(app_commands.Choice(name=name, value=name))
                 if len(result) == 25:
@@ -80,7 +80,7 @@ class GameFollowing(
     @app_commands.command(name="lista", description="Veja os jogos deste servidor")
     async def list_games(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        games = await self.service.repository.list_games(interaction.guild_id)
+        games = await self.service.list_followed_games(interaction.guild_id)
         lines = [
             f"• {discord.utils.escape_markdown(name)} — {count} seguidores"
             for _, name, count in games
@@ -105,18 +105,18 @@ class GameFollowing(
             return await respond(interaction, str(exc))
         if len(mensagem) > MAX_MESSAGE:
             return await respond(interaction, "A mensagem pode ter até 500 caracteres.")
-        games = await self.service.repository.list_games(interaction.guild_id)
+        games = await self.service.list_followed_games(interaction.guild_id)
         name = next((n for k, n, _ in games if k == key), None)
         if name is None:
             return await respond(interaction, "Ainda não conheço esse jogo. Siga ele primeiro!")
         followers = []
-        for user_id in await self.service.repository.followers(interaction.guild_id, key):
+        for user_id in await self.service.list_followers(interaction.guild_id, key):
             member = interaction.guild.get_member(user_id)
             if member is None:
                 try:
                     member = await interaction.guild.fetch_member(user_id)
                 except discord.NotFound:
-                    await self.service.repository.remove_member(interaction.guild_id, user_id)
+                    await self.service.remove_member_follows(interaction.guild_id, user_id)
                     continue
             if user_id != interaction.user.id:
                 followers.append(user_id)

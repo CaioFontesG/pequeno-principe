@@ -255,7 +255,7 @@ class Economy(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         member = usuario or interaction.user
         await self.service.flush()
-        xp, streak = await self.service.repository.profile(interaction.guild_id, member.id)
+        xp, streak = await self.service.get_profile(interaction.guild_id, member.id)
         balance = await self.wallet.balance(interaction.guild_id, member.id)
         await respond(
             interaction,

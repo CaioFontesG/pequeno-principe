@@ -163,7 +163,7 @@ class BetButton(
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            bet = await interaction.client.container.betting.repository.get(
+            bet = await interaction.client.container.betting.get_bet(
                 interaction.guild_id, self.bet_id
             )
             if (
@@ -198,7 +198,7 @@ class Betting(commands.Cog):
     async def refresh(self, interaction, bet_id, message):
         if message:
             async with self.refresh_lock:
-                bet = await self.service.repository.get(interaction.guild_id, bet_id)
+                bet = await self.service.get_bet(interaction.guild_id, bet_id)
                 with contextlib.suppress(discord.HTTPException):
                     await message.edit(
                         embed=render(bet),
@@ -228,7 +228,7 @@ class Betting(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
             wait=True,
         )
-        await self.service.repository.set_message(
+        await self.service.set_bet_message(
             interaction.guild_id, bet.id, message.channel.id, message.id
         )
 
@@ -237,7 +237,7 @@ class Betting(commands.Cog):
         self, interaction: discord.Interaction, pagina: app_commands.Range[int, 1, 1000000] = 1
     ):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        bets = await self.service.repository.list_open(interaction.guild_id, pagina)
+        bets = await self.service.list_open_bets(interaction.guild_id, pagina)
         lines = [
             f"**#{bet.id}** • {discord.utils.escape_markdown(bet.question)}"
             + (

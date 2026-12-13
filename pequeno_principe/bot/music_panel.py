@@ -197,7 +197,7 @@ class PanelView(discord.ui.View):
 
 class PanelController:
     def __init__(self, music, repository):
-        self.music, self.repository = music, repository
+        self.music, self.store = music, repository
         self.messages = {}
         self.tracks = {}
         self.locks = WeakValueDictionary()
@@ -214,7 +214,7 @@ class PanelController:
 
     async def restore(self):
         try:
-            rows = await self.repository.all()
+            rows = await self.store.all()
         except Exception:
             log.exception("Não foi possível restaurar os painéis de música")
             return
@@ -226,11 +226,11 @@ class PanelController:
                 message = await channel.fetch_message(message_id)
                 await message.edit(view=None)
             except discord.NotFound, discord.Forbidden:
-                await self.repository.delete(guild_id)
+                await self.store.delete(guild_id)
             except Exception:
                 log.exception("Não foi possível restaurar o painel do servidor %s", guild_id)
             else:
-                await self.repository.delete(guild_id)
+                await self.store.delete(guild_id)
 
     def request(self, guild_id):
         self.dirty.add(guild_id)
@@ -281,7 +281,7 @@ class PanelController:
                     with contextlib.suppress(discord.HTTPException):
                         await message.edit(view=None)
                 self.messages.pop(guild_id, None)
-                await self.repository.delete(guild_id)
+                await self.store.delete(guild_id)
                 message = None
             view = (
                 PanelView(self.music, snapshot.radio_enabled, snapshot.paused)
@@ -302,12 +302,12 @@ class PanelController:
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                     self.messages[guild_id] = message
-                    await self.repository.save(guild_id, channel.id, message.id)
+                    await self.store.save(guild_id, channel.id, message.id)
                 self.tracks[guild_id] = track
                 return message
             except discord.HTTPException:
                 self.messages.pop(guild_id, None)
-                await self.repository.delete(guild_id)
+                await self.store.delete(guild_id)
                 self.timer(guild_id, False)
                 return None
 
@@ -329,4 +329,4 @@ class PanelController:
         async with self.lock(guild_id):
             self.messages.pop(guild_id, None)
             self.tracks.pop(guild_id, None)
-        await self.repository.delete(guild_id)
+        await self.store.delete(guild_id)

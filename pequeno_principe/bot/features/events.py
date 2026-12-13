@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 async def event_embed(service, event):
     timestamp = int(event.starts_at.timestamp())
-    responses = await service.repository.responses(event.guild_id, event.id)
+    responses = await service.get_event_responses(event.guild_id, event.id)
     lines = [event.description, f"<t:{timestamp}:F> • <t:{timestamp}:R>"]
     for key, label in [("vou", "Vou"), ("talvez", "Talvez"), ("nao", "Não")]:
         users = responses[key]
@@ -53,7 +53,7 @@ class EventButton(
     async def callback(self, interaction):
         service = interaction.client.container.events
         await interaction.response.defer(ephemeral=True)
-        if not interaction.guild_id or not await service.repository.respond(
+        if not interaction.guild_id or not await service.respond_to_event(
             interaction.guild_id,
             self.event_id,
             interaction.user.id,
@@ -61,7 +61,7 @@ class EventButton(
             service.clock.now(),
         ):
             return await respond(interaction, "Esse evento já começou ou não está mais disponível.")
-        event = await service.repository.get(interaction.guild_id, self.event_id)
+        event = await service.get_event(interaction.guild_id, self.event_id)
         if event and interaction.message:
             await interaction.message.edit(
                 embed=await event_embed(service, event), view=event_view(event)
@@ -86,7 +86,7 @@ class CancelConfirmation(discord.ui.View):
         if interaction.user.id != self.user_id:
             return await respond(interaction, "Essa confirmação pertence a outra pessoa.")
         await interaction.response.defer(ephemeral=True)
-        removed = await self.cog.service.repository.cancel(
+        removed = await self.cog.service.cancel_event(
             interaction.guild_id,
             self.event.id,
             interaction.user.id,
@@ -112,7 +112,7 @@ class Events(
     def __init__(self, bot, container):
         self.bot = bot
         self.service = container.events
-        self.scheduler = Scheduler(container.clock, self.service.repository.next_due, self.run_due)
+        self.scheduler = Scheduler(container.clock, self.service.next_due_event, self.run_due)
         self.task = None
         bot.add_dynamic_items(EventButton)
 
@@ -149,19 +149,19 @@ class Events(
 
     async def run_due(self):
         now = self.service.clock.now()
-        for event in await self.service.repository.due(now):
+        for event in await self.service.due_events(now):
             if event.starts_at <= self.service.clock.now():
                 await self.update_message(event, "O evento começou!")
-                await self.service.repository.close(event.guild_id, event.id)
+                await self.service.close_event(event.guild_id, event.id)
             else:
-                batches = await self.service.repository.reminder_batches(event.guild_id, event.id)
+                batches = await self.service.get_reminder_batches(event.guild_id, event.id)
                 try:
                     if batches:
                         channel = self.bot.get_channel(
                             event.channel_id
                         ) or await self.bot.fetch_channel(event.channel_id)
                         for number, batch in batches[:1]:
-                            current = await self.service.repository.get(event.guild_id, event.id)
+                            current = await self.service.get_event(event.guild_id, event.id)
                             if (
                                 not current
                                 or current.closed
@@ -181,13 +181,13 @@ class Events(
                                     replied_user=False,
                                 ),
                             )
-                            await self.service.repository.mark_batch_delivered(
+                            await self.service.mark_reminder_batch_delivered(
                                 event.guild_id, event.id, number
                             )
-                    await self.service.repository.mark_reminded(event.guild_id, event.id)
+                    await self.service.mark_event_reminded(event.guild_id, event.id)
                 except (discord.HTTPException, OSError) as error:
                     logger.exception("Não foi possível enviar o lembrete do evento %s", event.id)
-                    await self.service.repository.defer_reminder(
+                    await self.service.defer_event_reminder(
                         event.guild_id,
                         event.id,
                         self.service.clock.now() + timedelta(seconds=60),
@@ -216,9 +216,9 @@ class Events(
                 view=event_view(event),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-            await self.service.repository.set_message(event.guild_id, event.id, message.id)
+            await self.service.set_event_message(event.guild_id, event.id, message.id)
         except discord.HTTPException:
-            await self.service.repository.close(event.guild_id, event.id)
+            await self.service.close_event(event.guild_id, event.id)
             return await respond(
                 interaction,
                 "Não consegui publicar o evento neste canal. Confira minhas permissões.",
@@ -229,7 +229,7 @@ class Events(
     @app_commands.command(name="lista", description="Veja os próximos eventos")
     async def list_events(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        events = await self.service.repository.list(interaction.guild_id)
+        events = await self.service.list_events(interaction.guild_id)
         now = self.service.clock.now()
         lines = [
             f"**{discord.utils.escape_markdown(e.name)}** — <t:{int(e.starts_at.timestamp())}:F> "
@@ -247,7 +247,7 @@ class Events(
     async def cancel(self, interaction: discord.Interaction, evento: str):
         await interaction.response.defer(ephemeral=True)
         event = (
-            await self.service.repository.get(interaction.guild_id, int(evento))
+            await self.service.get_event(interaction.guild_id, int(evento))
             if evento.isdecimal()
             else None
         )
@@ -270,7 +270,7 @@ class Events(
 
     @cancel.autocomplete("evento")
     async def cancel_autocomplete(self, interaction: discord.Interaction, current: str):
-        events = await self.service.repository.list(interaction.guild_id)
+        events = await self.service.list_events(interaction.guild_id)
         return [
             app_commands.Choice(name=e.name[:100], value=str(e.id))
             for e in events

@@ -9,6 +9,7 @@ import pytest
 from pequeno_principe.bot.features.events import Events
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.events import SQLiteEvents
+from pequeno_principe.services.events import EventService
 
 
 async def test_reminder_resumes_after_second_batch_fails(tmp_path):
@@ -38,7 +39,7 @@ async def test_reminder_resumes_after_second_batch_fails(tmp_path):
 
         channel = Channel()
         cog = object.__new__(Events)
-        cog.service = SimpleNamespace(repository=repo, clock=clock)
+        cog.service = EventService(repo, clock, UTC)
         cog.bot = SimpleNamespace(get_channel=lambda _: channel)
         await cog.run_due()
         await cog.run_due()
@@ -88,7 +89,7 @@ async def test_failed_reminder_does_not_block_other_deadlines(tmp_path, permanen
 
         failed, good = Channel(True), Channel(False)
         cog = object.__new__(Events)
-        cog.service = SimpleNamespace(repository=repo, clock=clock)
+        cog.service = EventService(repo, clock, UTC)
         cog.bot = SimpleNamespace(get_channel=lambda channel_id: {2: failed, 3: good}[channel_id])
         await cog.run_due()
         assert good.sent == 1

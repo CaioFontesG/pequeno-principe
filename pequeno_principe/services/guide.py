@@ -48,3 +48,7 @@ class GuideService:
                 )
             await transport.edit(channel, saved[0], [index_page(pages, links)])
             return channel
+
+    async def published_channel(self, guild_id: int) -> int | None:
+        channel = await self.repository.channel(guild_id)
+        return channel if channel and await self.repository.messages(guild_id) else None

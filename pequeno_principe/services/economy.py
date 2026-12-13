@@ -89,3 +89,6 @@ class EconomyService:
         today = now.astimezone(self.timezone).date()
         monday = today - timedelta(days=today.weekday())
         return await self.repository.ranking(guild, kind, monday.isoformat())
+
+    async def get_profile(self, guild_id, user_id):
+        return await self.repository.profile(guild_id, user_id)

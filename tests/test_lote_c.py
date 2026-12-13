@@ -12,6 +12,8 @@ from pequeno_principe.bot.features.shop import Shop
 from pequeno_principe.bot.features.stats import Stats
 from pequeno_principe.domain.economy import daily_reward
 from pequeno_principe.domain.shop import ITEMS
+from pequeno_principe.services.game_following import GameFollowingService
+from pequeno_principe.services.guide import GuideService
 
 
 def interaction():
@@ -62,7 +64,7 @@ async def test_followed_games_autocomplete_filters_before_limit():
         list_games=AsyncMock(return_value=games),
         followers=AsyncMock(side_effect=lambda guild, key: [2] if key == "29" else [3]),
     )
-    cog = GameFollowing(None, SimpleNamespace(game_following=SimpleNamespace(repository=repo)))
+    cog = GameFollowing(None, SimpleNamespace(game_following=GameFollowingService(repo, None)))
     choices = await cog.followed_autocomplete(interaction(), "")
     assert [c.value for c in choices] == ["Jogo 29"]
 
@@ -95,9 +97,9 @@ async def test_welcome_uses_shared_command_ids_and_published_guide(monkeypatch, 
     guide = SimpleNamespace(fetch_ids=AsyncMock(return_value={"ajuda": 123}))
     cog = Reminders.__new__(Reminders)
     cog.bot = SimpleNamespace(get_cog=lambda _: guide)
+    cog.guide = GuideService(repo)
     cog.container = SimpleNamespace(
         guild_settings=None,
-        guide=SimpleNamespace(repository=repo),
         random=SimpleNamespace(choice=lambda messages: messages[0]),
     )
     await cog.on_member_join(SimpleNamespace(bot=False, id=2, guild=SimpleNamespace(id=1)))

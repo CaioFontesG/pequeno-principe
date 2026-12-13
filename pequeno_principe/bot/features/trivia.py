@@ -79,7 +79,7 @@ class ConfirmRemove(discord.ui.View):
     async def confirm(self, interaction, button):
         if interaction.user.id != self.user_id:
             return await respond(interaction, "Essa confirmação pertence a outra pessoa.")
-        removed = await self.service.repository.remove(
+        removed = await self.service.remove_question(
             self.guild_id, self.question_id, self.user_id, interaction.permissions.manage_guild
         )
         self.stop()
@@ -186,7 +186,7 @@ class Trivia(commands.Cog):
             question_id = int(pergunta)
         except ValueError:
             return await respond(interaction, "Escolha uma pergunta da lista.")
-        rows = await self.service.repository.list_owned(
+        rows = await self.service.list_owned_questions(
             interaction.guild_id, interaction.user.id, interaction.permissions.manage_guild
         )
         selected = next((text for identifier, text in rows if identifier == question_id), None)
@@ -202,7 +202,7 @@ class Trivia(commands.Cog):
 
     @remove.autocomplete("pergunta")
     async def autocomplete(self, interaction: discord.Interaction, current: str):
-        rows = await self.service.repository.list_owned(
+        rows = await self.service.list_owned_questions(
             interaction.guild_id, interaction.user.id, interaction.permissions.manage_guild
         )
         return [

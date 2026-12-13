@@ -31,7 +31,7 @@ class CancelConfirmation(discord.ui.View):
         if interaction.user.id != self.reminder.user_id:
             return await respond(interaction, "Essa confirmação pertence a outra pessoa.")
         await interaction.response.defer(ephemeral=True)
-        removed = await self.cog.service.repository.cancel(
+        removed = await self.cog.service.cancel_reminder(
             interaction.guild_id, interaction.user.id, self.reminder.id
         )
         self.cog.scheduler.wake()
@@ -51,6 +51,7 @@ class Reminders(commands.Cog):
     def __init__(self, bot, container):
         self.bot, self.container = bot, container
         self.service = container.reminders
+        self.guide = container.guide
         self.scheduler = Scheduler(container.clock, self.next_due, self.run_due)
         self.task = None
 
@@ -66,10 +67,10 @@ class Reminders(commands.Cog):
                 await self.task
 
     async def next_due(self):
-        return await self.service.repository.next_due()
+        return await self.service.next_due_reminder()
 
     async def run_due(self):
-        for item in await self.service.repository.due(self.container.clock.now()):
+        for item in await self.service.due_reminders(self.container.clock.now()):
             mentions = discord.AllowedMentions(
                 everyone=False,
                 roles=False,
@@ -101,10 +102,10 @@ class Reminders(commands.Cog):
                     if isinstance(channel_error, permanent) and isinstance(
                         dm_error, (discord.Forbidden, discord.NotFound)
                     ):
-                        await self.service.repository.cancel(item.guild_id, item.user_id, item.id)
+                        await self.service.cancel_reminder(item.guild_id, item.user_id, item.id)
                         logger.warning("Lembrete %s removido: entrega impossível", item.id)
                     else:
-                        removed = await self.service.repository.retry(
+                        removed = await self.service.retry_reminder(
                             item.guild_id,
                             item.id,
                             self.container.clock.now() + timedelta(minutes=5),
@@ -114,7 +115,7 @@ class Reminders(commands.Cog):
                             "Falha temporária no lembrete %s; removido=%s", item.id, removed
                         )
                     continue
-            await self.service.repository.cancel(item.guild_id, item.user_id, item.id)
+            await self.service.cancel_reminder(item.guild_id, item.user_id, item.id)
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
@@ -128,11 +129,9 @@ class Reminders(commands.Cog):
                 guide = self.bot.get_cog("Guide")
                 ids = await guide.fetch_ids(member.guild) if guide else {}
                 help_command = f"</ajuda:{ids['ajuda']}>" if ids.get("ajuda") else "/ajuda"
-                repository = self.container.guide.repository
-                guide_channel = await repository.channel(member.guild.id)
-                published = guide_channel and await repository.messages(member.guild.id)
+                guide_channel = await self.guide.published_channel(member.guild.id)
                 hint = f"Conheça o bot com {help_command}"
-                if published:
+                if guide_channel:
                     hint += f" ou veja o guia em <#{guide_channel}>"
                 await channel.send(
                     self.container.random.choice(WELCOME_MESSAGES).format(id=member.id)
@@ -150,7 +149,7 @@ class Reminders(commands.Cog):
     @reminder_group.command(name="cancelar", description="Cancele um dos seus lembretes")
     async def cancel(self, interaction: discord.Interaction, lembrete: str):
         await interaction.response.defer(ephemeral=True)
-        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        items = await self.service.list_reminders(interaction.guild_id, interaction.user.id)
         item = next((item for item in items if str(item.id) == lembrete), None)
         if not item:
             return await respond(interaction, "Não achei esse lembrete entre os seus.")
@@ -162,7 +161,7 @@ class Reminders(commands.Cog):
 
     @cancel.autocomplete("lembrete")
     async def cancel_autocomplete(self, interaction: discord.Interaction, current: str):
-        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        items = await self.service.list_reminders(interaction.guild_id, interaction.user.id)
         return [
             app_commands.Choice(name=item.text[:100], value=str(item.id))
             for item in items
@@ -189,7 +188,7 @@ class Reminders(commands.Cog):
     @app_commands.guild_only()
     async def list_reminders(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        items = await self.service.repository.list(interaction.guild_id, interaction.user.id)
+        items = await self.service.list_reminders(interaction.guild_id, interaction.user.id)
         lines = [
             f"<t:{int(item.due_at.timestamp())}:R> — "
             f"{discord.utils.escape_markdown(item.text[:150])}"

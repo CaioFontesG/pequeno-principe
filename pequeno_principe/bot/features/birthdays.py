@@ -25,7 +25,7 @@ class RemoveConfirmation(discord.ui.View):
         if interaction.user.id != self.user_id:
             return await respond(interaction, "Essa confirmação pertence a outra pessoa.")
         await interaction.response.defer(ephemeral=True)
-        removed = await self.cog.service.repository.remove(interaction.guild_id, self.user_id)
+        removed = await self.cog.service.remove_birthday(interaction.guild_id, self.user_id)
         self.cog.scheduler.wake()
         self.stop()
         await interaction.edit_original_response(view=None)
@@ -109,7 +109,7 @@ class Birthdays(
             for birthday in pending:
                 if not await self.is_member(guild, birthday.user_id):
                     continue
-                if await self.service.repository.award(birthday, year, GIFT):
+                if await self.service.award_birthday_gift(birthday, year, GIFT):
                     try:
                         await channel.send(
                             content="@everyone",

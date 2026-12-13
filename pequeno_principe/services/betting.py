@@ -22,3 +22,12 @@ class BettingService:
         if action not in ("close", "cancel", "0", "1"):
             raise ValueError("Ação inválida.")
         return await self.repository.transition(guild_id, bet_id, user, manager, action)
+
+    async def get_bet(self, guild_id, bet_id):
+        return await self.repository.get(guild_id, bet_id)
+
+    async def list_open_bets(self, guild_id, page=1):
+        return await self.repository.list_open(guild_id, page)
+
+    async def set_bet_message(self, guild_id, bet_id, channel, message):
+        return await self.repository.set_message(guild_id, bet_id, channel, message)

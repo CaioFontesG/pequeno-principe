@@ -17,18 +17,18 @@ class Publication:
 
 class DiscordGamePublisher:
     def __init__(self, bot, repository, presenter, rewards=None):
-        self.bot, self.repository, self.presenter = bot, repository, presenter
+        self.bot, self.store, self.presenter = bot, repository, presenter
         self.rewards = rewards
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
-        channel_id = await self.repository.get_channel(guild_id, key)
+        channel_id = await self.store.get_channel(guild_id, key)
         return guild.get_channel(channel_id) if guild and channel_id else None
 
     async def send(self, channel, guild_id, game, keys, message):
         await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())
         for key in keys:
-            await self.repository.mark_delivered(guild_id, game, key)
+            await self.store.mark_delivered(guild_id, game, key)
 
     async def publish(self, guild_id, game, batch):
         coins = None
@@ -69,9 +69,7 @@ class DiscordGamePublisher:
                 continue
             # Presenters produce independently deduplicated posts.
             remaining = [
-                key
-                for key in post.keys
-                if not await self.repository.was_delivered(guild_id, game, key)
+                key for key in post.keys if not await self.store.was_delivered(guild_id, game, key)
             ]
             if not remaining:
                 continue

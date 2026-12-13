@@ -91,7 +91,7 @@ async def test_delivery_fallback_and_welcome(tmp_path):
     clock = Clock()
     service = ReminderService(repo, clock)
     await repo.create(1, 2, 3, "@everyone <@4>", clock.now(), 20)
-    container = SimpleNamespace(reminders=service, clock=clock)
+    container = SimpleNamespace(reminders=service, clock=clock, guide=None)
     cog = Reminders(bot, container)
     await cog.run_due()
     assert len(dm.sent) == 1
@@ -146,7 +146,9 @@ async def test_failures_are_isolated_and_bounded(tmp_path):
         )
         for number in (1, 2, 3):
             await repo.create(1, number, number, "teste", clock.now(), 20)
-        cog = Reminders(bot, SimpleNamespace(reminders=ReminderService(repo, clock), clock=clock))
+        cog = Reminders(
+            bot, SimpleNamespace(reminders=ReminderService(repo, clock), clock=clock, guide=None)
+        )
         await cog.run_due()
         assert good.sent == 1
         assert not await repo.list(1, 2)

@@ -42,3 +42,9 @@ class BirthdayService:
         return datetime.combine(
             today + timedelta(days=int(tomorrow)), time(9), self.timezone
         ).astimezone(UTC)
+
+    async def remove_birthday(self, guild_id, user_id):
+        return await self.repository.remove(guild_id, user_id)
+
+    async def award_birthday_gift(self, birthday, year, amount):
+        return await self.repository.award(birthday, year, amount)

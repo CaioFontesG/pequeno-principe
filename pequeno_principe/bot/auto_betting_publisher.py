@@ -12,7 +12,7 @@ class DiscordAutoBetPublisher:
 
     async def publish(self, channel_id, market):
         channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
-        bet = await self.betting.repository.get(market.guild_id, market.bet_id)
+        bet = await self.betting.get_bet(market.guild_id, market.bet_id)
         message = await channel.send(
             content=(
                 f"Apostas abertas até <t:{int(market.closes_at)}:F> "
@@ -23,7 +23,7 @@ class DiscordAutoBetPublisher:
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
-            await self.betting.repository.set_message(
+            await self.betting.set_bet_message(
                 market.guild_id, market.bet_id, channel_id, message.id
             )
         except Exception:
@@ -31,7 +31,7 @@ class DiscordAutoBetPublisher:
             raise
 
     async def refresh(self, market):
-        bet = await self.betting.repository.get(market.guild_id, market.bet_id)
+        bet = await self.betting.get_bet(market.guild_id, market.bet_id)
         channel = self.bot.get_channel(bet.channel_id) or await self.bot.fetch_channel(
             bet.channel_id
         )

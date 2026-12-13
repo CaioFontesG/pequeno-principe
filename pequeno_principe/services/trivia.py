@@ -28,3 +28,9 @@ class TriviaService:
             ):
                 rewarded.append(user)
         return winners, rewarded
+
+    async def list_owned_questions(self, guild_id, user_id, manager):
+        return await self.repository.list_owned(guild_id, user_id, manager)
+
+    async def remove_question(self, guild_id, question_id, user_id, manager):
+        return await self.repository.remove(guild_id, question_id, user_id, manager)
