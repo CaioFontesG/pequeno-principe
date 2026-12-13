@@ -29,7 +29,9 @@ class TFT(commands.Cog):
     async def link(self, interaction: discord.Interaction, riot_id: str, regiao: str = "br1"):
         if not await self.enabled(interaction):
             return
-        if await link_riot_account(interaction, riot_id, regiao, self.container.tft_links.link):
+        if await link_riot_account(
+            interaction, riot_id, regiao, self.container.tft_links.link, game="tft"
+        ):
             await respond(
                 interaction,
                 "Conta vinculada! A participação é voluntária: suas ranqueadas serão postadas "

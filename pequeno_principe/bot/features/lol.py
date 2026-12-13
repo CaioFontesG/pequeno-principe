@@ -33,12 +33,12 @@ class LoL(commands.Cog):
         interaction: discord.Interaction,
         riot_id: str,
         regiao: str = "br1",
-        zoeira: bool = False,
+        zoeira: bool | None = None,
     ):
         if not await self.lol_enabled(interaction):
             return
         if await link_riot_account(
-            interaction, riot_id, regiao, self.container.lol_links.link, zoeira
+            interaction, riot_id, regiao, self.container.lol_links.link, zoeira, game="lol"
         ):
             self.container.lol_profile.invalidate(interaction.guild_id, interaction.user.id)
             self.container.lol_queries.invalidate(interaction.guild_id, interaction.user.id)
@@ -202,7 +202,10 @@ async def setup(bot, container):
     @app_commands.guild_only()
     @app_commands.choices(regiao=region_choices())
     async def link(
-        interaction: discord.Interaction, riot_id: str, regiao: str = "br1", zoeira: bool = False
+        interaction: discord.Interaction,
+        riot_id: str,
+        regiao: str = "br1",
+        zoeira: bool | None = None,
     ):
         await cog.link_lol(interaction, riot_id, regiao, zoeira)
 

@@ -104,8 +104,8 @@ async def test_limit_retry_delivery_log_and_relink(setup):
     await repo.mark_delivered(1, "tft", "match:0")
     assert await repo.was_delivered(1, "tft", "match:0")
     await repo.save_link(link)
-    assert not await repo.is_baselined(link)
-    assert not await repo.was_match_processed(link, "0")
+    assert await repo.is_baselined(link)
+    assert await repo.was_match_processed(link, "0")
     await repo.delete_link(1, 1, "tft")
     assert await repo.get_rank(link, Q) is None
 

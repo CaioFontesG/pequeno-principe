@@ -82,7 +82,9 @@ class RiotSource:
                     raise GameUnavailable("Serviço Riot indisponível")
                 await self._sleep(2**attempt)
             else:
-                raise GameUnavailable("Resposta inesperada da Riot")
+                error = GameUnavailable("Resposta inesperada da Riot")
+                error.status = status
+                raise error
         raise GameUnavailable("Serviço Riot indisponível")
 
     async def _fetch(self, session, host, path):

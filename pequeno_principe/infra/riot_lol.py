@@ -22,9 +22,9 @@ class RiotApiLolProvider(RiotSource):
         self._configs = OrderedDict()
 
     async def account(self, name, tag, platform="br1"):
-        self._region(platform)
+        region = self._region(platform)
         data = await self._request(
-            "americas",
+            region,
             f"/riot/account/v1/accounts/by-riot-id/{quote(name, safe='')}/{quote(tag, safe='')}",
         )
         if not isinstance(data, dict) or not data.get("puuid"):

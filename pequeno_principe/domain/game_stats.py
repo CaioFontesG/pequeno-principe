@@ -154,7 +154,7 @@ class GameLink:
     tag: str
     puuid: str
     platform: str = "br1"
-    zoeira: bool = False
+    zoeira: bool | None = False
     loss_streak: int = 0
 
 

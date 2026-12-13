@@ -61,6 +61,19 @@ class SQLiteGameStats:
                 (link.guild_id, link.user_id, link.game),
             ) as cursor:
                 previous = await cursor.fetchone()
+            if previous and tuple(previous) == (link.puuid, link.platform):
+                await db.execute(
+                    "UPDATE game_links SET name=?, tag=? WHERE guild_id=? AND user_id=? AND game=?",
+                    (link.name, link.tag, link.guild_id, link.user_id, link.game),
+                )
+                if link.zoeira is not None:
+                    await db.execute(
+                        "INSERT INTO game_event_preferences (guild_id,user_id,game,fun_enabled) "
+                        "VALUES (?, ?, ?, ?) ON CONFLICT(guild_id,user_id,game) "
+                        "DO UPDATE SET fun_enabled=excluded.fun_enabled",
+                        (link.guild_id, link.user_id, link.game, int(link.zoeira)),
+                    )
+                return
             if previous:
                 await db.execute(
                     "DELETE FROM game_links WHERE guild_id=? AND user_id=? AND game=?",
@@ -84,7 +97,7 @@ class SQLiteGameStats:
             await db.execute(
                 "INSERT INTO game_event_preferences (guild_id,user_id,game,fun_enabled) "
                 "VALUES (?, ?, ?, ?)",
-                (link.guild_id, link.user_id, link.game, int(link.zoeira)),
+                (link.guild_id, link.user_id, link.game, int(bool(link.zoeira))),
             )
 
     async def get_link(self, guild_id: int, user_id: int, game: str) -> GameLink | None:

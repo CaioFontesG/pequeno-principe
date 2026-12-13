@@ -1,3 +1,6 @@
+import logging
+import unicodedata
+
 import discord
 from discord import app_commands
 
@@ -5,15 +8,18 @@ from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
 
+logger = logging.getLogger(__name__)
+
 
 def parse_riot_id(riot_id):
+    riot_id = "".join(char for char in riot_id if unicodedata.category(char) != "Cf")
     parts = riot_id.rsplit("#", 1)
     if len(parts) != 2 or not all(part.strip() for part in parts):
         return None
     return tuple(part.strip() for part in parts)
 
 
-async def link_riot_account(interaction, riot_id, region, link, *options):
+async def link_riot_account(interaction, riot_id, region, link, *options, game="unknown"):
     parts = parse_riot_id(riot_id)
     if parts is None:
         await respond(interaction, "Informe seu Riot ID no formato Nick#TAG.")
@@ -21,9 +27,16 @@ async def link_riot_account(interaction, riot_id, region, link, *options):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         await link(interaction.guild_id, interaction.user.id, *parts, region, *options)
-    except GameNotFound:
+    except GameNotFound as error:
+        logger.warning("Falha ao vincular jogo=%s erro=%s", game, type(error).__name__)
         await respond(interaction, "Não encontrei esse Riot ID. Confira nome, tag e região.")
-    except GameSourceError:
+    except GameSourceError as error:
+        logger.warning(
+            "Falha ao vincular jogo=%s erro=%s status=%s",
+            game,
+            type(error).__name__,
+            getattr(error, "status", None),
+        )
         await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
     else:
         return True

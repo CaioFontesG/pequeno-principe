@@ -202,10 +202,11 @@ async def test_poll_collector_failure_relink_and_migration_idempotence(tmp_path)
         await poller.cycle()
         assert publisher.batches[-1].masteries[0][1][0].level == 10
         await repo.save_link(link)
-        assert not await repo.is_baselined(link)
-        assert await repo.get_collector_snapshot(link, "masteries") is None
+        assert await repo.is_baselined(link)
+        assert await repo.get_collector_snapshot(link, "masteries") is not None
         await poller.cycle()
-        assert len(publisher.batches) == 1
+        assert len(publisher.batches) == 2
+        assert not publisher.batches[-1].masteries
     finally:
         await db.close()
 

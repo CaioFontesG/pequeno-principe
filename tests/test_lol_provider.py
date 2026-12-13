@@ -89,6 +89,13 @@ class Fake:
         return None
 
 
+async def test_account_uses_platform_region():
+    session = Session()
+    provider = RiotApiLolProvider("test", session=session)
+    assert await provider.account("nome", "tag", "euw1") == "lol-p"
+    assert "europe.api.riotgames.com" in session.urls[0]
+
+
 @pytest.fixture(params=["fake", "riot"])
 def provider(request):
     return Fake() if request.param == "fake" else RiotApiLolProvider("test", session=Session())

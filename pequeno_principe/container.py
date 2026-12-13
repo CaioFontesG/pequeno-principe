@@ -106,6 +106,7 @@ from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.play_together import PlayTogetherService
 from pequeno_principe.services.reminders import ReminderService
 from pequeno_principe.services.rewards import RewardService
+from pequeno_principe.services.riot_link import RiotGameStrategy, RiotLinkService
 from pequeno_principe.services.scheduler import Scheduler
 from pequeno_principe.services.shop import ShopService
 from pequeno_principe.services.stats import StatsService
@@ -198,6 +199,20 @@ class Container:
         )
         self.lol_ranking = ServerRankingService(
             self.game_stats_repository, "lol", Queue.RANKED_SOLO_5x5
+        )
+
+        def invalidate_lol(guild_id, user_id):
+            if self.lol_profile:
+                self.lol_profile.invalidate(guild_id, user_id)
+            if self.lol_queries:
+                self.lol_queries.invalidate(guild_id, user_id)
+
+        self.riot_links = RiotLinkService(
+            self.game_stats_repository,
+            (
+                RiotGameStrategy("tft", self.tft_links),
+                RiotGameStrategy("lol", self.lol_links, invalidate_lol),
+            ),
         )
 
     def _assemble_core_services(self) -> None:
