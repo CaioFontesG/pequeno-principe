@@ -34,11 +34,7 @@ class PrinceBot(commands.Bot):
         self.tree.on_error = self.on_tree_error
 
     async def setup_hook(self):
-        await self.container.database.open()
-        await self.container.database.migrate()
-        await self.container.duel_games.escrows.recover()
-        await self.container.music_cache.reconcile()
-        self._music_cleanup_task = asyncio.create_task(self.container.music_cache.run_cleanup())
+        self._music_cleanup_task = await self.container.open_resources()
         for feature in pkgutil.iter_modules(features.__path__, features.__name__ + "."):
             await importlib.import_module(feature.name).setup(self, self.container)
         self._poller_tasks = [
@@ -103,12 +99,7 @@ class PrinceBot(commands.Bot):
             for task in self._poller_tasks:
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
-            if self._music_cleanup_task:
-                self._music_cleanup_task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await self._music_cleanup_task
+            await self.container.stop_music_cleanup(self._music_cleanup_task)
             await super().close()
         finally:
-            if self.container.xbox_source:
-                await self.container.xbox_source.close()
-            await self.container.database.close()
+            await self.container.close_resources()

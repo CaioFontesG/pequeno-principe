@@ -1,3 +1,6 @@
+import asyncio
+import contextlib
+
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
 from pequeno_principe.bot.auto_betting_publisher import DiscordAutoBetPublisher
 from pequeno_principe.bot.clash import DiscordClashPublisher
@@ -117,6 +120,15 @@ class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self._assemble_game_sources()
+        self._assemble_game_services()
+        self._assemble_core_services()
+        self._assemble_achievements()
+        self._assemble_social_and_deals()
+        self._assemble_music()
+
+    def _assemble_game_sources(self) -> None:
+        settings = self.settings
         self.game_stats_repository = SQLiteGameStats(self.database)
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
@@ -149,6 +161,8 @@ class Container:
         )
         if self.xbox_source or self.steam_source:
             self.game_channel_specs += (("deals", "promocoes", "🏷️・promocoes"),)
+
+    def _assemble_game_services(self) -> None:
         self.tft_links = (
             GameLinkService(self.tft_source, self.game_stats_repository, "tft")
             if self.tft_source
@@ -185,6 +199,9 @@ class Container:
         self.lol_ranking = ServerRankingService(
             self.game_stats_repository, "lol", Queue.RANKED_SOLO_5x5
         )
+
+    def _assemble_core_services(self) -> None:
+        settings = self.settings
         self.guide = GuideService(SQLiteGuideRepository(self.database))
         self.wallet = WalletService(SQLiteWalletRepository(self.database))
         self.betting = BettingService(SQLiteBettingRepository(self.database))
@@ -200,6 +217,8 @@ class Container:
             SQLiteRewardRepository(self.database), self.clock, settings.timezone
         )
         self.play_together = PlayTogetherService(SQLiteInviteCooldowns(self.database), self.clock)
+
+    def _assemble_achievements(self) -> None:
         self.xbox_repository = SQLiteAchievements(self.database) if self.xbox_source else None
         self.xbox_collector = (
             AchievementCollector(self.xbox_source, self.xbox_repository, self.clock)
@@ -257,6 +276,9 @@ class Container:
             if self.steam_provider
             else None
         )
+
+    def _assemble_social_and_deals(self) -> None:
+        settings = self.settings
         self.reminders = ReminderService(SQLiteReminders(self.database), self.clock)
         self.game_following = GameFollowingService(SQLiteGameFollowing(self.database), self.clock)
         self.deals = (
@@ -292,6 +314,9 @@ class Container:
         self.fun_extra = FunExtraService(
             SQLiteFunExtra(self.database), settings.timezone, self.clock, self.random
         )
+
+    def _assemble_music(self) -> None:
+        settings = self.settings
         self.music_index = SQLiteMusicCacheIndex(self.database)
         self.music_files = MusicCacheFileSystem(settings.music_cache_dir)
         self.music_cache = MusicCacheManager(
@@ -321,6 +346,13 @@ class Container:
     def create_bot(self) -> PrinceBot:
         bot = PrinceBot(self)
         weekly_repository = SQLiteWeeklyRepository(self.database)
+        self._assemble_game_pollers(bot, weekly_repository)
+        self._assemble_achievement_pollers(bot)
+        self._assemble_remaining_pollers(bot, weekly_repository)
+        self._assemble_shop(bot)
+        return bot
+
+    def _assemble_game_pollers(self, bot, weekly_repository) -> None:
         if self.tft_source:
             queues = (Queue.RANKED_TFT, Queue.RANKED_TFT_DOUBLE_UP, Queue.RANKED_TFT_TURBO)
             self.game_poller = GamePoller(
@@ -366,6 +398,8 @@ class Container:
             )
         else:
             self.lol_poller = None
+
+    def _assemble_achievement_pollers(self, bot) -> None:
         self.xbox_poller = None
         if self.xbox_source:
             publisher = DiscordAchievementPublisher(bot, self.game_channels, XboxPresenter())
@@ -395,6 +429,8 @@ class Container:
                 rewards=self.rewards,
             )
             self.steam_poller = AchievementPoller(cycle)
+
+    def _assemble_remaining_pollers(self, bot, weekly_repository) -> None:
         auto_repo = SQLiteAutoBetRepository(self.database)
         auto_publisher = DiscordAutoBetPublisher(bot, self.betting)
         auto_pollers = tuple(
@@ -451,6 +487,8 @@ class Container:
                 if poller
             )
         )
+
+    def _assemble_shop(self, bot) -> None:
         self.shop = ShopService(
             SQLiteShopRepository(self.database),
             self.wallet,
@@ -458,7 +496,24 @@ class Container:
             DiscordNicknameManager(bot),
             self.clock,
         )
-        return bot
+
+    async def open_resources(self):
+        await self.database.open()
+        await self.database.migrate()
+        await self.duel_games.escrows.recover()
+        await self.music_cache.reconcile()
+        return asyncio.create_task(self.music_cache.run_cleanup())
+
+    async def stop_music_cleanup(self, task):
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def close_resources(self):
+        if self.xbox_source:
+            await self.xbox_source.close()
+        await self.database.close()
 
     def create_music_player(self, listener):
         return MusicPlayerService(
