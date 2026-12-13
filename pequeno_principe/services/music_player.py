@@ -136,25 +136,39 @@ class MusicPlayerService:
             p.idle = self._spawn(self._idle(guild_id, p, kind))
 
     async def _idle(self, guild_id, p, kind):
+        notice = None
+        expired = False
         try:
             seconds = self.max_pause_seconds if kind == "pausa prolongada" else self.idle_seconds
             await asyncio.sleep(seconds)
-            expired = False
             try:
                 async with self._lock(guild_id):
-                    if self._players.get(guild_id) is p and self._idle_kind(p) == kind:
-                        expired = True
+                    if (
+                        not self._closed
+                        and self._players.get(guild_id) is p
+                        and self._idle_kind(p) == kind
+                    ):
                         p.idle = None
+                        expired = True
+                        idle_expired = getattr(self.listener, "idle_expired", None)
+                        if idle_expired:
+                            notice = self._spawn(self._event("idle_expired", guild_id, kind))
+                            await asyncio.sleep(0)
                         await self._remove_player(guild_id, p, kind, notify=False)
-            finally:
-                if expired:
-                    try:
-                        if getattr(self.listener, "idle_expired", None):
-                            await self._event("idle_expired", guild_id, kind)
-                    finally:
-                        self._notify("disconnected", guild_id)
+            except Exception:
+                if notice:
+                    await asyncio.wait([notice])
+                if expired and not self._closed:
+                    self._notify("disconnected", guild_id)
+                raise
+            if notice:
+                await asyncio.wait([notice])
+            if expired and not self._closed:
+                self._notify("disconnected", guild_id)
         except asyncio.CancelledError:
-            pass
+            if notice:
+                notice.cancel()
+                await asyncio.gather(notice, return_exceptions=True)
 
     def _prefetch(self, p):
         for task in p.prefetch:

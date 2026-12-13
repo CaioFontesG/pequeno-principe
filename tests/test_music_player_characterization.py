@@ -254,6 +254,32 @@ async def test_idle_event_precedes_disconnect_and_snapshot_is_available(kind):
     await player.shutdown()
 
 
+async def test_idle_without_expired_listener_disconnects_without_exception_log(caplog):
+    class DisconnectListener:
+        def __init__(self):
+            self.events = []
+
+        async def disconnected(self, guild):
+            self.events.append(guild)
+
+    output = Output()
+    player = make_player()
+    await player.enqueue(1, track("a"), output)
+    await settle()
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    listener = DisconnectListener()
+    player.listener = listener
+    await player._idle(1, p, "sem ouvintes")
+    await settle()
+    assert output.disconnected
+    assert listener.events == [1]
+    assert not any(record.exc_info for record in caplog.records)
+    await player.shutdown()
+
+
 class SlowIdleListener(Listener):
     def __init__(self):
         super().__init__()
@@ -313,6 +339,80 @@ async def test_shutdown_during_idle_event_finishes():
     assert not listener.release.is_set()
 
 
+async def test_shutdown_during_idle_removal_does_not_start_new_events():
+    class SlowCache(RecordingCache):
+        async def unpin(self, item):
+            self.started.set()
+            await self.release.wait()
+            await super().unpin(item)
+
+    cache, listener = SlowCache(), SlowIdleListener()
+    cache.started, cache.release = asyncio.Event(), asyncio.Event()
+    player = make_player(cache=cache, listener=listener)
+    await player.enqueue(1, track("a"), Output())
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    task = player._spawn(player._idle(1, p, "sem ouvintes"))
+    await asyncio.wait_for(cache.started.wait(), 1)
+    events_before_shutdown = list(listener.events)
+    await asyncio.wait_for(player.shutdown(), 1)
+    assert task.done()
+    assert listener.events == events_before_shutdown
+    assert not player._tasks
+
+
+async def test_shutdown_during_idle_notice_leaves_no_disconnected_task():
+    class BlockingDisconnectListener(SlowIdleListener):
+        async def disconnected(self, guild):
+            self.disconnect_started.set()
+            await self.disconnect_release.wait()
+
+    listener = BlockingDisconnectListener()
+    listener.disconnect_started, listener.disconnect_release = asyncio.Event(), asyncio.Event()
+    player = make_player(listener=listener)
+    await player.enqueue(1, track("a"), Output())
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    player._spawn(player._idle(1, p, "sem ouvintes"))
+    await asyncio.wait_for(listener.started.wait(), 1)
+    await asyncio.wait_for(player.shutdown(), 1)
+    await asyncio.sleep(0)
+    remaining = list(player._tasks)
+    for task in remaining:
+        task.cancel()
+    await asyncio.gather(*remaining, return_exceptions=True)
+    assert not remaining
+    assert not listener.disconnect_started.is_set()
+
+
+async def test_idle_notice_captures_channel_before_removal_finishes():
+    class ChannelListener(Listener):
+        async def idle_expired(self, guild, reason):
+            self.notified_channel = self.channel
+
+    class ChangingOutput(Output):
+        async def stop(self):
+            listener.channel = "new"
+            await super().stop()
+
+    listener = ChannelListener()
+    listener.channel = "old"
+    player = make_player(listener=listener)
+    await player.enqueue(1, track("a"), ChangingOutput())
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    await player._idle(1, p, "sem ouvintes")
+    assert listener.channel == "new"
+    assert listener.notified_channel == "old"
+    await player.shutdown()
+
+
 async def test_idle_stop_failure_still_emits_events():
     class FailingOutput(Output):
         async def stop(self):
@@ -351,6 +451,25 @@ async def test_idle_listener_exception_does_not_prevent_disconnect():
     player.idle_seconds = 0
     await player._idle(1, p, "sem ouvintes")
     assert output.disconnected and await player.snapshot(1) is None
+    await player.shutdown()
+
+
+async def test_idle_listener_cancellation_does_not_prevent_disconnect():
+    class CancelledListener(Listener):
+        async def idle_expired(self, guild, reason):
+            raise asyncio.CancelledError
+
+    listener, output = CancelledListener(), Output()
+    player = make_player(listener=listener)
+    await player.enqueue(1, track("a"), output)
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    await player._idle(1, p, "sem ouvintes")
+    await settle()
+    assert output.disconnected and await player.snapshot(1) is None
+    assert ("disconnected", (1,)) in listener.events
     await player.shutdown()
 
 
