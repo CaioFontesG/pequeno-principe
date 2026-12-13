@@ -74,7 +74,7 @@ class OpenXblProvider:
 
     async def resolve(self, name):
         data = await self._request(
-            "/search/" + quote(name.split("#", 1)[0].strip(), safe=""),
+            "/search/" + quote(name.strip(), safe=""),
             Priority.ACHIEVEMENTS,
             "search",
         )

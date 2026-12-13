@@ -79,9 +79,9 @@ def search_people():
 @pytest.mark.parametrize(
     ("typed", "player_id", "display", "query"),
     [
-        (" Astro # 12 34 ", "1", "Astro#1234", "Astro"),
+        (" Astro # 12 34 ", "1", "Astro#1234", "Astro%20%23%2012%2034"),
         ("astro 1234", "1", "Astro#1234", "astro%201234"),
-        ("astro#5678", "2", "Astro#5678", "astro"),
+        ("astro#5678", "2", "Astro#5678", "astro%235678"),
         ("astro antigo", "1", "Astro#1234", "astro%20antigo"),
     ],
 )
@@ -89,7 +89,7 @@ async def test_resolve_modern_and_classic(search_people, typed, player_id, displ
     session = Session([Response({"people": search_people})])
     provider = OpenXblProvider("secret", RequestBudget(), session=session)
     assert await provider.resolve(typed) == PlayerAccount("xbox", player_id, display)
-    assert session.calls[0][0].endswith("/search/" + query)
+    assert session.calls[0][0] == "https://api.xbl.io/v2/search/" + query
 
 
 async def test_resolve_ambiguity_precedence_and_deduplication(search_people):
