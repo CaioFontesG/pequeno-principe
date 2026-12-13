@@ -10,6 +10,7 @@ from pequeno_principe.bot.features.music import Music
 from pequeno_principe.domain.music_queue import MusicQueue, Track, parse_position
 from pequeno_principe.infra.music_discord import (
     DiscordAudioOutput,
+    PacedAudioSource,
     _drain_ffmpeg_errors,
     redact_ffmpeg_diagnostics,
 )
@@ -70,8 +71,9 @@ async def test_ffmpeg_command_and_real_audio(tmp_path, monkeypatch):
     adapter = DiscordAudioOutput(voice)
     await adapter.play(str(source), seek=0, volume=50, bitrate=96000, after=callback)
     audio = voice.play.call_args.args[0]
-    assert isinstance(audio, discord.FFmpegOpusAudio)
-    command = audio._process.args
+    assert isinstance(audio, PacedAudioSource)
+    assert isinstance(audio.source, discord.FFmpegOpusAudio)
+    command = audio.source._process.args
     assert command.count("-c:a") == command.count("-b:a") == 1
     assert command[command.index("-c:a") + 1] == "libopus"
     assert command[command.index("-b:a") + 1] == "96k"

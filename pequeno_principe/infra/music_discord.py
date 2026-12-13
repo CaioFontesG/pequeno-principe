@@ -2,12 +2,58 @@ import logging
 import os
 import re
 import threading
+import time
 
 import discord
 
 from pequeno_principe.infra.music_ffmpeg import ffmpeg_executable
 
 log = logging.getLogger(__name__)
+
+
+class PacedAudioSource(discord.AudioSource):
+    def __init__(self, source, voice):
+        self.source = source
+        self.voice = voice
+        self._last_warning = None
+        self._suppressed = 0
+
+    @property
+    def _current_error(self):
+        return self.source._current_error
+
+    def read(self):
+        data = self.source.read()
+        if not data:
+            return data
+        try:
+            player = self.voice._player
+        except AttributeError:
+            return data
+        if player is None or player.source is not self:
+            return data
+        now = time.perf_counter()
+        ideal = player._start + player.DELAY * (player.loops + 1) if player.loops else player._start
+        lateness = now - ideal
+        if lateness > 0.05:
+            player._start = now - player.DELAY * (player.loops + 1)
+            if self._last_warning is None or now - self._last_warning >= 60:
+                log.warning(
+                    "Áudio atrasado em %.3f s; %d ocorrências suprimidas",
+                    lateness,
+                    self._suppressed,
+                )
+                self._last_warning = now
+                self._suppressed = 0
+            else:
+                self._suppressed += 1
+        return data
+
+    def is_opus(self):
+        return self.source.is_opus()
+
+    def cleanup(self):
+        self.source.cleanup()
 
 
 def redact_ffmpeg_diagnostics(text: str) -> str:
@@ -76,6 +122,7 @@ class DiscordAudioOutput:
             reader.close()
             raise
         threading.Thread(target=_drain_ffmpeg_errors, args=(reader,), daemon=True).start()
+        audio = PacedAudioSource(audio, self.voice)
         try:
             self.voice.play(audio, after=after)
         except BaseException:
