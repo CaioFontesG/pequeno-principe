@@ -31,7 +31,7 @@ Não é necessário reorganizar pastas.
 | 6 | `container.py` (433 linhas) monta em duas fases (`__init__` e `create_bot`); o cliente conhece o ciclo de vida concreto de SQLite e OpenXBL. | `container.py:105,290`; `bot/client.py` | Uma função de montagem por subsistema, mantendo um único composition root. | Pendente (mudança ampla). |
 | 7 | Música é o maior serviço (654 linhas) e o maior cog (444); o serviço segura o lock do servidor enquanto um callback envia mensagem ao Discord. | `services/music_player.py:124,165,399`; `bot/features/music.py:63` | Extrair a coordenação do rádio e tirar notificações de dentro do lock. | Pendente (risco de regressão no áudio). |
 | 8 | Poller e motor genéricos conhecem regras de jogo: TFT como padrão, `hasattr(collector, "level_changes")`, campos do lote injetados por nome. | `services/game_events.py:64`; `services/game_poller.py:46,107` | Sumarizador explícito e resultado tipado dos coletores. | Pendente (muda interfaces de LoL e TFT). |
-| 9 | No LoL e TFT, o publicador do Discord credita as moedas; em Xbox e Steam isso fica no serviço. | `bot/game_publisher.py:33`; `services/achievement_cycle.py:124` | Mover a concessão para o caso de uso, mantendo ordem e idempotência. | Pendente (mexe com moedas). |
+| 9 | No LoL e TFT, o publicador do Discord credita as moedas; em Xbox e Steam isso fica no serviço. | `bot/game_publisher.py:33`; `services/achievement_cycle.py:124` | Mover a concessão para o caso de uso, mantendo ordem e idempotência. | **Resolvido**: concessão na orquestração de serviços antes da publicação. |
 
 ## Baixo
 

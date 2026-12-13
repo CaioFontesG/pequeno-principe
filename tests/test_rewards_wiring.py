@@ -27,6 +27,7 @@ from pequeno_principe.domain.rewards import RewardClaim
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.services.achievement_cycle import AchievementCycle
+from pequeno_principe.services.game_rewards import GameRewardPublisher
 from pequeno_principe.services.lol_collectors import ChallengeCollector
 from pequeno_principe.services.rewards import RewardService
 
@@ -100,12 +101,23 @@ async def test_game_no_channel_and_retry(rewards, game):
         batch = EventBatch((), (), lol_events=(LolSpecialEvent(link, "m", "pentakill", 1),))
         presenter, amount = LolPresenter(None), 100
     channels = SimpleNamespace(get_channel=AsyncMock(return_value=None))
-    publisher = DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: None), channels, presenter, rewards
-    )
+    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: None), channels, presenter)
+    publisher = GameRewardPublisher(publisher, rewards)
     await publisher.publish(1, game, batch)
     await publisher.publish(1, game, batch)
     assert [e.amount for e in await rewards.history(1, 2)] == [amount]
+
+
+async def test_game_award_failure_does_not_publish(rewards):
+    publisher = SimpleNamespace(publish=AsyncMock())
+    rewards.repository.award = AsyncMock(side_effect=RuntimeError("db"))
+    link = GameLink(1, 2, "tft", "Name", "BR", "p")
+    match = RankedMatchEvent(
+        "tft", 1, Queue.RANKED_TFT, "m", (MatchResult(link, 1, 8, (), (), None),)
+    )
+    with pytest.RaisesGroup(RuntimeError, match="Falha ao conceder recompensas"):
+        await GameRewardPublisher(publisher, rewards).publish(1, "tft", EventBatch((), (match,)))
+    publisher.publish.assert_not_awaited()
 
 
 async def test_challenge_collector_level_change_and_title_only(rewards):
@@ -129,8 +141,8 @@ async def test_challenge_collector_level_change_and_title_only(rewards):
         SimpleNamespace(get_guild=lambda _: None),
         SimpleNamespace(get_channel=AsyncMock(return_value=None)),
         LolPresenter(None),
-        rewards,
     )
+    publisher = GameRewardPublisher(publisher, rewards)
     await publisher.publish(1, "lol", batch)
     assert [e.amount for e in await rewards.history(1, 2)] == [30]
 
@@ -153,9 +165,8 @@ async def test_game_send_failure_retry(rewards, game):
         was_delivered=AsyncMock(return_value=False),
         mark_delivered=AsyncMock(),
     )
-    publisher = DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: guild), repo, presenter, rewards
-    )
+    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: guild), repo, presenter)
+    publisher = GameRewardPublisher(publisher, rewards)
     with pytest.raises(RuntimeError):
         await publisher.publish(1, game, batch)
     repo.mark_delivered.assert_not_awaited()
@@ -191,9 +202,8 @@ async def test_game_presenter_shows_actual_cap_amount(rewards, game):
         was_delivered=AsyncMock(return_value=False),
         mark_delivered=AsyncMock(),
     )
-    await DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: guild), repo, presenter, rewards
-    ).publish(1, game, batch)
+    publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: guild), repo, presenter)
+    await GameRewardPublisher(publisher, rewards).publish(1, game, batch)
     embeds = [call.kwargs["embed"] for call in channel.send.await_args_list]
     content = "\n".join(
         (e.description or "") + "\n" + "\n".join(f.value for f in e.fields) for e in embeds

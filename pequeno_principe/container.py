@@ -77,6 +77,7 @@ from pequeno_principe.services.game_following import GameFollowingService
 from pequeno_principe.services.game_pass_digest import GamePassDigest
 from pequeno_principe.services.game_poller import GamePoller
 from pequeno_principe.services.game_profile import GameProfileService
+from pequeno_principe.services.game_rewards import GameRewardPublisher
 from pequeno_principe.services.game_stats import (
     GameChannelService,
     GameLinkService,
@@ -301,8 +302,11 @@ class Container:
                 SnapshotEventEngine("tft", queues),
                 RecordingPublisher(
                     weekly_repository,
-                    DiscordGamePublisher(
-                        bot, self.game_stats_repository, TftPresenter(self.game_names), self.rewards
+                    GameRewardPublisher(
+                        DiscordGamePublisher(
+                            bot, self.game_stats_repository, TftPresenter(self.game_names)
+                        ),
+                        self.rewards,
                     ),
                     self.clock,
                 ),
@@ -320,8 +324,11 @@ class Container:
                 SnapshotEventEngine("lol", queues, LolMatchSummarizer()),
                 RecordingPublisher(
                     weekly_repository,
-                    DiscordGamePublisher(
-                        bot, self.game_stats_repository, LolPresenter(self.game_names), self.rewards
+                    GameRewardPublisher(
+                        DiscordGamePublisher(
+                            bot, self.game_stats_repository, LolPresenter(self.game_names)
+                        ),
+                        self.rewards,
                     ),
                     self.clock,
                 ),

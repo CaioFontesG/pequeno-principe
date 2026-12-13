@@ -22,6 +22,7 @@ from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.services.game_events import LolMatchSummarizer, SnapshotEventEngine
 from pequeno_principe.services.game_poller import GamePoller
+from pequeno_principe.services.game_rewards import GameRewardPublisher
 from pequeno_principe.services.lol_collectors import ChallengeCollector
 from pequeno_principe.services.rewards import RewardService
 
@@ -102,7 +103,7 @@ async def environment(tmp_path):
 
         names = SimpleNamespace(resolve=resolve)
         presenter = TftPresenter(names) if game == "tft" else LolPresenter(names)
-        publisher = DiscordGamePublisher(bot, repo, presenter, rewards)
+        publisher = GameRewardPublisher(DiscordGamePublisher(bot, repo, presenter), rewards)
         summarizer = None if game == "tft" else LolMatchSummarizer()
         collectors = () if game == "tft" else (ChallengeCollector(source),)
         poller = GamePoller(

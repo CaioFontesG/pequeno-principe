@@ -27,6 +27,7 @@ from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.services.achievement_cycle import AchievementCycle
+from pequeno_principe.services.game_rewards import GameRewardPublisher
 from pequeno_principe.services.rewards import RewardService
 
 
@@ -115,8 +116,9 @@ async def test_game_publisher_rewards_without_channel_once(repository):
     service = RewardService(repository, Clock(), ZoneInfo("UTC"))
     channels = SimpleNamespace(get_channel=AsyncMock(return_value=None))
     publisher = DiscordGamePublisher(
-        SimpleNamespace(get_guild=lambda _: None), channels, TftPresenter(None), service
+        SimpleNamespace(get_guild=lambda _: None), channels, TftPresenter(None)
     )
+    publisher = GameRewardPublisher(publisher, service)
     link = GameLink(1, 2, "tft", "Nome", "BR", "p")
     match = RankedMatchEvent(
         "tft", 1, Queue.RANKED_TFT, "m", (MatchResult(link, 1, 8, (), (), None),)
