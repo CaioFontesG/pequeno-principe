@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from pequeno_principe.domain.deals import Deal, match_deal, renewed, title_key, top_deals
+from pequeno_principe.infra import openxbl_deals
 from pequeno_principe.infra.openxbl import OpenXblProvider
 from pequeno_principe.infra.openxbl_deals import OpenXblDeals, map_deals
 from pequeno_principe.infra.steam_store import SteamStoreDeals, map_specials
@@ -111,7 +112,8 @@ def test_domain():
     assert not renewed({1, 2, 3}, {1, 2})
 
 
-def test_xbox_mapper_variants(caplog):
+def test_xbox_mapper_variants(caplog, monkeypatch):
+    monkeypatch.setattr(openxbl_deals, "_empty_deals_warned", False)
     data = xbox_data()
     prices = data["productSummaries"][0]["specificPrices"]["purchaseable"]
     price = prices[0]
@@ -138,6 +140,23 @@ def test_xbox_mapper_variants(caplog):
     assert not caplog.records
     with pytest.raises(GameUnavailable):
         map_deals({})
+
+
+def test_xbox_empty_deals_warning_counts_and_keys(caplog, monkeypatch):
+    monkeypatch.setattr(openxbl_deals, "_empty_deals_warned", False)
+    data = xbox_data()
+    product = data["productSummaries"][0]
+    price = product["specificPrices"]["purchaseable"][0]
+    price["eligibilityInfo"] = {"type": "secret-subscriber"}
+    product["specificPrices"]["purchaseable"].append({**price, "listPrice": 5})
+
+    assert map_deals(data) == []
+    assert map_deals(data) == []
+    assert len(caplog.records) == 1
+    message = caplog.records[0].getMessage()
+    assert "produtos=1, purchaseable=2, ignorados por eligibilityInfo=2" in message
+    assert "productId" in message and "eligibilityInfo" in message
+    assert "fake1" not in message and "secret-subscriber" not in message
 
 
 def test_steam_mappers_and_search():

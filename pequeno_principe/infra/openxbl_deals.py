@@ -7,6 +7,7 @@ from pequeno_principe.infra.request_budget import Priority
 from pequeno_principe.ports.game_stats import GameUnavailable
 
 logger = logging.getLogger(__name__)
+_empty_deals_warned = False
 
 
 def _ends_at(value):
@@ -24,17 +25,26 @@ def _ends_at(value):
 
 
 def map_deals(data):
+    global _empty_deals_warned
     if not isinstance(data, dict) or not isinstance(data.get("productSummaries"), list):
         raise GameUnavailable("marketplace/deals: HTTP 200")
     products = [p for p in data["productSummaries"] if isinstance(p, dict)]
     result = {}
-    has_purchaseable = False
+    purchaseable_count = 0
+    eligibility_count = 0
+    first_price = None
     for product in products:
         prices = product.get("specificPrices")
         prices = prices.get("purchaseable") if isinstance(prices, dict) else None
         if not isinstance(prices, list) or not prices:
             continue
-        has_purchaseable = True
+        purchaseable_count += len(prices)
+        for price in prices:
+            if isinstance(price, dict):
+                if first_price is None:
+                    first_price = price
+                if price.get("eligibilityInfo"):
+                    eligibility_count += 1
         product_id, name = product.get("productId"), product.get("title")
         if not isinstance(product_id, str) or not product_id:
             continue
@@ -72,9 +82,16 @@ def map_deals(data):
                 product_id not in result or discount > result[product_id].discount
             ):
                 result[product_id] = deal
-    if products and not result and not has_purchaseable:
+    if products and not result and not _empty_deals_warned:
+        _empty_deals_warned = True
         logger.warning(
-            "marketplace/deals: produtos sem preços purchaseable; campos: %s", sorted(products[0])
+            "marketplace/deals: nenhum deal; produtos=%d, purchaseable=%d, "
+            "ignorados por eligibilityInfo=%d; chaves do produto=%s; chaves do preço=%s",
+            len(products),
+            purchaseable_count,
+            eligibility_count,
+            sorted(products[0]),
+            sorted(first_price) if first_price is not None else [],
         )
     return list(result.values())
 
