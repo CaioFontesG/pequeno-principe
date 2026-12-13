@@ -8,7 +8,7 @@ from discord.ext import commands
 
 from pequeno_principe.bot.guide_content import build_guide
 from pequeno_principe.bot.responses import embed, respond
-from pequeno_principe.domain.guide import GuideError, index_page
+from pequeno_principe.domain.guide import GuideError, group_embeds, index_page, render_guide_embed
 
 log = logging.getLogger(__name__)
 
@@ -58,22 +58,7 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
         await interaction.response.defer(ephemeral=True, thinking=True)
         pages = await self.pages(interaction.guild)
         items = [index_page(pages), *(e for page in pages for e in page.embeds)]
-        group = []
-        size = 0
-        for item in items:
-            if group and (len(group) == 10 or size + item.size > 6000):
-                await interaction.followup.send(
-                    embeds=group, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
-                )
-                group, size = [], 0
-            rendered = embed(
-                item.description, title=item.title, color=item.color, footer=item.footer
-            )
-            for field in item.fields:
-                rendered.add_field(name=field.name, value=field.value, inline=field.inline)
-            group.append(rendered)
-            size += item.size
-        if group:
+        for group in group_embeds(items, lambda item: render_guide_embed(item, embed)):
             await interaction.followup.send(
                 embeds=group, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
             )

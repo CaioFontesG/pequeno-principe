@@ -1,6 +1,7 @@
 """Pure guide layout and category selection rules."""
 
 import unicodedata
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
 
@@ -53,6 +54,28 @@ class GuidePage:
     title: str
     embeds: list[GuideEmbed] = field(default_factory=list)
     summary: str = "Conheça os comandos desta área."
+
+
+def render_guide_embed(item, embed_factory):
+    result = embed_factory(item.description, title=item.title, color=item.color, footer=item.footer)
+    for guide_field in item.fields:
+        result.add_field(name=guide_field.name, value=guide_field.value, inline=guide_field.inline)
+    return result
+
+
+def group_embeds[T](
+    items: Iterable[GuideEmbed], render: Callable[[GuideEmbed], T]
+) -> Iterator[list[T]]:
+    group: list[T] = []
+    size = 0
+    for item in items:
+        if group and (len(group) == 10 or size + item.size > 6000):
+            yield group
+            group, size = [], 0
+        group.append(render(item))
+        size += item.size
+    if group:
+        yield group
 
 
 def _chunks(text: str, limit: int) -> list[str]:
@@ -108,13 +131,7 @@ def paginate(areas: list[GuidePage]) -> list[GuidePage]:
                         last.title, last.description, last.color, (*last.fields, item), last.footer
                     )
             packed.extend(parts)
-        group: list[GuideEmbed] = []
-        for item in packed:
-            if group and (len(group) == 10 or sum(e.size for e in group) + item.size > 6000):
-                pages.append(GuidePage(area.key, area.title, group, area.summary))
-                group = []
-            group.append(item)
-        if group:
+        for group in group_embeds(packed, lambda item: item):
             pages.append(GuidePage(area.key, area.title, group, area.summary))
     return pages
 

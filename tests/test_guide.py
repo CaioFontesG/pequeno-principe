@@ -10,6 +10,7 @@ import pytest
 
 from pequeno_principe.bot.features.guide import Guide
 from pequeno_principe.bot.guide_content import ESSENTIAL, build_guide, command_text
+from pequeno_principe.bot.responses import embed
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
 from pequeno_principe.domain.guide import (
@@ -548,6 +549,90 @@ async def test_preview_is_private_and_uses_configured_timezone():
     assert "https://discord.com/channels/" not in embeds[0].description
     assert all(e.footer.text == "Atualizado em 31/12/2024" for e in embeds[1:])
     assert all(sum(len(e) for e in call.kwargs["embeds"]) <= 6000 for call in calls)
+
+
+async def test_large_guide_preview_and_publication_embeds(tmp_path):
+    areas = [
+        GuidePage(
+            str(area),
+            f"📌 Área {area}",
+            [
+                GuideEmbed(
+                    f"Título {area}-{i}",
+                    str(i) * 990,
+                    123,
+                    (GuideField("Campo", f"Valor {i}", i % 2 == 0),),
+                    "Rodapé",
+                )
+                for i in range(6)
+            ],
+        )
+        for area in range(2)
+    ]
+    pages = paginate(areas)
+    cog = Guide(None, None)
+    cog.pages = AsyncMock(return_value=pages)
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+        guild=SimpleNamespace(id=1),
+    )
+    await Guide.preview.callback(cog, interaction)
+    preview = [call.kwargs["embeds"] for call in interaction.followup.send.await_args_list]
+
+    messages = {}
+
+    async def send(**kwargs):
+        message_id = len(messages) + 1
+        messages[message_id] = kwargs["embeds"]
+        return SimpleNamespace(id=message_id)
+
+    async def fetch(message_id):
+        async def edit(**kwargs):
+            messages[message_id] = kwargs["embeds"]
+
+        return SimpleNamespace(edit=edit)
+
+    channel = SimpleNamespace(send=send, fetch_message=fetch)
+    transport = DiscordGuideTransport(SimpleNamespace(get_channel=lambda _: channel), embed)
+    transport.channel = AsyncMock(return_value=2)
+    db = Database(tmp_path / "large-guide.db")
+    await db.open()
+    try:
+        await db.migrate()
+        await GuideService(SQLiteGuideRepository(db)).publish(1, transport, pages)
+    finally:
+        await db.close()
+
+    def expected(item):
+        return {
+            "flags": 0,
+            "color": 123,
+            "type": "rich",
+            "title": item.title,
+            "description": item.description,
+            "footer": {"text": "Rodapé"},
+            "fields": [{"name": f.name, "value": f.value, "inline": f.inline} for f in item.fields],
+        }
+
+    expected_embeds = [expected(item) for area in areas for item in area.embeds]
+    assert [len(group) for group in preview] == [6, 5, 2]
+    assert [e.to_dict() for group in preview for e in group][1:] == expected_embeds
+    assert [len(group) for group in messages.values()] == [1, 5, 1, 5, 1]
+    assert [e.to_dict() for group in list(messages.values())[1:] for e in group] == expected_embeds
+    assert preview[0][0].description == (
+        "Bem-vindo ao Pequeno Príncipe!\nDescubra o que posso fazer no servidor.\n"
+        "Escolha uma área para começar:\n\n📌 Área 0 — Conheça os comandos desta área.\n"
+        "📌 Área 1 — Conheça os comandos desta área."
+    )
+    assert messages[1][0].description == preview[0][0].description.replace(
+        "📌 Área 0", "📌 [Área 0](https://discord.com/channels/1/2/2)"
+    ).replace("📌 Área 1", "📌 [Área 1](https://discord.com/channels/1/2/4)")
+    assert all(call.kwargs["ephemeral"] for call in interaction.followup.send.await_args_list)
+    assert all(
+        call.kwargs["allowed_mentions"].to_dict() == {"parse": []}
+        for call in interaction.followup.send.await_args_list
+    )
 
 
 async def test_migration_from_two_old_messages(tmp_path):
