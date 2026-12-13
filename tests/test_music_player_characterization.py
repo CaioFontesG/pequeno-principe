@@ -222,14 +222,11 @@ async def test_prefetch_is_replaced_and_errors_are_ignored():
 
 
 @pytest.mark.parametrize("kind", ["fila encerrada", "sem ouvintes", "pausa prolongada"])
-async def test_idle_event_precedes_disconnect_and_snapshot_waits_for_lock(kind):
+async def test_idle_event_precedes_disconnect_and_snapshot_is_available(kind):
     class InspectingListener(Listener):
         async def idle_expired(self, guild, reason):
             self.events.append(("idle_expired", (guild, reason)))
-            task = asyncio.create_task(player.snapshot(guild))
-            await asyncio.sleep(0)
-            assert not task.done()
-            self.snapshot_task = task
+            self.snapshot = await player.snapshot(guild)
 
     listener, output = InspectingListener(), Output()
     player = make_player(listener=listener)
@@ -247,13 +244,96 @@ async def test_idle_event_precedes_disconnect_and_snapshot_waits_for_lock(kind):
     player.idle_seconds = player.max_pause_seconds = 0
     await player._idle(1, p, kind)
     await settle()
-    assert await listener.snapshot_task is None
+    assert listener.snapshot is None
     assert [name for name, _ in listener.events if name in {"idle_expired", "disconnected"}] == [
         "idle_expired",
         "disconnected",
     ]
     assert ("idle_expired", (1, kind)) in listener.events
     assert output.disconnected
+    await player.shutdown()
+
+
+class SlowIdleListener(Listener):
+    def __init__(self):
+        super().__init__()
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def idle_expired(self, guild, reason):
+        self.events.append(("idle_expired", (guild, reason)))
+        self.started.set()
+        await self.release.wait()
+
+
+async def start_slow_idle():
+    listener = SlowIdleListener()
+    player = make_player(listener=listener)
+    await player.enqueue(1, track("a"), Output())
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    task = player._spawn(player._idle(1, p, "sem ouvintes"))
+    await asyncio.wait_for(listener.started.wait(), 1)
+    return player, listener, task
+
+
+async def test_slow_idle_listener_does_not_block_server_commands():
+    player, listener, task = await start_slow_idle()
+    await asyncio.wait_for(player.set_listeners(1, 1), 1)
+    assert await asyncio.wait_for(player.snapshot(1), 1) is None
+    assert not any(name == "disconnected" for name, _ in listener.events)
+    listener.release.set()
+    await task
+    await settle()
+    assert [name for name, _ in listener.events if name in {"idle_expired", "disconnected"}] == [
+        "idle_expired",
+        "disconnected",
+    ]
+    await player.shutdown()
+
+
+async def test_enqueue_during_idle_event_preserves_new_player():
+    player, listener, task = await start_slow_idle()
+    output = Output()
+    await asyncio.wait_for(player.enqueue(1, track("b"), output), 1)
+    listener.release.set()
+    await task
+    await settle()
+    assert (await player.snapshot(1)).current.id == "b"
+    assert not output.disconnected
+    await player.shutdown()
+
+
+async def test_shutdown_during_idle_event_finishes():
+    player, listener, task = await start_slow_idle()
+    await asyncio.wait_for(player.shutdown(), 1)
+    assert task.done()
+    assert not listener.release.is_set()
+
+
+async def test_idle_stop_failure_still_emits_events():
+    class FailingOutput(Output):
+        async def stop(self):
+            raise RuntimeError("stop failed")
+
+    listener, output = Listener(), FailingOutput()
+    player = make_player(listener=listener)
+    await player.enqueue(1, track("a"), output)
+    await player.set_listeners(1, 0)
+    p = player._players[1]
+    p.idle.cancel()
+    player.idle_seconds = 0
+    with pytest.raises(RuntimeError, match="stop failed"):
+        await player._idle(1, p, "sem ouvintes")
+    await settle()
+    assert output.disconnected
+    assert await player.snapshot(1) is None
+    assert [name for name, _ in listener.events if name in {"idle_expired", "disconnected"}] == [
+        "idle_expired",
+        "disconnected",
+    ]
     await player.shutdown()
 
 

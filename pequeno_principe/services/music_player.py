@@ -139,12 +139,20 @@ class MusicPlayerService:
         try:
             seconds = self.max_pause_seconds if kind == "pausa prolongada" else self.idle_seconds
             await asyncio.sleep(seconds)
-            async with self._lock(guild_id):
-                if self._players.get(guild_id) is p and self._idle_kind(p) == kind:
-                    p.idle = None
-                    if getattr(self.listener, "idle_expired", None):
-                        await self._event("idle_expired", guild_id, kind)
-                    await self._remove_player(guild_id, p, kind)
+            expired = False
+            try:
+                async with self._lock(guild_id):
+                    if self._players.get(guild_id) is p and self._idle_kind(p) == kind:
+                        expired = True
+                        p.idle = None
+                        await self._remove_player(guild_id, p, kind, notify=False)
+            finally:
+                if expired:
+                    try:
+                        if getattr(self.listener, "idle_expired", None):
+                            await self._event("idle_expired", guild_id, kind)
+                    finally:
+                        self._notify("disconnected", guild_id)
         except asyncio.CancelledError:
             pass
 
@@ -538,7 +546,7 @@ class MusicPlayerService:
                 self._notify("state_changed", guild_id)
             self._timer(guild_id, p)
 
-    async def _remove_player(self, guild_id, p, reason="inatividade ou falhas"):
+    async def _remove_player(self, guild_id, p, reason="inatividade ou falhas", *, notify=True):
         log.info("Desconectando player: guild=%s motivo=%s", guild_id, reason)
         self._players.pop(guild_id, None)
         self._invalidate(p)
@@ -556,7 +564,8 @@ class MusicPlayerService:
             finally:
                 for track in ([p.queue.current] if p.queue.current else []) + p.queue.upcoming:
                     await self.cache.unpin(track)
-                self._notify("disconnected", guild_id)
+                if notify:
+                    self._notify("disconnected", guild_id)
 
     async def stop(self, guild_id):
         async with self._lock(guild_id):
