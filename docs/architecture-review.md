@@ -40,12 +40,12 @@ Não é necessário reorganizar pastas.
 | 10 | Interpretação de `Retry-After` repetida nos clientes HTTP. | `infra/riot.py`; `infra/steam.py`; `infra/openxbl.py` | Helper único; políticas de tentativa continuam separadas, pois diferem. | **Resolvido**. |
 | 11 | Fluxo de vínculo por Riot ID repetido em LoL e TFT. | `bot/features/lol.py`; `bot/features/tft.py` | Função comum em `bot/game_commands.py`. | **Resolvido** (`5e15af5`). |
 | 12 | Forca e Termo aceitam palpite antes de o tabuleiro ser enviado (janela curta; a recompensa sai, mas o comando falha). | `services/word_games.py`; `bot/features/word_games.py` | Só aceitar palpite depois de publicar o tabuleiro. | **Resolvido** (`9772c3a`). |
-| 13 | Contratos de repositório mais amplos que seus consumidores. | `ports/game_stats.py:65`; `ports/achievement_repository.py:7` | Protocols por consumidor. | Pendente (interfaces muito usadas). |
-| 14 | Métodos privados usados entre módulos (`_change` da carteira, `_track` do yt-dlp). | `infra/rewards.py:49`; `infra/word_games.py:25`; `infra/music_radio.py:29` | Operações públicas explícitas. | Pendente (seguro, baixa prioridade). |
-| 15 | Mapeamento de elo e `UPSERT` de elo duplicados. | `infra/lol_mappers.py:22`; `infra/tft_mappers.py:21`; `infra/game_stats.py:150,199` | Compartilhar. | Pendente (seguro, baixa prioridade). |
-| 16 | Três caches com TTL e limite escritos à mão nos serviços. | `services/game_profile.py:36`; `services/lol_profile.py:32`; `services/lol_queries.py:24` | Um cache injetado pelo container. | Pendente (seguro, baixa prioridade). |
-| 17 | Prévia e publicação do guia repetem renderização e agrupamento. | `bot/features/guide.py:57`; `infra/guide_discord.py:267` | Compartilhar. | Pendente (seguro, baixa prioridade). |
-| 18 | Paginação e checagem de autoria repetidas nas views. | `bot/features/general.py:41`; `bot/features/music.py:20`; `bot/features/shop.py:29`; `bot/features/trivia.py:68` | Base comum de view. | Pendente (seguro, baixa prioridade). |
+| 13 | Contratos de repositório mais amplos que seus consumidores. | `ports/game_stats.py:65`; `ports/achievement_repository.py:7` | Protocols por consumidor. | **Resolvido** (4a60547): um Protocol por consumidor. |
+| 14 | Métodos privados usados entre módulos (`_change` da carteira, `_track` do yt-dlp). | `infra/rewards.py:49`; `infra/word_games.py:25`; `infra/music_radio.py:29` | Operações públicas explícitas. | **Resolvido** (bf25a44): operações públicas. O uso de `_request`/`_region` entre `RiotSource` e subclasses é membro protegido de herança e ficou como está. |
+| 15 | Mapeamento de elo e `UPSERT` de elo duplicados. | `infra/lol_mappers.py:22`; `infra/tft_mappers.py:21`; `infra/game_stats.py:150,199` | Compartilhar. | **Resolvido** (b0de644): mapeamento e gravação de elo compartilhados. |
+| 16 | Três caches com TTL e limite escritos à mão nos serviços. | `services/game_profile.py:36`; `services/lol_profile.py:32`; `services/lol_queries.py:24` | Um cache injetado pelo container. | **Resolvido** (32eeeaf): cache TTL injetado pelo container. |
+| 17 | Prévia e publicação do guia repetem renderização e agrupamento. | `bot/features/guide.py:57`; `infra/guide_discord.py:267` | Compartilhar. | **Resolvido** (b5afe2a): renderização e agrupamento compartilhados; as diferenças entre prévia e publicação foram mantidas. |
+| 18 | Paginação e checagem de autoria repetidas nas views. | `bot/features/general.py:41`; `bot/features/music.py:20`; `bot/features/shop.py:29`; `bot/features/trivia.py:68` | Base comum de view. | **Resolvido** (4d61590): base comum em `bot/views.py`; a trivia ficou de fora por aceitar vários participantes. |
 
 ## Também feito nesta branch
 
