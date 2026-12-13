@@ -69,7 +69,7 @@ class YTDLPResolver:
         except Exception as exc:
             raise MusicError("Não foi possível buscar esta música. Tente novamente.") from exc
 
-    def _track(self, entry, requester):
+    def track_from_entry(self, entry, requester):
         if (
             not entry
             or entry.get("is_live")
@@ -124,7 +124,7 @@ class YTDLPResolver:
         tracks = []
         for entry in (info or {}).get("entries", []):
             try:
-                tracks.append(self._track(entry, 0))
+                tracks.append(self.track_from_entry(entry, 0))
             except MusicError:
                 continue
         return tracks
@@ -149,7 +149,7 @@ class YTDLPResolver:
         tracks = ResolvedTracks()
         for entry in list(entries)[: self.playlist_limit]:
             try:
-                tracks.append(self._track(entry, requester_id))
+                tracks.append(self.track_from_entry(entry, requester_id))
             except MusicError:
                 if kind != LinkKind.PLAYLIST:
                     raise
@@ -171,7 +171,7 @@ class YTDLPResolver:
             track.url,
             {"format": "bestaudio[acodec=opus][ext=webm]/bestaudio/best", "noplaylist": True},
         )
-        self._track(info, track.requester_id)
+        self.track_from_entry(info, track.requester_id)
         url = info.get("url")
         if not url or not url.startswith(("https://", "http://")):
             raise MusicError("Não foi possível obter o áudio da faixa.")

@@ -26,7 +26,9 @@ class YouTubeMixRecommender:
                 ie_key="Youtube", webpage_url=f"https://www.youtube.com/watch?v={item['id']}"
             )
             try:
-                tracks.append(replace(self.resolver._track(item, 0), radio_seed_title=seed.title))
+                tracks.append(
+                    replace(self.resolver.track_from_entry(item, 0), radio_seed_title=seed.title)
+                )
             except MusicError:
                 continue
         return tracks

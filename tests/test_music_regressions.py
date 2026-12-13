@@ -54,7 +54,7 @@ async def test_flat_metadata_and_partial_playlist():
     resolver = YTDLPResolver(factory=FakeYDL)
     found = await resolver.search("title")
     playlist = await resolver.resolve("https://www.youtube.com/playlist" + "?list=abc", 42)
-    direct = resolver._track({**flat, "ie_key": None, "extractor_key": "Youtube"}, 42)
+    direct = resolver.track_from_entry({**flat, "ie_key": None, "extractor_key": "Youtube"}, 42)
     assert len(playlist) == 1 and playlist.skipped == 3
     assert track_key(found[0]) == track_key(playlist[0]) == track_key(direct)
     assert (found[0].artist, found[0].thumbnail, found[0].duration) == (

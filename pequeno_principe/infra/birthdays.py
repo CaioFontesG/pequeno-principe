@@ -50,7 +50,7 @@ class SQLiteBirthdays:
             )
             if not cursor.rowcount:
                 return False
-            await SQLiteWalletRepository._change(
+            await SQLiteWalletRepository.apply_balance_change(
                 db, birthday.guild_id, birthday.user_id, amount, "presente de aniversário"
             )
             return True

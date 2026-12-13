@@ -22,5 +22,5 @@ class SQLiteWordRewards:
                 "day=excluded.day, count=excluded.count",
                 (guild_id, user_id, kind, day, count),
             )
-            await SQLiteWalletRepository._change(db, guild_id, user_id, 10, kind)
+            await SQLiteWalletRepository.apply_balance_change(db, guild_id, user_id, 10, kind)
             return True

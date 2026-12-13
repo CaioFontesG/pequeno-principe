@@ -54,5 +54,7 @@ class SQLiteFunExtra:
                 "count=excluded.count, last_at=excluded.last_at",
                 (guild_id, user_id, day, count, now),
             )
-            await SQLiteWalletRepository._change(db, guild_id, user_id, 10, "quemdisse")
+            await SQLiteWalletRepository.apply_balance_change(
+                db, guild_id, user_id, 10, "quemdisse"
+            )
             return True

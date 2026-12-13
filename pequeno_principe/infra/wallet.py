@@ -18,7 +18,9 @@ class SQLiteWalletRepository:
             return row[0] if row else 0
 
     @staticmethod
-    async def _change(db, guild_id: int, user_id: int, amount: int, reason: str) -> None:
+    async def apply_balance_change(
+        db, guild_id: int, user_id: int, amount: int, reason: str
+    ) -> None:
         await db.execute(
             "INSERT OR IGNORE INTO wallets (guild_id, user_id) VALUES (?, ?)",
             (guild_id, user_id),
@@ -40,18 +42,18 @@ class SQLiteWalletRepository:
 
     async def credit(self, guild_id: int, user_id: int, amount: int, reason: str) -> None:
         async with self.database.transaction() as db:
-            await self._change(db, guild_id, user_id, amount, reason)
+            await self.apply_balance_change(db, guild_id, user_id, amount, reason)
 
     async def debit(self, guild_id: int, user_id: int, amount: int, reason: str) -> None:
         async with self.database.transaction() as db:
-            await self._change(db, guild_id, user_id, -amount, reason)
+            await self.apply_balance_change(db, guild_id, user_id, -amount, reason)
 
     async def transfer(
         self, guild_id: int, sender: int, recipient: int, amount: int, reason: str
     ) -> None:
         async with self.database.transaction() as db:
-            await self._change(db, guild_id, sender, -amount, reason)
-            await self._change(db, guild_id, recipient, amount, reason)
+            await self.apply_balance_change(db, guild_id, sender, -amount, reason)
+            await self.apply_balance_change(db, guild_id, recipient, amount, reason)
 
     async def reserve(
         self, guild_id: int, escrow_id: str, user_id: int, amount: int, reason: str
@@ -61,7 +63,7 @@ class SQLiteWalletRepository:
 
     @classmethod
     async def reserve_in(cls, db, guild_id, escrow_id, user_id, amount, reason):
-        await cls._change(db, guild_id, user_id, -amount, reason)
+        await cls.apply_balance_change(db, guild_id, user_id, -amount, reason)
         await db.execute(
             "INSERT INTO wallet_escrows VALUES (?, ?, ?, ?) "
             "ON CONFLICT (guild_id, escrow_id, user_id) DO UPDATE SET amount = amount + ? "
@@ -89,7 +91,7 @@ class SQLiteWalletRepository:
             raise ValueError("A liquidação deve distribuir toda a reserva.")
         for user_id, amount in payouts.items():
             if amount:
-                await cls._change(db, guild_id, user_id, amount, reason)
+                await cls.apply_balance_change(db, guild_id, user_id, amount, reason)
         await db.execute(
             "DELETE FROM wallet_escrows WHERE guild_id = ? AND escrow_id = ?",
             (guild_id, escrow_id),

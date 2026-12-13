@@ -46,7 +46,7 @@ class SQLiteRewardRepository:
                 ),
             )
             if granted:
-                await SQLiteWalletRepository._change(
+                await SQLiteWalletRepository.apply_balance_change(
                     db, claim.guild_id, claim.user_id, granted, claim.reason
                 )
             return granted

@@ -44,7 +44,7 @@ class SQLiteEconomyRepository:
                     (xp, guild, user),
                 )
                 if coins:
-                    await SQLiteWalletRepository._change(
+                    await SQLiteWalletRepository.apply_balance_change(
                         db, guild, user, coins, "Recompensa de atividade"
                     )
                 if level(old_xp + xp) > level(old_xp):
@@ -74,7 +74,9 @@ class SQLiteEconomyRepository:
                 "UPDATE economy_users SET last_daily=?, streak=? WHERE guild_id=? AND user_id=?",
                 (day, streak, guild_id, user_id),
             )
-            await SQLiteWalletRepository._change(db, guild_id, user_id, amount, "Recompensa diária")
+            await SQLiteWalletRepository.apply_balance_change(
+                db, guild_id, user_id, amount, "Recompensa diária"
+            )
             return True, streak, amount
 
     async def profile(self, guild_id, user_id):

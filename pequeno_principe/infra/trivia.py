@@ -67,5 +67,5 @@ class SQLiteTrivia:
                 "day=excluded.day, count=excluded.count",
                 (guild_id, user_id, day, count),
             )
-            await SQLiteWalletRepository._change(db, guild_id, user_id, 10, "trivia")
+            await SQLiteWalletRepository.apply_balance_change(db, guild_id, user_id, 10, "trivia")
             return True

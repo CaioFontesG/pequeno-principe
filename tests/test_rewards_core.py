@@ -217,14 +217,14 @@ async def test_cap_idempotency_turnover_and_history(repository):
 
 
 async def test_atomic_rollback_and_service_continues(repository, monkeypatch):
-    original = SQLiteWalletRepository._change
+    original = SQLiteWalletRepository.apply_balance_change
 
     async def fail_for_one(db, guild_id, user_id, amount, reason):
         await original(db, guild_id, user_id, amount, reason)
         if user_id == 2:
             raise RuntimeError("failure")
 
-    monkeypatch.setattr(SQLiteWalletRepository, "_change", fail_for_one)
+    monkeypatch.setattr(SQLiteWalletRepository, "apply_balance_change", fail_for_one)
     service = RewardService(repository, Clock(), ZoneInfo("UTC"))
     bad = RewardClaim(1, 2, "xbox", "a", 50, "teste")
     good = RewardClaim(1, 3, "xbox", "b", 50, "teste")
@@ -232,5 +232,5 @@ async def test_atomic_rollback_and_service_continues(repository, monkeypatch):
         await service.award([bad, good])
     assert await SQLiteWalletRepository(repository.database).balance(1, 2) == 0
     assert await SQLiteWalletRepository(repository.database).balance(1, 3) == 50
-    monkeypatch.setattr(SQLiteWalletRepository, "_change", original)
+    monkeypatch.setattr(SQLiteWalletRepository, "apply_balance_change", original)
     assert (await service.award([bad, good])) == {("xbox", 2, "a"): 50, ("xbox", 3, "b"): 50}
