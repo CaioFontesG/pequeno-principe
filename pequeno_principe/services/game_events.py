@@ -23,6 +23,22 @@ from pequeno_principe.warning_limiter import WarningLimiter
 logger = logging.getLogger(__name__)
 
 
+def attributable_points(snapshot, match, participant, candidate):
+    if sum(m.queue == match.queue for m in snapshot.new_matches) != 1:
+        return False
+    if isinstance(participant, LolParticipant):
+        won = participant.win
+    elif isinstance(participant, Participant) and participant.placement in range(1, 9):
+        won = participant.placement <= 4
+    else:
+        return False
+    return (
+        (candidate > 0 and won)
+        or (candidate < 0 and not won)
+        or (candidate == 0 and snapshot.rank_read_after_history)
+    )
+
+
 class TftMatchSummarizer:
     def summarize(self, link, participant, delta):
         if not isinstance(participant, Participant) or participant.placement is None:
@@ -215,15 +231,7 @@ class SnapshotEventEngine:
                     and before.division == after.division
                 ):
                     candidate = after.points - before.points
-                    if self.game != "lol" or (
-                        sum(m.queue == match.queue for m in snapshot.new_matches) == 1
-                        and isinstance(participant, LolParticipant)
-                        and (
-                            (candidate > 0 and participant.win)
-                            or (candidate < 0 and not participant.win)
-                            or (candidate == 0 and snapshot.rank_read_after_history)
-                        )
-                    ):
+                    if attributable_points(snapshot, match, participant, candidate):
                         delta = candidate
                 result = self.summarizer.summarize(snapshot.link, participant, delta)
                 if result is None:
@@ -240,6 +248,7 @@ class SnapshotEventEngine:
                 match_details[(guild, queue, match_id)].queue_id,
                 match_details[(guild, queue, match_id)].game_mode,
                 match_details[(guild, queue, match_id)].ended_at_ms,
+                match_details[(guild, queue, match_id)].duration,
             )
             for (guild, queue, match_id), results in grouped.items()
         )

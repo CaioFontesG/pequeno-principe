@@ -1,8 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import discord
-
 from pequeno_principe.bot.features.config import Config
 from pequeno_principe.bot.features.lol import LoL
 from pequeno_principe.bot.features.tft import TFT
@@ -38,20 +36,22 @@ async def test_publisher_groups_and_deduplicates_with_limits():
     publisher = DiscordGamePublisher(
         SimpleNamespace(get_guild=lambda _: guild), repo, TftPresenter(None)
     )
-    link = GameLink(1, 2, "tft", "Jogador", "BR", "puuid")
-    result = MatchResult(link, 2, 8, (), (), None)
-    matches = tuple(
-        RankedMatchEvent("tft", 1, Queue.RANKED_TFT, str(i), (result,)) for i in range(45)
+    results = tuple(
+        MatchResult(GameLink(1, i, "tft", "Jogador", "BR", str(i)), 2, 8, (), (), None)
+        for i in range(12)
     )
-    batch = EventBatch((), matches)
+    match = RankedMatchEvent("tft", 1, Queue.RANKED_TFT, "m", results)
+    batch = EventBatch((), (match,))
     await publisher.publish(1, "tft", batch)
     await publisher.publish(1, "tft", batch)
-    assert channel.send.await_count == 3
-    assert len(repo.deliveries) == 45
+    assert channel.send.await_count == 2
+    assert repo.deliveries == {(1, "tft", "match:m")}
     for call in channel.send.await_args_list:
-        message = call.kwargs["embed"]
-        assert len(message) <= 6000 and len(message.fields) <= 25
-        assert call.kwargs["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
+        embeds = call.kwargs["embeds"]
+        assert len(embeds) <= 10
+        assert sum(len(message) for message in embeds) <= 6000
+        assert all(len(message.fields) <= 25 for message in embeds)
+        assert call.kwargs["allowed_mentions"].to_dict() == {"parse": [], "users": []}
 
 
 async def test_missing_channel_does_not_record_delivery():

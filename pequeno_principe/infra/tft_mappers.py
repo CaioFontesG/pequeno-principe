@@ -45,4 +45,10 @@ def map_match(data: dict, match_id: str) -> Match:
         (data.get("metadata") or {}).get("match_id", match_id),
         tuple(participants),
         RANKED_QUEUES.get(info.get("queue_id")),
+        ended_at_ms=info.get("game_datetime") if type(info.get("game_datetime")) is int else None,
+        duration=(
+            int(info["game_length"])
+            if type(info.get("game_length")) in (int, float) and 0 < info["game_length"] < 86400
+            else None
+        ),
     )

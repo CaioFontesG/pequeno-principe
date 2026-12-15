@@ -152,6 +152,7 @@ class Match:
     queue_id: int | None = None
     game_mode: str | None = None
     ended_at_ms: int | None = None
+    duration: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

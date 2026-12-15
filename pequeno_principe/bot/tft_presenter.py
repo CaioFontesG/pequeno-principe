@@ -1,10 +1,48 @@
+from contextlib import suppress
+from datetime import UTC, datetime
+
 import discord
 
+from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.tft_rarity import TftTierPolicy
+
+
+def match_card(match, result, traits):
+    labels = {
+        Queue.RANKED_TFT: "Ranqueada",
+        Queue.RANKED_TFT_DOUBLE_UP: "Duplas",
+        Queue.RANKED_TFT_TURBO: "Hiperrenovação",
+    }
+    description = labels.get(match.queue, "Partida")
+    if result.placement <= 4:
+        description += " · Top 4"
+    if match.duration:
+        description += f" · {match.duration // 60}:{match.duration % 60:02d}"
+    fields = []
+    if result.level is not None:
+        fields.append(card_theme.short_field("Nível", str(result.level)))
+    if result.points_change is not None:
+        fields.append(card_theme.short_field("PdL", f"{result.points_change:+}"))
+    if traits:
+        fields.append(("Principais traços", card_theme.truncate(" · ".join(traits), 1024), False))
+    timestamp = None
+    if match.ended_at_ms is not None:
+        with suppress(ValueError, OverflowError, OSError):
+            timestamp = datetime.fromtimestamp(match.ended_at_ms / 1000, UTC)
+    return Card(
+        f"{result.placement}º lugar · TFT",
+        description,
+        color=card_theme.TOP_FOUR if result.placement <= 4 else card_theme.NEUTRAL,
+        fields=tuple(fields),
+        footer=card_theme.standard_footer("TFT"),
+        author=CardAuthor(result.link.name[:256] or "Jogador"),
+        timestamp=timestamp,
+    )
 
 
 class TftPresenter:
@@ -89,13 +127,24 @@ class TftPresenter:
                 cards=(self.card(event, title, description),),
             )
         for match in batch.matches:
-            lines = [self.result_line(result) for result in match.results]
+            cards = []
+            for result in match.results:
+                traits = []
+                for trait in result.traits[:5]:
+                    with suppress(Exception):
+                        name = await self.names.resolve("trait", trait.name)
+                        if name:
+                            name = card_theme.truncate(discord.utils.escape_markdown(name), 100)
+                            if name:
+                                traits.append(f"{trait.units} {name}")
+                cards.append(match_card(match, result, traits))
             yield Publication(
                 self.channel_key,
                 (match_delivery_key(match),),
                 self.match_name(match),
-                "\n".join(lines),
-                True,
+                "",
+                cards=tuple(cards),
+                card_users=tuple(result.link.user_id for result in match.results),
             )
 
     def match_name(self, match):
@@ -112,8 +161,17 @@ class TftPresenter:
         )
 
     async def winner(self, result, amount=0):
-        traits = [await self.names.resolve("trait", t.name) for t in result.traits[:5]]
-        units = [await self.names.resolve("unit", u.name) for u in result.three_star_units[:10]]
+        async def resolve(kind, items):
+            names = []
+            for item in items:
+                with suppress(Exception):
+                    name = await self.names.resolve(kind, item.name)
+                    if name:
+                        names.append(name)
+            return names
+
+        traits = await resolve("trait", result.traits[:5])
+        units = await resolve("unit", result.three_star_units[:10])
         return (
             f"**{discord.utils.escape_markdown(result.link.name)[:100]}** · "
             f"nível {result.level or '?'}{f' · +{amount} 🪙' if amount else ''}\n"
