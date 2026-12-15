@@ -8,6 +8,8 @@ from pathlib import Path
 
 import aiohttp
 
+from pequeno_principe.warning_limiter import WarningLimiter
+
 logger = logging.getLogger(__name__)
 
 
@@ -27,7 +29,7 @@ class CommunityDragonNames:
         self._champion_names = None
         self._champion_expires = 0.0
         self._champion_lock = asyncio.Semaphore(1)
-        self._last_catalog_warning = float("-inf")
+        self._catalog_warning = WarningLimiter(logger)
 
     @staticmethod
     def _parse(data, limit):
@@ -108,10 +110,7 @@ class CommunityDragonNames:
                 data = await self._download()
             except aiohttp.ClientError, TimeoutError, ValueError:
                 data = {}
-                now = time.monotonic()
-                if now - self._last_catalog_warning >= 3600:
-                    logger.warning("Catálogo de unidades do TFT indisponível")
-                    self._last_catalog_warning = now
+                self._catalog_warning.warn("Catálogo de unidades do TFT indisponível")
             else:
                 with suppress(OSError):
                     await asyncio.to_thread(self._write, data)

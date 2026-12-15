@@ -402,7 +402,7 @@ class Container:
                 self.tft_source,
                 self.tft_source,
                 self.game_stats_repository,
-                SnapshotEventEngine("tft", queues, TftMatchSummarizer()),
+                SnapshotEventEngine("tft", queues, TftMatchSummarizer(self.game_names)),
                 RecordingPublisher(
                     weekly_repository,
                     GameRewardPublisher(
@@ -413,7 +413,6 @@ class Container:
                     ),
                     self.clock,
                 ),
-                tft_catalog=self.game_names,
             )
         else:
             self.game_poller = None

@@ -115,7 +115,7 @@ async def test_catalog_failure_does_not_stop_cycle(setup, caplog):
         return Match(match_id, (Participant("a", 1, 8, units=(Unit("x", 3),)),), Q)
 
     source.match = match
-    poller.tft_catalog = BrokenCatalog()
+    poller.engine.summarizer.catalog = BrokenCatalog()
     source.ids["a"] = ["new"]
     await poller.cycle()
     assert await repo.was_match_processed(link, "new")

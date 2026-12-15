@@ -2,6 +2,7 @@ from typing import Protocol
 
 from pequeno_principe.domain.game_events import (
     CollectorResult,
+    EventBatch,
     LolSpecialEvent,
     SnapshotDiff,
     SnapshotUpdate,
@@ -21,3 +22,7 @@ class MatchSummarizer(Protocol):
     def special_events(
         self, snapshot: SnapshotDiff, queues: frozenset[Queue]
     ) -> tuple[tuple[LolSpecialEvent, ...], SnapshotUpdate | None]: ...
+
+    async def enrich(
+        self, batch: EventBatch, diffs: tuple[SnapshotDiff, ...], queues: frozenset[Queue]
+    ) -> EventBatch: ...

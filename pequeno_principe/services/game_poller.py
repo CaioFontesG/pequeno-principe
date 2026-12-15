@@ -11,7 +11,6 @@ from pequeno_principe.ports.game_stats import (
     GameRateLimited,
     GameUnauthorized,
 )
-from pequeno_principe.services.game_events import tft_three_star_events
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +29,6 @@ class GamePoller:
         collectors: tuple[GameCollector, ...] = (),
         sleep=asyncio.sleep,
         jitter=random.uniform,
-        tft_catalog=None,
     ):
         self.game = game
         self.queues = tuple(queues)
@@ -42,7 +40,6 @@ class GamePoller:
         self.collectors = tuple(collectors)
         self.sleep = sleep
         self.jitter = jitter
-        self.tft_catalog = tft_catalog
 
     async def cycle(self):
         guilds = defaultdict(list)
@@ -118,13 +115,7 @@ class GamePoller:
                 continue
             try:
                 batch = self.engine.diff(tuple(diffs))
-                if self.game == "tft" and self.tft_catalog is not None:
-                    batch = replace(
-                        batch,
-                        tft_events=await tft_three_star_events(
-                            diffs, frozenset(self.queues), self.tft_catalog
-                        ),
-                    )
+                batch = await self.engine.enrich(batch, tuple(diffs))
                 batch = replace(
                     batch,
                     achievements=tuple(
