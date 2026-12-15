@@ -1,11 +1,14 @@
 import asyncio
 import json
+import logging
 import re
 import time
 from contextlib import suppress
 from pathlib import Path
 
 import aiohttp
+
+logger = logging.getLogger(__name__)
 
 
 class CommunityDragonNames:
@@ -24,6 +27,7 @@ class CommunityDragonNames:
         self._champion_names = None
         self._champion_expires = 0.0
         self._champion_lock = asyncio.Semaphore(1)
+        self._last_catalog_warning = float("-inf")
 
     @staticmethod
     def _parse(data, limit):
@@ -55,7 +59,7 @@ class CommunityDragonNames:
     async def _download(self, url=None):
         async def fetch(session):
             async with session.get(
-                url or self.URL, timeout=aiohttp.ClientTimeout(total=10)
+                url or self.URL, timeout=aiohttp.ClientTimeout(total=5)
             ) as response:
                 response.raise_for_status()
                 return await response.json()
@@ -92,6 +96,9 @@ class CommunityDragonNames:
             await self._load_tft()
             return self._costs.get(unit_api_name.casefold())
 
+    async def cost_for(self, api_name: str) -> int | None:
+        return await self.cost(api_name)
+
     async def _load_tft(self):
         if self._names is not None and time.monotonic() < self._expires:
             return
@@ -101,6 +108,10 @@ class CommunityDragonNames:
                 data = await self._download()
             except aiohttp.ClientError, TimeoutError, ValueError:
                 data = {}
+                now = time.monotonic()
+                if now - self._last_catalog_warning >= 3600:
+                    logger.warning("Catálogo de unidades do TFT indisponível")
+                    self._last_catalog_warning = now
             else:
                 with suppress(OSError):
                     await asyncio.to_thread(self._write, data)
