@@ -84,11 +84,14 @@ class DataDragonAssets:
         raise ValueError("Catálogo indisponível")
 
     async def resolve(self, key: AssetKey) -> str | None:
+        return await self.resolve_with_timeout(key, self.timeout)
+
+    async def resolve_with_timeout(self, key: AssetKey, budget: float) -> str | None:
         if key.kind != "lol_champion" or not isinstance(key.id, str) or not key.id:
             return None
         identifier = key.id.casefold()
         try:
-            async with asyncio.timeout(self.timeout):
+            async with asyncio.timeout(min(self.timeout, max(0, budget))):
                 async with self._lock:
                     now = time.monotonic()
                     missing_expired = (

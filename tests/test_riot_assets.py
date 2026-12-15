@@ -1,11 +1,13 @@
 import asyncio
 import json
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
 
 from pequeno_principe.domain.game_assets import AssetKey
 from pequeno_principe.infra.riot_assets import DataDragonAssets
+from pequeno_principe.services.lol_assets import champion_images
 
 
 def payload():
@@ -113,6 +115,17 @@ async def test_timeout_and_negative_cache():
     assert await assets.resolve(key("145")) is None
     assert await assets.resolve(key("62")) is None
     assert len(session.calls) == 1
+
+
+async def test_batch_timeout_keeps_stale_catalog_and_negative_cache():
+    session = Session()
+    assets = DataDragonAssets(session=session, ttl=0, timeout=2)
+    old = await assets.resolve(key("145"))
+    session.version = "slow"
+    match = SimpleNamespace(results=[SimpleNamespace(participant=SimpleNamespace(champion="145"))])
+    assert await champion_images((match,), assets, budget=0.01) == {"145": old}
+    assert await champion_images((match,), assets, budget=0.01) == {"145": old}
+    assert len(session.calls) == 3
 
 
 async def test_unknown_is_cached_and_unsupported_kind_does_not_fetch():

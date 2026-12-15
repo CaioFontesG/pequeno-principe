@@ -15,18 +15,26 @@ async def champion_images(
     }
     images: dict[str, str] = {}
     semaphore = asyncio.Semaphore(10)
+    deadline = asyncio.get_running_loop().time() + budget
 
     async def resolve(identifier: str) -> None:
         try:
             async with semaphore:
-                url = await assets.resolve(AssetKey("lol_champion", identifier))
+                key = AssetKey("lol_champion", identifier)
+                resolver = getattr(assets, "resolve_with_timeout", None)
+                url = (
+                    await resolver(key, max(0, deadline - asyncio.get_running_loop().time()))
+                    if resolver is not None
+                    else await assets.resolve(key)
+                )
             if url:
                 images[identifier] = url
         except Exception:
             pass
 
     try:
-        async with asyncio.timeout(budget):
+        # Give adapters time to handle their own deadline and return stale data.
+        async with asyncio.timeout(budget + 0.1):
             await asyncio.gather(*(resolve(identifier) for identifier in identifiers))
     except TimeoutError:
         pass
