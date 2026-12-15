@@ -44,7 +44,7 @@ def test_achievement_rules():
                 title_name="Jogo",
                 rarity_percentage=rarity,
             )
-            for i, rarity in enumerate((20, 2, 0.5))
+            for i, rarity in enumerate((20.01, 20, 2, 0.5))
         ]
         events += [
             AchievementEvent(kind, player, kind.value, now, title_name="Jogo")

@@ -2,18 +2,25 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
+LEGENDARY_RARITY_THRESHOLD = 1
+RARE_RARITY_THRESHOLD = 5
+UNCOMMON_RARITY_THRESHOLD = 20
+
 
 class Rarity(StrEnum):
     COMMON = "common"
+    UNCOMMON = "uncommon"
     RARE = "rare"
     LEGENDARY = "legendary"
 
 
 def classify_rarity(percentage: float | None) -> Rarity:
-    if percentage is not None and percentage < 1:
+    if percentage is not None and percentage < LEGENDARY_RARITY_THRESHOLD:
         return Rarity.LEGENDARY
-    if percentage is not None and percentage < 5:
+    if percentage is not None and percentage < RARE_RARITY_THRESHOLD:
         return Rarity.RARE
+    if percentage is not None and percentage <= UNCOMMON_RARITY_THRESHOLD:
+        return Rarity.UNCOMMON
     return Rarity.COMMON
 
 

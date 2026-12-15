@@ -8,6 +8,7 @@ from pequeno_principe.domain.game_stats import Rank, RatedRank
 DAILY_CAP = 300
 RULES = {
     "common": 0,
+    "uncommon": 0,
     "rare": 20,
     "legendary": 50,
     "completion": 200,

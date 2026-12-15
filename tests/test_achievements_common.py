@@ -51,11 +51,13 @@ async def test_provider_contracts():
 
 
 def test_rarity_milestones_and_completion():
-    assert [classify_rarity(x) for x in (None, 0.99, 1, 4.99, 5)] == [
+    assert [classify_rarity(x) for x in (None, 0.99, 1, 4.99, 5, 20, 20.01)] == [
         Rarity.COMMON,
         Rarity.LEGENDARY,
         Rarity.RARE,
         Rarity.RARE,
+        Rarity.UNCOMMON,
+        Rarity.UNCOMMON,
         Rarity.COMMON,
     ]
     assert crossed_milestones(None, 100_000) == ()

@@ -2,7 +2,12 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from pequeno_principe.domain.achievements import AchievementEvent, AchievementKind, LinkedPlayer
+from pequeno_principe.domain.achievements import (
+    AchievementEvent,
+    AchievementKind,
+    LinkedPlayer,
+    Rarity,
+)
 from pequeno_principe.domain.game_events import EventBatch, LolMatchResult, RankedMatchEvent
 from pequeno_principe.domain.game_stats import GameLink, LolParticipant, Queue
 from pequeno_principe.domain.weekly_summary import WeeklyAchievement
@@ -70,6 +75,44 @@ async def test_recorded_achievement_appears_in_summary(tmp_path):
     assert publisher.lines[0][0] == 1
     assert "Rara" in publisher.lines[0][1][0][1]
     await db.close()
+
+
+async def test_uncommon_and_legacy_events_in_weekly_summary(tmp_path):
+    db = Database(tmp_path / "uncommon.sqlite")
+    await db.open()
+    try:
+        await db.migrate()
+        now = datetime(2026, 1, 4, tzinfo=UTC)
+        player = LinkedPlayer(1, 2, "steam", "player", "Nome", now)
+        repo = SQLiteAchievements(db)
+        await repo.save_link(player)
+        for key, percentage in (("new", 20), ("old", 5)):
+            event = AchievementEvent(
+                AchievementKind.ACHIEVEMENT,
+                player,
+                key,
+                now,
+                title_name="Jogo",
+                name=key,
+                rarity_percentage=percentage,
+            )
+            assert await repo.insert_event(event)
+        async with db.connection() as conn:
+            async with conn.execute(
+                "SELECT rarity FROM achievement_events WHERE key='new'"
+            ) as cursor:
+                assert (await cursor.fetchone())[0] == "uncommon"
+            await conn.execute("UPDATE achievement_events SET rarity='common' WHERE key='old'")
+        assert [event.rarity for event in await repo.pending("steam")] == [
+            Rarity.UNCOMMON,
+            Rarity.UNCOMMON,
+        ]
+        weekly = await SQLiteWeeklyRepository(db).achievements(
+            1, now - timedelta(days=1), now + timedelta(days=1)
+        )
+        assert "old" in summarize([], weekly)[0][1]
+    finally:
+        await db.close()
 
 
 @pytest.mark.asyncio
