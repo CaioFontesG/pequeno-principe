@@ -2,9 +2,14 @@ import hashlib
 
 import discord
 
+from pequeno_principe.bot.achievement_cards import STYLES
 from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.domain.achievements import Rarity
+from pequeno_principe.domain.cards import Card
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.lol_queues import queue_name
+from pequeno_principe.domain.lol_rarity import LolTierPolicy
+from pequeno_principe.ports.tier_policy import TierPolicy
 
 
 def safe(value):
@@ -15,8 +20,22 @@ class LolPresenter:
     channel_key = "lol"
     matches_title = "⚔️ Partidas de LoL"
 
-    def __init__(self, names):
+    def __init__(self, names, policy: TierPolicy | None = None):
         self.names = names
+        self.policy = policy if policy is not None else LolTierPolicy()
+
+    def card(self, event, user_id, title, description):
+        rarity = self.policy.rarity(event)
+        style = STYLES[rarity]
+        legendary = rarity == Rarity.LEGENDARY
+        return Card(
+            title[:256],
+            description[:4096],
+            color=style.color,
+            standalone=style.standalone,
+            content=f"<@{user_id}> conquistou um destaque lendário!" if legendary else None,
+            mention_user_ids=(user_id,) if legendary else (),
+        )
 
     async def publications(self, batch, coins=None):
         coins = coins or {}
@@ -40,6 +59,15 @@ class LolPresenter:
                 title,
                 f"**{safe(promotion.link.name)}** chegou a "
                 f"**{rank.tier.value} {division}**!{reward}",
+                cards=(
+                    self.card(
+                        promotion,
+                        promotion.link.user_id,
+                        title,
+                        f"**{safe(promotion.link.name)}** chegou a "
+                        f"**{rank.tier.value} {division}**!{reward}",
+                    ),
+                ),
             )
         for event in batch.lol_events:
             key = f"lol-event:{event.link.user_id}:{event.match_id}:{event.kind}"
@@ -59,6 +87,16 @@ class LolPresenter:
                     f"**{name}** conseguiu {event.value} {label.lower()} "
                     f"em {safe(queue_name(event.queue_id, event.game_mode))} "
                     f"· partida {safe(event.match_id)}!{reward}",
+                    cards=(
+                        self.card(
+                            event,
+                            event.link.user_id,
+                            f"🏆 {label} no {safe(queue_name(event.queue_id, event.game_mode))}!",
+                            f"**{name}** conseguiu {event.value} {label.lower()} "
+                            f"em {safe(queue_name(event.queue_id, event.game_mode))} "
+                            f"· partida {safe(event.match_id)}!{reward}",
+                        ),
+                    ),
                 )
             elif event.kind == "zero_kills":
                 yield Publication(
@@ -96,6 +134,15 @@ class LolPresenter:
                     (key,),
                     "🏅 Desafios conquistados",
                     f"**{safe(link.name)}**\n" + "\n".join(lines),
+                    cards=tuple(
+                        self.card(
+                            a,
+                            link.user_id,
+                            "🏅 Desafio conquistado",
+                            f"**{safe(link.name)}**\n{line}",
+                        )
+                        for a, line in zip(chunk, lines, strict=True)
+                    ),
                 )
         for link, masteries in batch.masteries:
             for mastery in masteries:

@@ -222,7 +222,11 @@ async def test_game_presenter_shows_actual_cap_amount(rewards, game):
     )
     publisher = DiscordGamePublisher(SimpleNamespace(get_guild=lambda _: guild), repo, presenter)
     await GameRewardPublisher(publisher, rewards).publish(1, game, batch)
-    embeds = [call.kwargs["embed"] for call in channel.send.await_args_list]
+    embeds = [
+        item
+        for call in channel.send.await_args_list
+        for item in (call.kwargs.get("embeds") or [call.kwargs["embed"]])
+    ]
     content = "\n".join(
         (e.description or "") + "\n" + "\n".join(f.value for f in e.fields) for e in embeds
     )

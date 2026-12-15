@@ -2,7 +2,9 @@ from dataclasses import dataclass
 
 import discord
 
+from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.services.batch_publisher import BatchPublisher
 
 
 @dataclass(frozen=True)
@@ -12,11 +14,13 @@ class Publication:
     title: str
     value: str
     grouped: bool = False
+    cards: tuple = ()
 
 
 class DiscordGamePublisher:
     def __init__(self, bot, repository, presenter):
         self.bot, self.store, self.presenter = bot, repository, presenter
+        self.batches = BatchPublisher(DiscordMessageSink(bot, repository))
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
@@ -32,6 +36,34 @@ class DiscordGamePublisher:
         channels = {}
         fields, keys = [], []
         group_channel = None
+        pending_cards = []
+
+        async def flush_cards():
+            if not pending_cards:
+                return
+
+            class CardPresenter:
+                def card(self, item):
+                    return item[0]
+
+                def header(self, batch, index):
+                    return "🏅 Destaques de LoL" + (" · continuação" if index else "")
+
+            counts = {}
+            for _, identity, _delivery_keys in pending_cards:
+                counts[identity] = counts.get(identity, 0) + 1
+
+            async def delivered(items):
+                for _, identity, delivery_keys in items:
+                    counts[identity] -= 1
+                    if counts[identity] == 0:
+                        for key in delivery_keys:
+                            await self.store.mark_delivered(guild_id, game, key)
+
+            await self.batches.publish(
+                guild_id, "achievements", pending_cards, CardPresenter(), delivered
+            )
+            pending_cards.clear()
 
         async def flush():
             if fields:
@@ -59,6 +91,12 @@ class DiscordGamePublisher:
             ]
             if not remaining:
                 continue
+            if post.cards:
+                await flush()
+                identity = object()
+                pending_cards.extend((card, identity, tuple(remaining)) for card in post.cards)
+                continue
+            await flush_cards()
             if post.grouped:
                 name = post.title[:256]
                 chunks = []
@@ -98,4 +136,5 @@ class DiscordGamePublisher:
                     remaining,
                     embed(post.value[:4000], title=post.title[:256]),
                 )
+        await flush_cards()
         await flush()

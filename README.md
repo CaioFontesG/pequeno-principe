@@ -204,6 +204,12 @@ de 300). Elo e ranking consideram apenas Solo/Duo e Flex. Filas personalizadas o
 de prática, tutoriais e partidas contra bots, inclusive antigas, são excluídas.
 Filas desconhecidas são aceitas; sem identificação de fila, não há anúncio.
 
+Destaques de LoL usam cards agrupados por raridade; raros e lendários são enviados
+separadamente, e somente o lendário menciona o jogador. Desafios usam o percentil
+já recebido no perfil, sem consultas adicionais. A escala desse campo não está
+documentada no schema público: por enquanto é interpretada como fração de 0 a 1;
+valores inválidos usam a classificação pelo nível do desafio.
+
 Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
 
 O catálogo do Game Pass é consultado no máximo uma vez por dia, compartilhado entre servidores. As novidades são entregues apenas aos servidores com canal Xbox configurado no momento da descoberta; configurar um canal depois não recupera anúncios antigos. Se não houver nenhum canal, as novidades aguardam até que um canal esteja disponível. Envios pendentes são retomados sem consultar novamente a API, por até sete dias, com limite de 1.000 entregas pendentes por plataforma; ao atingir o limite, as mais antigas são descartadas.
