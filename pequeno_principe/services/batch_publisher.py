@@ -1,5 +1,11 @@
 import hashlib
 
+from pequeno_principe.domain.cards import (
+    MAX_EMBEDS,
+    MAX_MESSAGE_SIZE,
+    NONCE_RESERVE,
+    validate_cards,
+)
 from pequeno_principe.ports.messages import Delivery, SendStatus
 
 
@@ -7,19 +13,20 @@ class BatchPublisher:
     def __init__(self, sink, size=10, ledger=None):
         if size <= 0:
             raise ValueError("size must be positive")
-        self.sink, self.size = sink, min(size, 10)
+        self.sink, self.size = sink, min(size, MAX_EMBEDS)
         self.ledger = ledger
 
     async def publish(self, guild_id, channel_key, items, presenter, delivered):
         batch, cards = [], []
         total = grouped_index = sent_count = 0
         limit = (
-            5980
+            MAX_MESSAGE_SIZE - NONCE_RESERVE
             if self.ledger is not None and callable(getattr(presenter, "identity", None))
-            else 6000
+            else MAX_MESSAGE_SIZE
         )
 
         async def send_batch(batch, cards, header):
+            validate_cards(cards, nonce=limit != MAX_MESSAGE_SIZE)
             nonce = batch_key = None
             if self.ledger is not None and callable(getattr(presenter, "identity", None)):
                 identities = sorted(presenter.identity(item) for item in batch)

@@ -7,16 +7,12 @@ from datetime import timedelta
 
 import discord
 
+from pequeno_principe.bot.card_theme import encode_nonce
 from pequeno_principe.bot.responses import render_card
+from pequeno_principe.domain.cards import validate_cards
 from pequeno_principe.ports.messages import SendResult, SendStatus
 
 log = logging.getLogger(__name__)
-
-
-def encode_nonce(footer, nonce):
-    footer = footer or ""
-    marker = (" · " if footer else "") + "#" + nonce[:6]
-    return footer[: 2048 - len(marker)] + marker
 
 
 def decode_nonce(footer):
@@ -77,6 +73,7 @@ class DiscordMessageSink:
         self.warnings = ChannelWarnings()
 
     async def send(self, guild_id, channel_key, header, cards, nonce=None):
+        validate_cards(cards, nonce=bool(nonce))
         key = (guild_id, channel_key)
         lock = self._locks.setdefault(key, asyncio.Lock())
         self._users[key] = self._users.get(key, 0) + 1

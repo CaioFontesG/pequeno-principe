@@ -1,27 +1,12 @@
 import re
-from dataclasses import dataclass
 
+from pequeno_principe.bot.card_theme import STYLES
 from pequeno_principe.domain.achievements import AchievementKind, Rarity
 from pequeno_principe.domain.cards import Card
 
 
 def safe(value, limit):
     return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~])", r"\\\1", str(value or ""))[:limit]
-
-
-@dataclass(frozen=True, slots=True)
-class CardStyle:
-    color: int | None = None
-    standalone: bool = False
-    image: str = "thumbnail"
-
-
-STYLES = {
-    Rarity.COMMON: CardStyle(),
-    Rarity.UNCOMMON: CardStyle(color=0x3498DB),
-    Rarity.RARE: CardStyle(color=0x9B59B6, standalone=True, image="hero"),
-    Rarity.LEGENDARY: CardStyle(color=0xF1C40F, standalone=True, image="cover"),
-}
 
 
 class AchievementCardPresenter:
