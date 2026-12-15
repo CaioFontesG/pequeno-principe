@@ -5,6 +5,7 @@ from pequeno_principe.domain.achievements import (
     PlayerAccount,
     PlayerProfile,
     UnlockedAchievement,
+    https_url,
 )
 from pequeno_principe.domain.steam import IGNORED_ACHIEVEMENT_APP_IDS
 from pequeno_principe.ports.game_stats import GameNotFound
@@ -71,6 +72,7 @@ class SteamAchievementProvider:
             return []
         definitions = await self._source.achievement_definitions(appid)
         names = {definition.apiname: definition.name for definition in definitions}
+        icons = {definition.apiname: https_url(definition.icon) for definition in definitions}
         percentages = await self._source.global_percentages(appid)
         epoch = datetime.fromtimestamp(0, UTC)
         return [
@@ -82,6 +84,7 @@ class SteamAchievementProvider:
                 None,
                 percentages.get(achievement.apiname),
                 achievement.unlocktime if achievement.unlocktime != epoch else None,
+                icons.get(achievement.apiname),
             )
             for achievement in achievements
         ]

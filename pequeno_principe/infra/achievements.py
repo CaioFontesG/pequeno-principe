@@ -159,7 +159,8 @@ class SQLiteAchievements:
             cursor = await db.execute(
                 "INSERT OR IGNORE INTO achievement_events "
                 "(guild_id,user_id,platform,key,kind,title_id,title_name,name,points,"
-                "rarity_percentage,rarity,value,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "rarity_percentage,rarity,value,occurred_at,icon_url) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     *_key(event.player),
                     event.key,
@@ -172,6 +173,7 @@ class SQLiteAchievements:
                     event.rarity.value,
                     event.value,
                     _time(event.occurred_at),
+                    event.icon_url,
                 ),
             )
             return cursor.rowcount > 0
@@ -179,7 +181,8 @@ class SQLiteAchievements:
     async def pending(self, platform, guild_id=None):
         sql = (
             "SELECT e.key,e.kind,e.title_id,e.title_name,e.name,e.points,e.rarity_percentage,"
-            "e.value,e.occurred_at,l.guild_id,l.user_id,l.platform,l.player_id,l.name,l.linked_at "
+            "e.value,e.occurred_at,l.guild_id,l.user_id,l.platform,l.player_id,l.name,l.linked_at,"
+            "e.icon_url "
             "FROM achievement_events e JOIN achievement_links l ON e.guild_id=l.guild_id "
             "AND e.user_id=l.user_id AND e.platform=l.platform "
             "WHERE e.delivered=0 AND e.platform=?"
@@ -198,6 +201,7 @@ class SQLiteAchievements:
                 r[0],
                 datetime.fromisoformat(r[8]),
                 *r[2:8],
+                icon_url=r[15],
             )
             for r in rows
         ]

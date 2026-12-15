@@ -1,7 +1,12 @@
 import logging
 from datetime import UTC, datetime
 
-from pequeno_principe.domain.achievements import GameProgress, PlayerProfile, UnlockedAchievement
+from pequeno_principe.domain.achievements import (
+    GameProgress,
+    PlayerProfile,
+    UnlockedAchievement,
+    https_url,
+)
 
 _logger = logging.getLogger(__name__)
 _warned: set[str] = set()
@@ -119,6 +124,15 @@ def achievement(item, title_id):
         points,
         rarity,
         timestamp_field(mapping(field(item, "progression", dict)), "timeUnlocked"),
+        next(
+            (
+                url
+                for asset in sequence(item.get("mediaAssets"))
+                if isinstance(asset, dict) and asset.get("type") == "Icon"
+                if (url := https_url(asset.get("url"))) is not None
+            ),
+            None,
+        ),
     )
 
 

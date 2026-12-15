@@ -152,6 +152,7 @@ class AchievementCollector:
                                     achievement.name,
                                     achievement.points,
                                     achievement.rarity_percentage,
+                                    icon_url=achievement.icon_url,
                                 )
                             )
                     completed_after_link = old is not None and not old.completed
