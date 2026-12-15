@@ -18,6 +18,7 @@ class CommunityDragonNames:
         self.ttl = ttl
         self.max_entries = max_entries
         self._names = None
+        self._costs = None
         self._expires = 0.0
         self._lock = asyncio.Semaphore(1)
         self._champion_names = None
@@ -36,6 +37,20 @@ class CommunityDragonNames:
                     if identifier and name and len(names) < limit:
                         names[(kind, identifier.casefold())] = name
         return names
+
+    @staticmethod
+    def _parse_costs(data, limit):
+        costs = {}
+        sources = [data.get("champions", [])]
+        sources.extend(entry.get("champions", []) for entry in data.get("setData", []))
+        for source in sources:
+            for item in source:
+                identifier, cost = item.get("apiName"), item.get("cost")
+                if isinstance(identifier, str) and identifier and type(cost) is int:
+                    key = identifier.casefold()
+                    if key in costs or len(costs) < limit:
+                        costs[key] = cost
+        return costs
 
     async def _download(self, url=None):
         async def fetch(session):
@@ -66,22 +81,32 @@ class CommunityDragonNames:
         if kind == "champion":
             return await self._resolve_champion(str(identifier))
         async with self._lock:
-            if self._names is None or time.monotonic() >= self._expires:
-                data = await asyncio.to_thread(self._read)
-                if data is None:
-                    try:
-                        data = await self._download()
-                    except aiohttp.ClientError, TimeoutError, ValueError:
-                        data = {}
-                    else:
-                        with suppress(OSError):
-                            await asyncio.to_thread(self._write, data)
-                self._names = self._parse(data, self.max_entries)
-                self._expires = time.monotonic() + (self.ttl if data else min(self.ttl, 60))
+            await self._load_tft()
             return (
                 self._names.get((kind, identifier.casefold()))
                 or re.sub(r"[_-]+", " ", identifier).strip()
             )
+
+    async def cost(self, unit_api_name: str) -> int | None:
+        async with self._lock:
+            await self._load_tft()
+            return self._costs.get(unit_api_name.casefold())
+
+    async def _load_tft(self):
+        if self._names is not None and time.monotonic() < self._expires:
+            return
+        data = await asyncio.to_thread(self._read)
+        if data is None:
+            try:
+                data = await self._download()
+            except aiohttp.ClientError, TimeoutError, ValueError:
+                data = {}
+            else:
+                with suppress(OSError):
+                    await asyncio.to_thread(self._write, data)
+        self._names = self._parse(data, self.max_entries)
+        self._costs = self._parse_costs(data, self.max_entries)
+        self._expires = time.monotonic() + (self.ttl if data else min(self.ttl, 60))
 
     async def _resolve_champion(self, identifier):
         async with self._champion_lock:

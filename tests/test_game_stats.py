@@ -79,7 +79,14 @@ async def test_http_retry_routing_and_parsing():
                     "participants": [
                         {
                             "traits": [{"name": "x", "tier_current": 1}, {"name": "y"}],
-                            "units": [{"character_id": "u", "tier": 2}],
+                            "units": [
+                                {
+                                    "character_id": "TFT9_SLIME_Crab",
+                                    "tier": 3,
+                                    "name": "Caranguejo",
+                                    "rarity": 1,
+                                }
+                            ],
                         }
                     ]
                 }
@@ -89,7 +96,8 @@ async def test_http_retry_routing_and_parsing():
     match = await TftRiotSource("secret", session=session).match("id")
     assert match.participants[0].traits[0].name == "x"
     assert len(match.participants[0].traits) == 1
-    assert match.participants[0].units[0].stars == 2
+    assert match.participants[0].units[0].stars == 3
+    assert match.participants[0].units[0].api_name == "TFT9_SLIME_Crab"
 
 
 async def test_http_exhaustion():

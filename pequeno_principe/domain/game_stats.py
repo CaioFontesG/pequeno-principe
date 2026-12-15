@@ -87,6 +87,11 @@ class Unit:
     name: str
     stars: int
 
+    @property
+    def api_name(self) -> str:
+        """Identificador character_id da unidade no match-v1."""
+        return self.name
+
 
 @dataclass(frozen=True, slots=True)
 class Participant:
