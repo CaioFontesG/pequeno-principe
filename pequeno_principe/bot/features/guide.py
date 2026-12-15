@@ -21,10 +21,10 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
         self.container = container
         self.command_ids = OrderedDict()
 
-    async def pages(self, guild):
+    async def pages(self, guild, *, audience="members"):
         date = self.container.clock.now().astimezone(self.container.settings.timezone)
         ids = await self.fetch_ids(guild)
-        return build_guide(self.bot.tree, f"Atualizado em {date:%d/%m/%Y}", ids)
+        return build_guide(self.bot.tree, f"Atualizado em {date:%d/%m/%Y}", ids, audience=audience)
 
     async def fetch_ids(self, guild):
         cached = self.command_ids.get(guild.id)
@@ -57,11 +57,20 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
     async def preview(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         pages = await self.pages(interaction.guild)
+        await self.send_pages(interaction, pages)
+
+    async def send_pages(self, interaction, pages):
         items = [index_page(pages), *(e for page in pages for e in page.embeds)]
         for group in group_embeds(items, lambda item: render_guide_embed(item, embed)):
             await interaction.followup.send(
                 embeds=group, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
             )
+
+    @app_commands.command(name="admin", description="Veja os comandos administrativos")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def admin(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.send_pages(interaction, await self.pages(interaction.guild, audience="admin"))
 
     @app_commands.command(name="publicar", description="Publique ou atualize o guia do bot")
     @app_commands.checks.has_permissions(administrator=True)

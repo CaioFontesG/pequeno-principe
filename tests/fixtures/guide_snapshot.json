@@ -70,11 +70,6 @@
         "inline": true,
         "name": "♾️ Rádio",
         "value": "Alterne as sugestões"
-      },
-      {
-        "inline": false,
-        "name": "🔒 Admin",
-        "value": "/cache"
       }
     ],
     "flags": 0,
@@ -163,11 +158,6 @@
         "inline": false,
         "name": "➕ Também tem",
         "value": "/quoteremover · /8ball · /moeda · /autoresposta listar"
-      },
-      {
-        "inline": false,
-        "name": "🔒 Admin",
-        "value": "/admin autoresposta adicionar · /admin autoresposta remover"
       }
     ],
     "flags": 0,
@@ -229,11 +219,6 @@
         "inline": false,
         "name": "➕ Também tem",
         "value": "/ping — Veja se o bot está respondendo · /ajuda — Veja os comandos disponíveis"
-      },
-      {
-        "inline": false,
-        "name": "🔒 Admin",
-        "value": "/configurar jogos · /configurar canal · /configurar anuncios · /configurar ver · /guia previa · /guia publicar"
       }
     ],
     "flags": 0,

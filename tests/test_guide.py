@@ -7,9 +7,11 @@ from zoneinfo import ZoneInfo
 
 import discord
 import pytest
+from discord import app_commands
 
+from pequeno_principe.bot.features.general import help_pages
 from pequeno_principe.bot.features.guide import Guide
-from pequeno_principe.bot.guide_content import ESSENTIAL, build_guide, command_text
+from pequeno_principe.bot.guide_content import ESSENTIAL, build_guide, command_text, is_admin
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
@@ -428,15 +430,29 @@ async def test_real_tree(tmp_path, monkeypatch):
         ):
             assert f"/{name}" in game_text
         commands = [c for c in bot.tree.walk_commands() if not hasattr(c, "commands")]
-        names = {c.qualified_name for c in commands}
+        names = {c.qualified_name for c in commands if not is_admin(c)}
+        admin_names = {c.qualified_name for c in commands if is_admin(c)}
         assert all(name in names for area in ESSENTIAL.values() for name in area)
-        ids = {name.split()[0]: 123456789012345678 for name in names}
+        ids = {name.split()[0]: 123456789012345678 for name in names | admin_names}
         mentioned_pages = build_guide(bot.tree, command_ids=ids)
         occurrences = re.findall(
             r"</([^:>]+):\d+>",
             "\n".join(f.value for p in mentioned_pages for e in p.embeds for f in e.fields),
         )
         assert sorted(occurrences) == sorted(names)
+        admin_pages = build_guide(bot.tree, command_ids=ids, audience="admin")
+        admin_text = "\n".join(f.value for p in admin_pages for e in p.embeds for f in e.fields)
+        admin_occurrences = re.findall(r"</([^:>]+):\d+>", admin_text)
+        assert sorted(admin_occurrences) == sorted(admin_names)
+        assert all(
+            p.key == "Configuração e admin"
+            for p in admin_pages
+            if "/admin " in admin_text
+            and any("</admin " in f.value for e in p.embeds for f in e.fields)
+        )
+        assert all(
+            len(p.embeds) <= 10 and sum(e.size for e in p.embeds) <= 6000 for p in admin_pages
+        )
         assert all(sum(e.size for e in p.embeds) <= 6000 for p in mentioned_pages)
         assert all(
             len(f.value) <= 1024 for p in mentioned_pages for e in p.embeds for f in e.fields
@@ -447,9 +463,27 @@ async def test_real_tree(tmp_path, monkeypatch):
         assert all(len(e.description) <= 4096 for p in pages for e in p.embeds)
         fields = [f for p in pages for e in p.embeds for f in e.fields]
         text = "\n".join(f.value for f in fields)
-        assert all(re.search(rf"/{re.escape(c.qualified_name)}(?=\s|$| ·)", text) for c in commands)
+        assert all(re.search(rf"/{re.escape(name)}(?=\s|$| ·)", text) for name in names)
+        assert not any("Admin" in f.name for f in fields)
+        assert not any(re.search(rf"/{re.escape(name)}(?=\s|$| ·)", text) for name in admin_names)
         assert all(len(f.value) <= 1024 for f in fields)
         assert len([f for f in fields if f.inline]) == 10
+        for permissions, expected, forbidden_name in (
+            (discord.Permissions.none(), None, "/configurar ver"),
+            (discord.Permissions(manage_guild=True), "/configurar ver", "/guia publicar"),
+            (discord.Permissions(administrator=True), "/guia publicar", None),
+        ):
+            help_result = help_pages(bot.tree.get_commands(), permissions.value)
+            admin_sections = [p.description for p in help_result if p.title == "Administração"]
+            all_text = "\n".join(p.description for p in help_result)
+            assert (expected is None and not admin_sections) or any(
+                expected in section for section in admin_sections
+            )
+            if forbidden_name:
+                assert forbidden_name not in all_text
+            assert any(p.title == "Jogos e publicações automáticas" for p in help_result)
+            if expected:
+                assert all_text.count(expected) == 1
     finally:
         await bot.close()
 
@@ -471,11 +505,28 @@ def test_mentions_new_commands_and_admin():
     fields = {f.name: f.value for f in page.embeds[0].fields}
     assert "</tocar:123>" in fields["⭐ O essencial"]
     assert "</tocar novo:123> — Descrição própria" in fields["➕ Também tem"]
-    assert fields["🔒 Admin"] == "/cache"
+    assert "🔒 Admin" not in fields
+    admin_page = build_guide(tree, audience="admin")[0]
+    assert {f.name: f.value for f in admin_page.embeds[0].fields}["🔒 Admin"] == "/cache"
     assert command_text(command("tocar novo"), {}) == "/tocar novo"
     context = command("Aplicativo")
     context.type = discord.AppCommandType.message
     assert command_text(context, {"Aplicativo": 123}) == "clique direito/segure > Apps > Aplicativo"
+
+
+def test_help_filters_check_only_admin():
+    @app_commands.command(name="restrito", description="Comando restrito")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def restricted(interaction: discord.Interaction):
+        pass
+
+    for permissions in (discord.Permissions.none(), discord.Permissions(manage_guild=True)):
+        assert all(
+            "/restrito" not in page.description
+            for page in help_pages([restricted], permissions.value)
+        )
+    pages = help_pages([restricted], discord.Permissions(administrator=True).value)
+    assert any(page.title == "Administração" and "/restrito" in page.description for page in pages)
 
 
 async def test_command_id_cache_and_fallback():
@@ -549,6 +600,23 @@ async def test_preview_is_private_and_uses_configured_timezone():
     assert "https://discord.com/channels/" not in embeds[0].description
     assert all(e.footer.text == "Atualizado em 31/12/2024" for e in embeds[1:])
     assert all(sum(len(e) for e in call.kwargs["embeds"]) <= 6000 for call in calls)
+
+
+async def test_admin_guide_is_private():
+    cog = Guide(None, None)
+    cog.pages = AsyncMock(return_value=[GuidePage("x", "📌 Área", [GuideEmbed("x", "y")])])
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(defer=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+        guild=SimpleNamespace(id=1),
+    )
+    await Guide.admin.callback(cog, interaction)
+    cog.pages.assert_awaited_once_with(interaction.guild, audience="admin")
+    for call in interaction.followup.send.await_args_list:
+        assert call.kwargs["ephemeral"]
+        assert call.kwargs["allowed_mentions"].to_dict() == {"parse": []}
+        assert len(call.kwargs["embeds"]) <= 10
+        assert sum(len(e) for e in call.kwargs["embeds"]) <= 6000
 
 
 async def test_large_guide_preview_and_publication_embeds(tmp_path):

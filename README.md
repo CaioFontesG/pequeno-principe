@@ -6,7 +6,7 @@ Bot Discord multisservidor em Python, com música, jogos, economia, eventos, lem
 
 Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvore de comandos carregada pelo bot.
 
-- **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`, `/guia publicar`, `/guia previa`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios. Administradores podem publicar o guia em um canal na categoria `info`, atualizá-lo e consultar uma prévia privada sem alterar o canal.
+- **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`, `/guia publicar`, `/guia previa`, `/guia admin`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios. Administradores podem publicar o guia de membros em um canal na categoria `info`, consultar a mesma prévia em privado e ver os comandos administrativos em `/guia admin`. A ajuda privada mostra comandos administrativos conforme as permissões de quem a consulta, em seção própria.
 - **Música:** `/tocar busca`, `/pular`, `/voltar`, `/pausar`, `/continuar`, `/parar`, `/fila`, `/tocando`, `/volume valor`, `/loop modo`, `/radio [modo]`, `/embaralhar`, `/remover posicao`, `/mover origem destino`, `/limpar`, `/avancar tempo`, `/cache`. A busca aceita YouTube, SoundCloud e faixas do Spotify; o painel oferece controles, e a limpeza pede confirmação.
 
 - **Frases e diversão:** `/quote [usuario]`, `/quoteremover id`, `/sortear origem [opcoes]`, `/votar pergunta opcoes [horas]`, `/8ball pergunta`, `/dado [expressao]`, `/moeda`, `/quemdisse`, `/admin autoresposta adicionar gatilho resposta`, `/admin autoresposta remover gatilho`, `/autoresposta listar`. Reaja com 📌 para guardar frases; a exibição respeita o acesso ao canal de origem. Alterar autorespostas exige Gerenciar servidor.
@@ -354,7 +354,7 @@ permanecem para deduplicação, assim como mensagens já publicadas no Discord.
 
 Respostas demoradas usam defer e feedback, erros são apresentados em português, menções são desativadas e ações destrutivas pedem confirmação. SQLite usa WAL e conexão reaproveitada; o cache de música tem limites e expiração, downloads são limitados e trabalho bloqueante sai do event loop. O container roda sem privilégios de root, com limites de recursos e rotação de logs.
 
-A publicação do guia responde de forma efêmera, conserva e atualiza as mensagens anteriores, e limita cada mensagem aos tamanhos aceitos pelo Discord. O guia reúne os comandos por área, destaca os principais e usa menções clicáveis quando disponíveis; `/guia previa` mostra o mesmo conteúdo de forma privada, sem publicar. Os IDs dos comandos têm cache por servidor limitado e com expiração. Publicações simultâneas no mesmo servidor são serializadas; os identificadores das mensagens são gravados no SQLite.
+A publicação do guia responde de forma efêmera, conserva e atualiza as mensagens anteriores, e limita cada mensagem aos tamanhos aceitos pelo Discord. O guia publicado reúne apenas comandos de membros por área, destaca os principais e usa menções clicáveis quando disponíveis; `/guia previa` mostra o mesmo conteúdo de forma privada, sem publicar. Administradores consultam os comandos administrativos, incluindo `/admin autoresposta`, em `/guia admin`, também em privado. Os IDs dos comandos têm cache por servidor limitado e com expiração. Publicações simultâneas no mesmo servidor são serializadas; os identificadores das mensagens são gravados no SQLite.
 
 ## Limitações
 

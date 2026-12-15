@@ -23,10 +23,10 @@ AREAS = {
     "Jogos": (
         "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol xbox steam"
     ),
-    "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta admin quemdisse",
+    "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
     "Organização": "jogo evento aniversario",
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
-    "Configuração e admin": "configurar guia ping ajuda",
+    "Configuração e admin": "configurar guia admin ping ajuda",
 }
 # A ordem dos jogos independe do carregamento das features e das integrações disponíveis.
 GAME_COMMAND_ORDER = (
@@ -229,7 +229,7 @@ def compact_fields(name, entries):
     return fields
 
 
-def build_guide(tree, footer="", command_ids=None):
+def build_guide(tree, footer="", command_ids=None, *, audience="members"):
     ids = command_ids or {}
     areas = {name: [] for name in (*AREAS, "Outros")}
     commands = [
@@ -238,7 +238,9 @@ def build_guide(tree, footer="", command_ids=None):
         *tree.walk_commands(type=discord.AppCommandType.message),
     ]
     for command in commands:
-        if hasattr(command, "commands"):
+        if isinstance(command, discord.app_commands.Group):
+            continue
+        if is_admin(command) != (audience == "admin"):
             continue
         root = command.qualified_name.split()[0]
         area = next((key for key, names in AREAS.items() if root in names.split()), "Outros")
@@ -274,7 +276,7 @@ def build_guide(tree, footer="", command_ids=None):
                 for mention, description in other
             ]
             fields.extend(compact_fields("➕ Também tem", entries))
-        if area == "Música":
+        if area == "Música" and audience == "members":
             fields.extend(GuideField(name, value, True) for name, value in BUTTONS)
         if admin:
             fields.extend(compact_fields("🔒 Admin", admin))

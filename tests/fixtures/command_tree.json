@@ -848,6 +848,12 @@
         "options": []
       },
       {
+        "name": "admin",
+        "description": "Veja os comandos administrativos",
+        "type": 1,
+        "options": []
+      },
+      {
         "name": "publicar",
         "description": "Publique ou atualize o guia do bot",
         "type": 1,

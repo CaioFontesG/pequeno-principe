@@ -2,26 +2,31 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.guide_content import GAME_AUTOMATION_HELP
+from pequeno_principe.bot.guide_content import GAME_AUTOMATION_HELP, is_admin
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.bot.views import PaginatedView
 
 
 def help_pages(command_list, permissions):
     categories = {}
+    administrator = bool(permissions & discord.Permissions(administrator=True).value)
 
     def walk(command, prefix="", category="Geral", inherited=0):
         required = inherited | (
             command.default_permissions.value if command.default_permissions else 0
         )
-        if required and (permissions & required) != required:
+        if required and not administrator and (permissions & required) != required:
             return
         name = f"{prefix} {command.name}".strip()
         if isinstance(command, app_commands.Group):
             for child in command.commands:
                 walk(child, name, command.name if not prefix else category, required)
         else:
-            categories.setdefault(category, []).append(f"`/{name}` — {command.description}")
+            admin = is_admin(command)
+            if admin and not required and not administrator:
+                return
+            section = "Administração" if admin else category
+            categories.setdefault(section, []).append(f"`/{name}` — {command.description}")
 
     for command in command_list:
         walk(command)
