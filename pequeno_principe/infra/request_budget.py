@@ -1,6 +1,7 @@
 import time
 from collections import deque
 from enum import StrEnum
+from math import ceil
 
 
 class Priority(StrEnum):
@@ -36,18 +37,30 @@ class RequestBudget:
     def try_acquire(self, priority):
         priority = Priority(priority)
         now = self.clock()
+        if not self._available(priority, now):
+            return False
+        if self._remaining is not None:
+            self._remaining -= 1
+        self._requests.append(now)
+        return True
+
+    def remaining(self, priority=Priority.ACHIEVEMENTS) -> int:
+        return self._available(Priority(priority), self.clock())
+
+    def _available(self, priority, now):
         while self._requests and self._requests[0] <= now - self.window:
             self._requests.popleft()
         if now >= self._observed_at + self.window:
             self._remaining = None
-        if now < self._blocked_until or len(self._requests) >= self.limit * self._shares[priority]:
-            return False
+        if now < self._blocked_until:
+            return 0
+        available = max(0, ceil(self.limit * self._shares[priority] - len(self._requests)))
         if self._remaining is not None:
-            if self._remaining <= self.server_limit * self._reserve[priority]:
-                return False
-            self._remaining -= 1
-        self._requests.append(now)
-        return True
+            available = min(
+                available,
+                max(0, ceil(self._remaining - self.server_limit * self._reserve[priority])),
+            )
+        return available
 
     def observe(self, headers):
         headers = {str(k).lower(): v for k, v in headers.items()}
