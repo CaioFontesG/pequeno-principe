@@ -35,6 +35,7 @@ class AchievementCollector:
     async def collect(self, player, cache=None):
         cache = {} if cache is None else cache
         baselined, privacy, score = await self.repository.state(player)
+        baseline_score = score
 
         async def read(kind, *args):
             key = (player.platform, player.player_id, kind, *args)
@@ -71,9 +72,22 @@ class AchievementCollector:
                 await self.repository.set_state(player, baselined, True, score)
                 return True
             if not baselined:
-                await self.repository.save_titles(player, history)
-                await self.repository.set_state(player, True, False, effective_score)
-                return False
+                saved_titles = await self.repository.titles(player)
+                await self.repository.save_titles(
+                    player,
+                    [
+                        title
+                        for title in history
+                        if title.title_id not in saved_titles
+                        and (title.last_played is None or title.last_played <= player.linked_at)
+                    ],
+                )
+                if not any(
+                    title.last_played is not None and title.last_played > player.linked_at
+                    for title in history
+                ):
+                    await self.repository.set_state(player, True, False, effective_score)
+                    return False
 
             old_titles = await self.repository.titles(player)
             grown = any(
@@ -169,5 +183,7 @@ class AchievementCollector:
             await self.repository.set_state(player, True, False, score)
             return False
         except PrivacyRestricted:
-            await self.repository.set_state(player, baselined, True, score)
+            await self.repository.set_state(
+                player, baselined, True, score if baselined else baseline_score
+            )
             return True
