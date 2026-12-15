@@ -1,6 +1,5 @@
 import logging
 import time
-from datetime import timedelta
 from typing import Protocol
 
 from pequeno_principe.domain.achievement_readiness import session_ready
@@ -14,7 +13,9 @@ from pequeno_principe.domain.play_together import NowPlaying, PlayInvite
 from pequeno_principe.domain.rewards import claims_for_achievement_events
 from pequeno_principe.ports.achievement_repository import AchievementCycleRepository
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
+from pequeno_principe.ports.polling import PollingSchedule
 from pequeno_principe.services.achievement_logging import AchievementWarnings
+from pequeno_principe.services.polling_schedules import FixedIntervalSchedule
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ class AchievementCycle:
         *,
         monotonic=time.monotonic,
         rewards=None,
+        schedule: PollingSchedule | None = None,
     ):
         self.platform, self.provider, self.repository = platform, provider, repository
         self.collector, self.play_together, self.publisher, self.clock = (
@@ -50,50 +52,37 @@ class AchievementCycle:
             clock,
         )
         self.rewards = rewards
-        self._last_poll = {}
-        self._previous_playing = set()
+        self.schedule = schedule if schedule is not None else FixedIntervalSchedule(600)
+        self._presence = {}
+        self._presence_ok = False
         self.warnings = AchievementWarnings(monotonic)
 
     async def run(self):
         now = self.clock.now()
         links = await self.repository.links(self.platform)
         ids = list(dict.fromkeys(player.player_id for player in links))
-        id_set = set(ids)
-        self._last_poll = {key: value for key, value in self._last_poll.items() if key in id_set}
-        presence_ok = True
+        ts = now.timestamp()
+        self.schedule.forget_except(ids)
         stopped = False
-        try:
-            presence = await self.provider.presences(ids) if ids else {}
-        except GameUnauthorized as exc:
-            presence, presence_ok, stopped = {}, False, True
-            self.warnings.log(logger, logging.ERROR, self.platform, "presença", exc)
-        except Exception as exc:
-            presence, presence_ok = {}, False
-            self.warnings.log(logger, logging.WARNING, self.platform, "presença", exc)
-        active = {key for key, title in presence.items() if title}
+        fresh_presence = False
+        if self.schedule.presence_due(ts):
+            try:
+                presence = await self.provider.presences(ids) if ids else {}
+            except GameUnauthorized as exc:
+                presence, stopped = None, True
+                self.warnings.log(logger, logging.ERROR, self.platform, "presença", exc)
+            except Exception as exc:
+                presence = None
+                self.warnings.log(logger, logging.WARNING, self.platform, "presença", exc)
+            self.schedule.observe_presence(presence, ts)
+            if presence is not None:
+                self._presence, self._presence_ok = presence, True
+                fresh_presence = True
         cache = {}
-        ordered = sorted(
-            links,
-            key=lambda p: (
-                p.player_id in self._last_poll,
-                self._last_poll.get(p.player_id, p.linked_at),
-                p.player_id,
-                p.guild_id,
-                p.user_id,
-            ),
-        )
-        due = {
-            p.player_id
-            for p in ordered
-            if p.player_id in active
-            or p.player_id in self._previous_playing
-            or p.player_id not in self._last_poll
-            or now - self._last_poll[p.player_id] >= timedelta(hours=1)
-        }
         attempted = set()
-        for player in ordered:
-            if stopped or player.player_id not in due:
-                continue
+        for player in self.schedule.due(links, ts):
+            if stopped:
+                break
             try:
                 await self.collector.collect(player, cache)
                 attempted.add(player.player_id)
@@ -106,17 +95,14 @@ class AchievementCycle:
             except Exception as exc:
                 attempted.add(player.player_id)
                 self.warnings.log(logger, logging.WARNING, self.platform, "coleta", exc)
-        for player_id in attempted:
-            self._last_poll[player_id] = now
-        if presence_ok:
-            self._previous_playing = active
+        self.schedule.attempted(attempted, ts)
         invites = []
-        if presence_ok:
+        if fresh_presence:
             for guild in sorted({p.guild_id for p in links}):
                 playing = [
-                    NowPlaying(guild, p.user_id, self.platform, presence[p.player_id])
+                    NowPlaying(guild, p.user_id, self.platform, self._presence[p.player_id])
                     for p in links
-                    if p.guild_id == guild and presence.get(p.player_id)
+                    if p.guild_id == guild and self._presence.get(p.player_id)
                 ]
                 invites.extend(await self.play_together.update(self.platform, guild, playing))
         for invite in invites:
@@ -129,7 +115,11 @@ class AchievementCycle:
         ready = []
         for session in group_sessions(pending):
             # If presence is unavailable, only the time thresholds can establish readiness.
-            playing = presence.get(session.player.player_id) if presence_ok else session.title_name
+            playing = (
+                self._presence.get(session.player.player_id)
+                if self._presence_ok
+                else session.title_name
+            )
             if session_ready(session, playing, now):
                 try:
                     if not await self._current(session.player):

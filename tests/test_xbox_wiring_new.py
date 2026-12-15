@@ -120,11 +120,31 @@ async def test_poller_continues_and_cancels():
     )
     digest = SimpleNamespace(run=AsyncMock())
     sleep = AsyncMock(side_effect=[None, asyncio.CancelledError()])
-    poller = AchievementPoller(cycle, digest, object(), sleep=sleep, jitter=lambda a, b: 30)
+    poller = AchievementPoller(cycle, digest, object(), sleep=sleep, jitter=lambda a, b: 5)
     with pytest.raises(asyncio.CancelledError):
         await poller.run()
-    assert cycle.run.await_count == digest.run.await_count == 2
-    sleep.assert_awaited_with(630)
+    assert cycle.run.await_count == 2 and digest.run.await_count == 1
+    sleep.assert_awaited_with(65)
+
+
+async def test_poller_digest_every_ten_minutes():
+    now = [0]
+    cycle = SimpleNamespace(platform="generic", run=AsyncMock())
+    digest = SimpleNamespace(run=AsyncMock())
+
+    async def sleep(delay):
+        assert delay == 60
+        now[0] += delay
+        if now[0] == 1260:
+            raise asyncio.CancelledError
+
+    poller = AchievementPoller(
+        cycle, digest, sleep=sleep, jitter=lambda a, b: 0, monotonic=lambda: now[0]
+    )
+    with pytest.raises(asyncio.CancelledError):
+        await poller.run()
+    assert cycle.run.await_count == 21
+    assert digest.run.await_count == 3
 
 
 @pytest.mark.parametrize(

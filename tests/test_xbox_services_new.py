@@ -17,6 +17,10 @@ from pequeno_principe.services.achievement_cycle import AchievementCycle
 from pequeno_principe.services.achievement_queries import AchievementQueries
 from pequeno_principe.services.game_pass_digest import GamePassDigest
 from pequeno_principe.services.play_together import PlayTogetherService
+from pequeno_principe.services.polling_schedules import (
+    AdaptiveBudgetSchedule,
+    FixedIntervalSchedule,
+)
 
 
 class Clock:
@@ -208,6 +212,7 @@ async def test_hour_budget_and_stop():
         PlayTogetherService(Cooldowns(), clock),
         Publisher(),
         clock,
+        schedule=FixedIntervalSchedule(3600),
     )
     for _ in range(60):
         await cycle.run()
@@ -218,6 +223,77 @@ async def test_hour_budget_and_stop():
         before = collector.calls
         await cycle.run()
         assert collector.calls == before + 1
+
+
+@pytest.mark.asyncio
+async def test_schedule_keeps_all_links_and_reuses_presence_for_pending():
+    clock = Clock()
+    first = LinkedPlayer(1, 1, "generic", "same", "name", clock.now())
+    second = LinkedPlayer(2, 2, "generic", "same", "name", clock.now())
+    repo = Repo([first, second])
+
+    class Provider:
+        calls = 0
+
+        async def presences(self, ids):
+            self.calls += 1
+            return {"same": "Other"}
+
+    class Collector:
+        calls = []
+
+        async def collect(self, link, cache):
+            self.calls.append(link)
+
+    class Invites:
+        calls = 0
+
+        async def update(self, platform, guild, playing):
+            self.calls += 1
+            return []
+
+    provider, collector, invites, publisher = Provider(), Collector(), Invites(), Publisher()
+    cycle = AchievementCycle(
+        "generic",
+        provider,
+        repo,
+        collector,
+        invites,
+        publisher,
+        clock,
+        schedule=AdaptiveBudgetSchedule(lambda: 22),
+    )
+    await cycle.run()
+    assert collector.calls == [first, second]
+    assert invites.calls == 2 and provider.calls == 1
+    repo.events = [event(first, "pending", clock.now())]
+    clock.time += timedelta(seconds=60)
+    await cycle.run()
+    assert repo.delivered == ["pending"]
+    assert invites.calls == 2 and provider.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_only_marks_attempted_ids():
+    clock = Clock()
+    players = [player(i, clock) for i in range(3)]
+    schedule = FixedIntervalSchedule(600)
+
+    class Collector:
+        calls = []
+
+        async def collect(self, link, cache):
+            self.calls.append(link)
+            if link == players[1]:
+                raise GameRateLimited()
+
+    collector = Collector()
+    cycle = AchievementCycle(
+        "generic", None, Repo(players), collector, None, Publisher(), clock, schedule=schedule
+    )
+    await cycle.run()
+    assert collector.calls == players[:2]
+    assert schedule.due(players, clock.now().timestamp()) == players[1:]
 
 
 @pytest.mark.asyncio

@@ -68,7 +68,7 @@ def test_adaptive_presence_order_expiry_and_unlink():
     duplicate = player(1, guild=2)
     schedule.attempted(["1", "2"], 0)
     schedule.observe_presence({"1": "game"}, 1800)
-    assert schedule.due([offline, duplicate, online], 1800) == [online, offline]
+    assert schedule.due([offline, duplicate, online], 1800) == [online, duplicate, offline]
     schedule.attempted(["1", "2"], 1800)
     assert schedule.due([offline, online], 2401) == []
     schedule.observe_presence({"1": "game"}, 1000)

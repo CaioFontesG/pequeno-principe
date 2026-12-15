@@ -45,7 +45,7 @@ class FixedIntervalSchedule:
 
 
 class AdaptiveBudgetSchedule(FixedIntervalSchedule):
-    """Return only the first sorted link for each selected player ID."""
+    """Limit distinct player IDs while returning every link for selected IDs."""
 
     def __init__(
         self,
@@ -112,15 +112,11 @@ class AdaptiveBudgetSchedule(FixedIntervalSchedule):
             )
         candidates.sort(key=lambda item: item[:5])
         limit = max(0, (self.remaining() - self.reserve) // self.cost_per_collect)
-        result = []
-        seen = set()
+        selected = set()
         for *_, player in candidates:
-            if len(result) >= limit:
-                break
-            if player.player_id not in seen:
-                seen.add(player.player_id)
-                result.append(player)
-        return result
+            if player.player_id not in selected and len(selected) < limit:
+                selected.add(player.player_id)
+        return [player for *_, player in candidates if player.player_id in selected]
 
     def attempted(self, player_ids: Iterable[str], now: float) -> None:
         ids = set(player_ids)
