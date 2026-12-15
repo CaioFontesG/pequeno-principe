@@ -78,6 +78,8 @@ class AchievementCycle:
             if presence is not None:
                 self._presence, self._presence_ok = presence, True
                 fresh_presence = True
+            else:
+                self._presence_ok = False
         cache = {}
         attempted = set()
         for player in self.schedule.due(links, ts):

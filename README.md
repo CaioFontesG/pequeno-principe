@@ -36,6 +36,27 @@ O rádio pode ser ligado ou desligado com `/radio modo:ligar`, `/radio modo:desl
 
 Com ouvintes, a pausa preserva a fila por até 30 minutos. Sem ouvintes, a sessão encerra após o período normal de inatividade. `/tocando` mostra a faixa e o link do painel em resposta privada. Parar pede confirmação quando há mais de uma faixa na sessão; confirmações expiram e desativam os botões.
 
+## Frequência de coleta de conquistas
+
+O poller executa um tick a cada 60 segundos. `PollingSchedule` decide quais jogadores coletar, e o ciclo não conhece as regras de cada plataforma. Uma nova estratégia requer uma classe e uma entrada no registro de estratégias, selecionada pela configuração.
+
+Na Steam, cada coleta por jogador faz uma chamada `GetRecentlyPlayedGames` e uma `GetPlayerAchievements` para cada um dos N jogos recentes; definições de schema ficam em cache por 7 dias e percentuais globais por 24 horas. Para cada jogo que mudou, há mais uma `GetPlayerAchievements` (k jogos, no máximo 5), totalizando cerca de **1 + N + k** chamadas. A presença acrescenta uma chamada `GetPlayerSummaries` por tick para até 100 jogadores. O limitador interno de 300 chamadas por 5 minutos (1/s, 86.400/dia) fica abaixo das 100.000/dia oficiais e é o teto efetivo.
+
+Com k = 1, a tabela usa `floor((0,8 × intervalo − intervalo/60) / (1 + N + k))` para reservar 20% do limitador e descontar a presença. A coluna do limite diário usa `floor(100000 / (86400/intervalo) / (1 + N + k))` por jogador, sem descontar a presença:
+
+| Intervalo | N | Chamadas por coleta | Jogadores a 80% | Jogadores em 100 mil/dia |
+| --- | ---: | ---: | ---: | ---: |
+| 60 s | 3 | 5 | 9 | 13 |
+| 60 s | 5 | 7 | 6 | 9 |
+| 60 s | 10 | 12 | 3 | 5 |
+| 300 s | 3 | 5 | 47 | 69 |
+| 300 s | 5 | 7 | 33 | 49 |
+| 300 s | 10 | 12 | 19 | 28 |
+
+Buscar conquistas apenas dos jogos cujo tempo de jogo mudou pode reduzir esse custo; essa melhoria ainda não foi implementada.
+
+No Xbox, uma chamada de presença em lote para até 50 XUIDs a cada 5 minutos identifica quem está online. Jogadores online são coletados a cada 5 minutos, offline a cada 30 minutos e recém-saídos no mesmo tick, sujeitos ao orçamento. O `RequestBudget` limita a soma a 120 chamadas por hora, abaixo das 150 do OpenXBL: a estratégia libera por tick `(orçamento restante − reserva de 20) ÷ 2` jogadores, preservando folga para `/vincular`, ofertas, Game Pass e perfil; quando o orçamento diminui, o intervalo efetivo aumenta. HTTP 429 e código 429 no corpo já bloqueiam a rota. Com cerca de duas chamadas por coleta, cabem aproximadamente `(120 − 20 − chamadas de presença) / 2` coletas por hora no total.
+
 ## Arquitetura
 
 O bot valida interações e apresenta resultados; services coordenam regras puras do domain por interfaces em ports. Infra implementa as interfaces com SQLite, Discord e provedores. `container.py` é a raiz de composição. As estratégias de carregamento de áudio (download e streaming) ficam em `infra/music_loaders.py` e são escolhidas no container; os resolvedores de fontes também são compostos ali. As recompensas por mensagem e voz ficam no domain, e os efeitos dos itens da loja são selecionados no service da loja.

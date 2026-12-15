@@ -153,3 +153,39 @@ async def test_cycle_resumes_and_rewards_are_idempotent(rewards):
     await cycle.run()
     assert not pending and len(sink.send.await_args.args[3]) == 2
     assert await rewards.history(1, 2) == history
+
+
+async def test_cycle_presence_failure_and_skipped_check(monkeypatch):
+    now, player, events = data()
+    repo = SimpleNamespace(
+        links=AsyncMock(return_value=[player]), pending=AsyncMock(return_value=events)
+    )
+    provider = SimpleNamespace(presences=AsyncMock(side_effect=[{"p": None}, RuntimeError()]))
+    checks = iter([True, False, True])
+    schedule = SimpleNamespace(
+        forget_except=lambda ids: None,
+        presence_due=lambda ts: next(checks),
+        observe_presence=lambda presence, ts: None,
+        due=lambda links, ts: [],
+        attempted=lambda ids, ts: None,
+    )
+    playing = []
+    monkeypatch.setattr(
+        "pequeno_principe.services.achievement_cycle.session_ready",
+        lambda session, current, now: playing.append(current) or False,
+    )
+    cycle = AchievementCycle(
+        "xbox",
+        provider,
+        repo,
+        None,
+        None,
+        None,
+        SimpleNamespace(now=lambda: now),
+        schedule=schedule,
+    )
+    cycle.play_together = SimpleNamespace(update=AsyncMock(return_value=[]))
+    for _ in range(3):
+        await cycle.run()
+    assert playing == [None, None, events[0].title_name]
+    assert provider.presences.await_count == 2

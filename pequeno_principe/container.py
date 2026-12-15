@@ -46,7 +46,7 @@ from pequeno_principe.infra.play_together import SQLiteInviteCooldowns
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
 from pequeno_principe.infra.reminders import SQLiteReminders
-from pequeno_principe.infra.request_budget import RequestBudget
+from pequeno_principe.infra.request_budget import Priority, RequestBudget
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
@@ -110,6 +110,10 @@ from pequeno_principe.services.music_cache import MusicCacheManager
 from pequeno_principe.services.music_player import MusicPlayerService
 from pequeno_principe.services.music_resolver import MusicResolver
 from pequeno_principe.services.play_together import PlayTogetherService
+from pequeno_principe.services.polling_schedules import (
+    AdaptiveBudgetSchedule,
+    FixedIntervalSchedule,
+)
 from pequeno_principe.services.reminders import ReminderService
 from pequeno_principe.services.rewards import RewardService
 from pequeno_principe.services.riot_link import RiotGameStrategy, RiotLinkService
@@ -143,8 +147,9 @@ class Container:
         self.lol_source = (
             RiotApiLolProvider(settings.riot_lol_api_key) if settings.riot_lol_api_key else None
         )
+        self.xbox_budget = RequestBudget()
         self.xbox_source = (
-            OpenXblProvider(settings.openxbl_api_key, RequestBudget())
+            OpenXblProvider(settings.openxbl_api_key, self.xbox_budget)
             if settings.openxbl_api_key
             else None
         )
@@ -436,6 +441,14 @@ class Container:
             self.lol_poller = None
 
     def _assemble_achievement_pollers(self, bot) -> None:
+        xbox_schedules = {
+            "adaptive": lambda: AdaptiveBudgetSchedule(
+                lambda: self.xbox_budget.remaining(Priority.ACHIEVEMENTS)
+            ),
+        }
+        steam_schedules = {
+            "fixed": lambda: FixedIntervalSchedule(self.settings.steam_poll_seconds),
+        }
         self.xbox_poller = None
         if self.xbox_source:
             publisher = DiscordAchievementPublisher(bot, self.game_channels, XboxPresenter())
@@ -448,6 +461,7 @@ class Container:
                 publisher,
                 self.clock,
                 rewards=self.rewards,
+                schedule=xbox_schedules[self.settings.xbox_poll_strategy](),
             )
             digest = GamePassDigest("xbox", self.xbox_source, self.xbox_repository, self.clock)
             self.xbox_poller = AchievementPoller(cycle, digest, publisher)
@@ -463,6 +477,7 @@ class Container:
                 publisher,
                 self.clock,
                 rewards=self.rewards,
+                schedule=steam_schedules[self.settings.steam_poll_strategy](),
             )
             self.steam_poller = AchievementPoller(cycle)
 

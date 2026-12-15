@@ -54,6 +54,31 @@ def test_config(monkeypatch):
         Settings.from_env(load_file=False)
 
 
+def test_polling_config(monkeypatch):
+    monkeypatch.setenv("DISCORD_TOKEN", "token")
+    for name in ("STEAM_POLL_SECONDS", "STEAM_POLL_STRATEGY", "XBOX_POLL_STRATEGY"):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings.from_env(load_file=False)
+    assert (settings.steam_poll_seconds, settings.steam_poll_strategy) == (300, "fixed")
+    assert settings.xbox_poll_strategy == "adaptive"
+    monkeypatch.setenv("STEAM_POLL_SECONDS", "60")
+    monkeypatch.setenv("STEAM_POLL_STRATEGY", " FIXED ")
+    monkeypatch.setenv("XBOX_POLL_STRATEGY", " ADAPTIVE ")
+    assert Settings.from_env(load_file=False).steam_poll_seconds == 60
+    for value in ("59", "inválido", "1.5"):
+        monkeypatch.setenv("STEAM_POLL_SECONDS", value)
+        with pytest.raises(
+            ConfigError, match=r"STEAM_POLL_SECONDS deve ser um inteiro de pelo menos 60\."
+        ):
+            Settings.from_env(load_file=False)
+    monkeypatch.setenv("STEAM_POLL_SECONDS", "300")
+    for name in ("STEAM_POLL_STRATEGY", "XBOX_POLL_STRATEGY"):
+        with monkeypatch.context() as env:
+            env.setenv(name, "desconhecida")
+            with pytest.raises(ConfigError, match=name):
+                Settings.from_env(load_file=False)
+
+
 async def test_service():
     service = GuildSettingsService(FakeSettingsRepository())
     await service.set_channel(1, ChannelKind.QUOTES, 42)

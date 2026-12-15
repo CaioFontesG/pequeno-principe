@@ -35,6 +35,9 @@ class Settings:
     xbox_data_source: str = "openxbl"
     steam_api_key: str | None = field(default=None, repr=False)
     steam_data_source: str = "web_api"
+    steam_poll_seconds: int = 300
+    steam_poll_strategy: str = "fixed"
+    xbox_poll_strategy: str = "adaptive"
 
     @classmethod
     def from_env(cls, *, load_file: bool = True) -> Settings:
@@ -91,6 +94,18 @@ class Settings:
         steam_data_source = os.getenv("STEAM_DATA_SOURCE", "web_api").strip().lower()
         if steam_data_source != "web_api":
             raise ConfigError("STEAM_DATA_SOURCE deve ser web_api.")
+        try:
+            steam_poll_seconds = int(os.getenv("STEAM_POLL_SECONDS", "300"))
+            if steam_poll_seconds < 60:
+                raise ValueError
+        except ValueError as exc:
+            raise ConfigError("STEAM_POLL_SECONDS deve ser um inteiro de pelo menos 60.") from exc
+        steam_poll_strategy = os.getenv("STEAM_POLL_STRATEGY", "fixed").strip().lower()
+        if steam_poll_strategy != "fixed":
+            raise ConfigError("STEAM_POLL_STRATEGY deve ser fixed.")
+        xbox_poll_strategy = os.getenv("XBOX_POLL_STRATEGY", "adaptive").strip().lower()
+        if xbox_poll_strategy != "adaptive":
+            raise ConfigError("XBOX_POLL_STRATEGY deve ser adaptive.")
         return cls(
             token,
             db,
@@ -114,4 +129,7 @@ class Settings:
             xbox_data_source,
             os.getenv("STEAM_API_KEY", "").strip() or None,
             steam_data_source,
+            steam_poll_seconds,
+            steam_poll_strategy,
+            xbox_poll_strategy,
         )
