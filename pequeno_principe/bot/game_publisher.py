@@ -47,7 +47,8 @@ class DiscordGamePublisher:
                     return item[0]
 
                 def header(self, batch, index):
-                    return "🏅 Destaques de LoL" + (" · continuação" if index else "")
+                    label = "LoL" if game == "lol" else game.upper()
+                    return f"🏅 Destaques de {label}" + (" · continuação" if index else "")
 
             counts = {}
             for _, identity, _delivery_keys in pending_cards:

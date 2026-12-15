@@ -5,7 +5,7 @@ from pequeno_principe.domain.game_events import (
     match_delivery_key,
     promotion_delivery_key,
 )
-from pequeno_principe.domain.game_stats import GameLink, Match, Participant, Queue, Rank, Tier
+from pequeno_principe.domain.game_stats import GameLink, Match, Participant, Queue, Rank, Tier, Unit
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.ports.game_stats import GameUnauthorized
@@ -84,6 +84,43 @@ async def test_baseline_empty_first_match_shared_and_promotion(setup):
     assert source.calls == ["m"]
     await poller.cycle()
     assert not publisher.batches[-1].matches and not publisher.batches[-1].promotions
+
+
+async def test_tft_streak_persists_and_reprocessing_does_not_increment(setup):
+    repo, source, publisher, poller = setup
+    link = GameLink(1, 1, "tft", "a", "tag", "a")
+    await repo.save_link(link)
+    source.ids["a"] = ["baseline"]
+    await poller.cycle()
+    assert (await repo.get_link(1, 1, "tft")).first_streak == 0
+    source.ids["a"] = ["second", "first", "baseline"]
+    await poller.cycle()
+    assert (await repo.get_link(1, 1, "tft")).first_streak == 2
+    assert publisher.batches[-1].matches[0].results[0].first_streak == 2
+    await poller.cycle()
+    assert (await repo.get_link(1, 1, "tft")).first_streak == 2
+
+
+async def test_catalog_failure_does_not_stop_cycle(setup, caplog):
+    repo, source, publisher, poller = setup
+    link = GameLink(1, 1, "tft", "a", "tag", "a")
+    await repo.save_link(link)
+    await poller.cycle()
+
+    class BrokenCatalog:
+        async def cost_for(self, api_name):
+            raise RuntimeError("secret-url")
+
+    async def match(match_id, platform):
+        return Match(match_id, (Participant("a", 1, 8, units=(Unit("x", 3),)),), Q)
+
+    source.match = match
+    poller.tft_catalog = BrokenCatalog()
+    source.ids["a"] = ["new"]
+    await poller.cycle()
+    assert await repo.was_match_processed(link, "new")
+    assert not publisher.batches[-1].tft_events
+    assert "secret-url" not in caplog.text
 
 
 async def test_limit_retry_delivery_log_and_relink(setup):

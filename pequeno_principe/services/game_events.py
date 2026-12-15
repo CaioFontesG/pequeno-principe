@@ -1,5 +1,7 @@
+import logging
 import time
 from collections import defaultdict
+from dataclasses import replace
 
 from pequeno_principe.domain.game_events import (
     EventBatch,
@@ -10,10 +12,15 @@ from pequeno_principe.domain.game_events import (
     RankedMatchEvent,
     SnapshotDiff,
     SnapshotUpdate,
+    TftThreeStarEvent,
 )
 from pequeno_principe.domain.game_stats import LolParticipant, Participant, Rank, RatedRank, Tier
 from pequeno_principe.domain.lol_queues import play_queue
 from pequeno_principe.ports.game_events import MatchSummarizer
+from pequeno_principe.ports.tft_unit_catalog import TftUnitCatalog
+
+logger = logging.getLogger(__name__)
+_last_catalog_warning = float("-inf")
 
 
 class TftMatchSummarizer:
@@ -31,7 +38,56 @@ class TftMatchSummarizer:
         )
 
     def special_events(self, snapshot, queues):
-        return (), None
+        streak = snapshot.link.first_streak
+        for match in reversed(snapshot.new_matches):
+            if match.queue not in queues:
+                continue
+            participant = next(
+                (p for p in match.participants if p.puuid == snapshot.link.puuid), None
+            )
+            if isinstance(participant, Participant) and participant.placement is not None:
+                streak = streak + 1 if participant.placement == 1 else 0
+        return (), SnapshotUpdate(first_streak=streak)
+
+
+async def tft_three_star_events(snapshots, queues, catalog: TftUnitCatalog):
+    global _last_catalog_warning
+    events = {}
+    for snapshot in snapshots:
+        for match in snapshot.new_matches:
+            if match.queue not in queues:
+                continue
+            participant = next(
+                (p for p in match.participants if p.puuid == snapshot.link.puuid), None
+            )
+            if not isinstance(participant, Participant):
+                continue
+            candidates = []
+            for unit in participant.units:
+                if unit.stars != 3:
+                    continue
+                try:
+                    cost = await catalog.cost_for(unit.api_name)
+                except Exception:
+                    cost = None
+                    now = time.monotonic()
+                    if now - _last_catalog_warning >= 3600:
+                        logger.warning("Catálogo de unidades do TFT indisponível")
+                        _last_catalog_warning = now
+                if type(cost) is int and cost >= 4:
+                    candidates.append((cost, unit.api_name, unit))
+            if candidates:
+                cost, _, unit = sorted(candidates, key=lambda x: (-x[0], x[1]))[0]
+                event = TftThreeStarEvent(snapshot.link, match.id, unit, cost)
+                key = (snapshot.link.guild_id, match.id)
+                previous = events.get(key)
+                if previous is None or (-cost, unit.api_name, snapshot.link.user_id) < (
+                    -previous.cost,
+                    previous.unit.api_name,
+                    previous.link.user_id,
+                ):
+                    events[key] = event
+    return tuple(events.values())
 
 
 class LolMatchSummarizer:
@@ -107,6 +163,18 @@ class SnapshotEventEngine:
             special_events.extend(events)
             if update is not None:
                 updates.append((snapshot.link, update))
+            streaks = {}
+            if self.game == "tft":
+                streak = snapshot.link.first_streak
+                for match in reversed(snapshot.new_matches):
+                    if match.queue not in self.queues:
+                        continue
+                    participant = next(
+                        (p for p in match.participants if p.puuid == snapshot.link.puuid), None
+                    )
+                    if isinstance(participant, Participant) and participant.placement is not None:
+                        streak = streak + 1 if participant.placement == 1 else 0
+                        streaks[match.id] = streak
             for queue in self.queues:
                 before = snapshot.previous_ranks.get(queue)
                 after = snapshot.current_ranks.get(queue)
@@ -144,6 +212,8 @@ class SnapshotEventEngine:
                 result = self.summarizer.summarize(snapshot.link, participant, delta)
                 if result is None:
                     continue
+                if isinstance(result, MatchResult):
+                    result = replace(result, first_streak=streaks.get(match.id, 0))
                 grouped[(snapshot.link.guild_id, match.queue, match.id)].append(result)
         matches = tuple(
             RankedMatchEvent(self.game, guild, queue, match_id, tuple(results))

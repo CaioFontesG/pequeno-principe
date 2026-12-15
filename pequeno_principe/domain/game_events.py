@@ -31,6 +31,15 @@ class MatchResult:
     traits: tuple[Trait, ...]
     three_star_units: tuple[Unit, ...]
     points_change: int | None
+    first_streak: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class TftThreeStarEvent:
+    link: GameLink
+    match_id: str
+    unit: Unit
+    cost: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +97,7 @@ class EventBatch:
     lol_events: tuple[LolSpecialEvent, ...] = ()
     snapshot_updates: tuple[tuple[GameLink, SnapshotUpdate], ...] = ()
     challenge_level_changes: frozenset[tuple[int, int, str]] = frozenset()
+    tft_events: tuple[TftThreeStarEvent, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +111,7 @@ class CollectorResult:
 @dataclass(frozen=True, slots=True)
 class SnapshotUpdate:
     loss_streak: int | None = None
+    first_streak: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

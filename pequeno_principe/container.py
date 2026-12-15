@@ -413,6 +413,7 @@ class Container:
                     ),
                     self.clock,
                 ),
+                tft_catalog=self.game_names,
             )
         else:
             self.game_poller = None

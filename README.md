@@ -194,6 +194,13 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+No TFT, a maior raridade aplicável prevalece: Mestre ou superior e unidades de
+custo 5 com três estrelas são lendários; Platina ou superior, unidades de custo
+4 e primeiros lugares consecutivos são raros; promoção de elo e primeiro lugar
+são incomuns; top 4 e promoção de divisão são comuns. A sequência considera só
+partidas ranqueadas novas. O catálogo de custos usa cache com expiração e falhas
+não interrompem a coleta nem geram eventos com custo desconhecido.
+
 O histórico de LoL consulta até 20 partidas recentes em uma requisição, sem filtro
 de fila. Cada partida ainda não processada exige uma consulta de detalhes (compartilhada
 no ciclo entre vínculos da mesma partida). Quadras e pentas em filas não ranqueadas

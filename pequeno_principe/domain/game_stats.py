@@ -165,6 +165,7 @@ class GameLink:
     platform: str = "br1"
     zoeira: bool | None = False
     loss_streak: int = 0
+    first_streak: int = 0
 
 
 @dataclass(frozen=True, slots=True)

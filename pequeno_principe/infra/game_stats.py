@@ -105,15 +105,18 @@ class SQLiteGameStats:
             self.database.connection() as db,
             db.execute(
                 "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
-                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0),COALESCE(s.streak,0) "
+                "FROM game_links l "
                 "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
                 "AND p.user_id=l.user_id AND p.game=l.game "
+                "LEFT JOIN tft_first_streaks s ON s.guild_id=l.guild_id "
+                "AND s.user_id=l.user_id AND s.game=l.game "
                 "WHERE l.guild_id=? AND l.user_id=? AND l.game=?",
                 (guild_id, user_id, game),
             ) as cursor,
         ):
             row = await cursor.fetchone()
-            return GameLink(*row[:7], bool(row[7]), row[8]) if row else None
+            return GameLink(*row[:7], bool(row[7]), row[8], row[9]) if row else None
 
     async def delete_link(self, guild_id: int, user_id: int, game: str) -> bool:
         async with self.database.transaction() as db:
@@ -128,28 +131,38 @@ class SQLiteGameStats:
             self.database.connection() as db,
             db.execute(
                 "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
-                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0),COALESCE(s.streak,0) "
+                "FROM game_links l "
                 "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
                 "AND p.user_id=l.user_id AND p.game=l.game "
+                "LEFT JOIN tft_first_streaks s ON s.guild_id=l.guild_id "
+                "AND s.user_id=l.user_id AND s.game=l.game "
                 "WHERE l.guild_id=? AND l.game=? ORDER BY l.user_id",
                 (guild_id, game),
             ) as cursor,
         ):
-            return [GameLink(*row[:7], bool(row[7]), row[8]) for row in await cursor.fetchall()]
+            return [
+                GameLink(*row[:7], bool(row[7]), row[8], row[9]) for row in await cursor.fetchall()
+            ]
 
     async def all_links(self, game: str) -> list[GameLink]:
         async with (
             self.database.connection() as db,
             db.execute(
                 "SELECT l.guild_id,l.user_id,l.game,l.name,l.tag,l.puuid,l.platform, "
-                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0) FROM game_links l "
+                "COALESCE(p.fun_enabled,0),COALESCE(p.loss_streak,0),COALESCE(s.streak,0) "
+                "FROM game_links l "
                 "LEFT JOIN game_event_preferences p ON p.guild_id=l.guild_id "
                 "AND p.user_id=l.user_id AND p.game=l.game "
+                "LEFT JOIN tft_first_streaks s ON s.guild_id=l.guild_id "
+                "AND s.user_id=l.user_id AND s.game=l.game "
                 "WHERE l.game=? ORDER BY l.guild_id,l.user_id",
                 (game,),
             ) as cursor,
         ):
-            return [GameLink(*row[:7], bool(row[7]), row[8]) for row in await cursor.fetchall()]
+            return [
+                GameLink(*row[:7], bool(row[7]), row[8], row[9]) for row in await cursor.fetchall()
+            ]
 
     async def is_baselined(self, link: GameLink) -> bool:
         async with (
@@ -188,6 +201,12 @@ class SQLiteGameStats:
                     "UPDATE game_event_preferences SET loss_streak=? "
                     "WHERE guild_id=? AND user_id=? AND game=?",
                     (update.loss_streak, link.guild_id, link.user_id, link.game),
+                )
+            if update is not None and update.first_streak is not None:
+                await db.execute(
+                    "INSERT INTO tft_first_streaks VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(guild_id,user_id,game) DO UPDATE SET streak=excluded.streak",
+                    (link.guild_id, link.user_id, link.game, update.first_streak),
                 )
             for queue, rank in ranks.items():
                 await self._save_rank(db, link, queue, rank)
