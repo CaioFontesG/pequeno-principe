@@ -108,6 +108,7 @@ class AchievementEvent:
     rarity_percentage: float | None = None
     value: int | None = None
     image_url: str | None = None
+    cover_url: str | None = None
 
     @property
     def rarity(self) -> Rarity:

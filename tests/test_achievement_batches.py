@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -10,6 +11,7 @@ from pequeno_principe.bot.achievement_cards import AchievementCardPresenter
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
 from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.domain.achievements import AchievementEvent, AchievementKind, LinkedPlayer
+from pequeno_principe.domain.cards import Card
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.services.achievement_cycle import AchievementCycle
@@ -41,7 +43,7 @@ def data():
             "J" * 400,
             "N" * 400,
             10,
-            0.5,
+            50.5,
             image_url="https://example.com/a.png",
         )
         for i in range(12)
@@ -59,7 +61,9 @@ def test_presenter_and_chunked():
     now, player, events = data()
     card = presenter({("xbox", 2, "0"): 20}).card(events[0])
     assert len(card.title) <= 150 and len(card.description) <= 300
-    assert "10 G" in card.description and "💎" in card.description and "+20 🪙" in card.description
+    assert (
+        "10 G" in card.description and "50.5%" in card.description and "+20 🪙" in card.description
+    )
     assert card.image_url == events[0].image_url
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     assert presenter().card(completion).title == "🏆 100% concluído!"
@@ -189,3 +193,88 @@ async def test_cycle_presence_failure_and_skipped_check(monkeypatch):
         await cycle.run()
     assert playing == [None, None, events[0].title_name]
     assert provider.presences.await_count == 2
+
+
+@pytest.mark.parametrize("platform,unit", [("xbox", "G"), ("steam", "")])
+def test_rarity_styles(platform, unit):
+    _, player, events = data()
+    player = replace(player, platform=platform)
+    event = replace(events[0], player=player, name="@everyone <@&1>", title_name="Jogo <@&1>")
+    view = AchievementCardPresenter(
+        SimpleNamespace(emoji="🎮", label=platform, unit=unit),
+        "Jogador",
+        "Jogo",
+        {(platform, 2, "0"): 20},
+    )
+    common = view.card(replace(event, rarity_percentage=None))
+    assert not common.standalone and common.color is None and common.image_url == event.image_url
+    uncommon = view.card(replace(event, rarity_percentage=12.5))
+    assert uncommon.color and "**12,5%**" in uncommon.description and not uncommon.standalone
+    rare = view.card(replace(event, rarity_percentage=2.5))
+    assert (
+        rare.standalone and rare.title == "💎 Conquista rara" and rare.hero_url == event.image_url
+    )
+    assert rare.image_url is None and ("% dos jogadores", "2,5%", True) in rare.fields
+    assert any(name == "+20 moedas" for name, _, _ in rare.fields)
+    legendary = view.card(
+        replace(event, rarity_percentage=0.5, cover_url="https://example.com/cover")
+    )
+    assert legendary.standalone and legendary.title == "🏆 Conquista lendária"
+    assert (
+        legendary.hero_url == "https://example.com/cover" and legendary.image_url == event.image_url
+    )
+    assert legendary.mention_user_ids == (2,) and "<@2>" in legendary.content
+    assert "<@&1>" not in legendary.description and "<@&1>" not in legendary.fields[0][1]
+    assert view.card(replace(event, rarity_percentage=0.5)).hero_url == event.image_url
+    assert view.card(replace(event, rarity_percentage=0.5, image_url=None)).hero_url is None
+
+
+async def test_mixed_batches_and_resume():
+    _, _, events = data()
+    events += [
+        replace(events[0], key="rare", rarity_percentage=2),
+        replace(events[0], key="legendary", rarity_percentage=0.5),
+    ]
+    pending = events[:]
+    sink = SimpleNamespace(send=AsyncMock(side_effect=[True, True, True, False, True]))
+    publisher = BatchPublisher(sink)
+    delivered_batches = []
+
+    async def delivered(batch):
+        delivered_batches.append(batch[:])
+        for item in batch:
+            pending.remove(item)
+
+    assert await publisher.publish(1, "achievements", pending[:], presenter(), delivered)
+    assert [len(batch) for batch in delivered_batches] == [10, 2, 1]
+    assert [item.key for item in pending] == ["legendary"]
+    assert await publisher.publish(1, "achievements", pending[:], presenter(), delivered)
+    assert [len(batch) for batch in delivered_batches] == [10, 2, 1, 1]
+    assert not pending
+
+
+async def test_character_limit_and_allowed_mentions():
+    sink = SimpleNamespace(send=AsyncMock(return_value=True))
+    view = SimpleNamespace(
+        card=lambda item: Card(str(item), "x" * 3000), header=lambda batch, index: str(index)
+    )
+    delivered = AsyncMock()
+    assert await BatchPublisher(sink).publish(1, "achievements", [1, 2, 3], view, delivered)
+    assert [len(call.args[3]) for call in sink.send.await_args_list] == [1, 1, 1]
+    assert all(
+        sum(card.size for card in call.args[3]) <= 6000 for call in sink.send.await_args_list
+    )
+
+    _, _, events = data()
+    event = replace(events[0], rarity_percentage=0.5, name="@everyone <@&1>")
+    card = presenter().card(event)
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(get_channel=lambda _: channel)
+    discord_sink = DiscordMessageSink(
+        SimpleNamespace(get_guild=lambda _: guild),
+        SimpleNamespace(get_channel=AsyncMock(return_value=1)),
+        sleep=AsyncMock(),
+    )
+    await discord_sink.send(1, "achievements", card.content, [card])
+    mentions = channel.send.await_args.kwargs["allowed_mentions"].to_dict()
+    assert mentions == {"parse": [], "users": [2]}

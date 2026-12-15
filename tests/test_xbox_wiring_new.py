@@ -70,7 +70,7 @@ async def test_publications(publisher):
     now = datetime.now(UTC)
     player = LinkedPlayer(1, 2, "xbox", "id", "tag", now)
     event = AchievementEvent(
-        AchievementKind.ACHIEVEMENT, player, "key", now, "game", "Jogo", "Vitória", 10, 0.5
+        AchievementKind.ACHIEVEMENT, player, "key", now, "game", "Jogo", "Vitória", 10, 50.5
     )
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     session = AchievementSession(player, "game", "Jogo", (event, completion))
@@ -78,7 +78,7 @@ async def test_publications(publisher):
     sent = channel.send.call_args.kwargs
     assert "Jogador" in sent["content"] and "Jogo" in sent["content"]
     assert "Vitória" in sent["embeds"][0].title
-    assert "10 G" in sent["embeds"][0].description and "💎" in sent["embeds"][0].description
+    assert "10 G" in sent["embeds"][0].description and "50.5%" in sent["embeds"][0].description
     assert "100%" in sent["embeds"][1].title
     long_session = AchievementSession(player, "game", "Jogo", (event,) * 200)
     channel.send.reset_mock()

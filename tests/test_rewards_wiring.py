@@ -238,8 +238,14 @@ async def test_achievement_presentation_cap_and_zero(rewards):
         SimpleNamespace(unit="G", emoji="x", label="Xbox"),
     )
     await publisher.publish_session(AchievementSession(player, None, "Game", events), coins)
-    description = " ".join(e.description for e in channel.send.await_args.kwargs["embeds"])
-    assert "+20 🪙" in description and description.count("🪙") == 1
+    fields = [
+        field
+        for call in channel.send.await_args_list
+        for e in call.kwargs["embeds"]
+        for field in e.fields
+    ]
+    assert [field.name for field in fields].count("+20 moedas") == 1
+    assert sum(field.value.count("🪙") for field in fields) == 1
     milestone = AchievementEvent(
         AchievementKind.MILESTONE, player, "m", rewards.clock.now(), value=1000
     )

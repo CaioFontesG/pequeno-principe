@@ -55,12 +55,29 @@ class DiscordMessageSink:
                     return False
                 embeds = []
                 for card in cards:
-                    item = embed(card.description, title=card.title)
+                    item = embed(
+                        card.description, title=card.title, color=card.color, footer=card.footer
+                    )
                     if card.image_url:
                         item.set_thumbnail(url=card.image_url)
+                    if card.hero_url:
+                        item.set_image(url=card.hero_url)
+                    for name, value, inline in card.fields:
+                        item.add_field(name=name, value=value, inline=inline)
                     embeds.append(item)
                 await channel.send(
-                    content=header, embeds=embeds, allowed_mentions=discord.AllowedMentions.none()
+                    content=header,
+                    embeds=embeds,
+                    allowed_mentions=discord.AllowedMentions(
+                        users=[
+                            discord.Object(id=user_id)
+                            for card in cards
+                            for user_id in card.mention_user_ids
+                        ],
+                        everyone=False,
+                        roles=False,
+                        replied_user=False,
+                    ),
                 )
                 await self.sleep(self.spacing)
                 return True
