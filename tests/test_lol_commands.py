@@ -25,11 +25,12 @@ async def test_lol_profile_calculates_and_caches_recent_matches():
         return LolParticipant("player", champion, win, 2, 3, 4, 10, 100, 5, 1000, 0, 0, 1)
 
     history = SimpleNamespace(
-        match_ids=AsyncMock(return_value=["a", "b"]),
+        match_ids=AsyncMock(return_value=["a", "normal", "b"]),
         match=AsyncMock(
             side_effect=[
-                Match("a", (participant("Ahri", True),)),
-                Match("b", (participant("Ahri", False),)),
+                Match("a", (participant("Ahri", True),), Queue.RANKED_SOLO_5x5),
+                Match("normal", (participant("Lux", True),), queue_id=450),
+                Match("b", (participant("Ahri", False),), Queue.RANKED_FLEX_SR),
             ]
         ),
     )

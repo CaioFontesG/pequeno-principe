@@ -1,3 +1,4 @@
+import time
 from collections import defaultdict
 
 from pequeno_principe.domain.game_events import (
@@ -11,6 +12,7 @@ from pequeno_principe.domain.game_events import (
     SnapshotUpdate,
 )
 from pequeno_principe.domain.game_stats import LolParticipant, Participant, Rank, RatedRank, Tier
+from pequeno_principe.domain.lol_queues import play_queue, queue_name
 from pequeno_principe.ports.game_events import MatchSummarizer
 
 
@@ -33,6 +35,9 @@ class TftMatchSummarizer:
 
 
 class LolMatchSummarizer:
+    def __init__(self, *, clock=time.time):
+        self.clock = clock
+
     def summarize(self, link, participant, delta):
         if not isinstance(participant, LolParticipant):
             return None
@@ -42,19 +47,34 @@ class LolMatchSummarizer:
         events = []
         streak = snapshot.link.loss_streak
         for match in reversed(snapshot.new_matches):
-            if match.queue not in queues:
-                continue
+            ranked = match.queue in queues
             participant = next(
                 (p for p in match.participants if p.puuid == snapshot.link.puuid), None
             )
             if not isinstance(participant, LolParticipant):
                 continue
+            recent = (
+                match.ended_at_ms is not None
+                and 0 <= self.clock() * 1000 - match.ended_at_ms <= 12 * 60 * 60 * 1000
+            )
+            eligible = ranked or (play_queue(match.queue_id) and recent)
             for kind, count in (
                 ("pentakill", participant.pentakills),
                 ("quadrakill", participant.quadrakills),
             ):
-                if count > 0:
-                    events.append(LolSpecialEvent(snapshot.link, match.id, kind, count))
+                if eligible and count > 0:
+                    events.append(
+                        LolSpecialEvent(
+                            snapshot.link,
+                            match.id,
+                            kind,
+                            count,
+                            queue_name(match.queue_id, match.game_mode),
+                        )
+                    )
+            # A sequência e a zoeira medem apenas o desempenho competitivo ranqueado.
+            if not ranked:
+                continue
             streak = 0 if participant.win else streak + 1
             if snapshot.link.zoeira:
                 if participant.deaths >= 10 and participant.kills == 0:

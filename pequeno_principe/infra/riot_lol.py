@@ -32,17 +32,12 @@ class RiotApiLolProvider(RiotSource):
     async def match_ids(self, puuid, platform="br1"):
         region = self._region(platform)
         path = f"/lol/match/v5/matches/by-puuid/{quote(puuid, safe='')}/ids"
-        ids = []
-        for queue in (420, 440):
-            data = await self._request(region, f"{path}?queue={queue}")
-            if isinstance(data, list):
-                ids.extend(item for item in data if isinstance(item, str))
-
-        def order(match_id):
-            suffix = match_id.rpartition("_")[2]
-            return int(suffix) if suffix.isdecimal() else -1
-
-        return sorted(dict.fromkeys(ids), key=order, reverse=True)[:5]
+        data = await self._request(region, f"{path}?count=20")
+        return (
+            list(dict.fromkeys(item for item in data if isinstance(item, str)))
+            if isinstance(data, list)
+            else []
+        )
 
     async def match(self, match_id, platform="br1"):
         data = await self._request(

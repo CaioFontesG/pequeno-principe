@@ -56,7 +56,7 @@ class LolPresenter:
                     (key,),
                     f"🏆 {label}!",
                     f"**{name}** conseguiu {event.value} {label.lower()} "
-                    f"na partida {safe(event.match_id)}!{reward}",
+                    f"em {safe(event.queue_name)} · partida {safe(event.match_id)}!{reward}",
                 )
             elif event.kind == "zero_kills":
                 yield Publication(

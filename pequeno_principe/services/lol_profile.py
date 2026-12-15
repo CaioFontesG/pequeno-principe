@@ -41,11 +41,15 @@ class LolProfileService:
                 if isinstance(rank, Rank):
                     ranks[queue] = rank
             matches = []
-            for match_id in (await self.history.match_ids(link.puuid, link.platform))[:10]:
+            for match_id in await self.history.match_ids(link.puuid, link.platform):
                 match = await self.history.match(match_id, link.platform)
+                if match.queue not in (Queue.RANKED_SOLO_5x5, Queue.RANKED_FLEX_SR):
+                    continue
                 participant = next((p for p in match.participants if p.puuid == link.puuid), None)
                 if isinstance(participant, LolParticipant):
                     matches.append(participant)
+                    if len(matches) == 10:
+                        break
             champions = Counter(p.champion for p in matches if p.champion)
             profile = LolProfile(
                 ranks,

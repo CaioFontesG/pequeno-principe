@@ -73,6 +73,7 @@ class LolSpecialEvent:
     match_id: str
     kind: str
     value: int
+    queue_name: str = "Partida"
 
 
 @dataclass(frozen=True, slots=True)

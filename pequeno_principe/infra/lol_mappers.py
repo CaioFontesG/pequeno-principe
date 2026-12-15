@@ -4,11 +4,9 @@ from pequeno_principe.domain.game_stats import (
     LolParticipant,
     Mastery,
     Match,
-    Queue,
 )
+from pequeno_principe.domain.lol_queues import RANKED_QUEUES
 from pequeno_principe.infra.rank_mappers import map_ranks as map_game_ranks
-
-QUEUES = {420: Queue.RANKED_SOLO_5x5, 440: Queue.RANKED_FLEX_SR}
 
 
 def number(value):
@@ -19,7 +17,7 @@ def number(value):
 
 
 def map_ranks(data):
-    return map_game_ranks(data if isinstance(data, list) else [], QUEUES.values())
+    return map_game_ranks(data if isinstance(data, list) else [], RANKED_QUEUES.values())
 
 
 def participant(p, duration=0):
@@ -45,10 +43,18 @@ def map_match(data, match_id):
     info = data.get("info") if isinstance(data.get("info"), dict) else {}
     metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     players = info.get("participants") if isinstance(info.get("participants"), list) else []
+    queue_id = info.get("queueId")
+    queue_id = queue_id if type(queue_id) is int else None
+    ended = number(info.get("gameEndTimestamp"))
+    if not ended and number(info.get("gameStartTimestamp")) and number(info.get("gameDuration")):
+        ended = number(info["gameStartTimestamp"]) + number(info["gameDuration"]) * 1000
     return Match(
         str(metadata.get("matchId") or match_id),
         tuple(participant(p, info.get("gameDuration")) for p in players if isinstance(p, dict)),
-        QUEUES.get(info.get("queueId")),
+        RANKED_QUEUES.get(queue_id),
+        queue_id,
+        info.get("gameMode") if isinstance(info.get("gameMode"), str) else None,
+        ended or None,
     )
 
 

@@ -143,6 +143,9 @@ class Match:
     id: str
     participants: tuple[Participant | LolParticipant, ...]
     queue: Queue | None = None
+    queue_id: int | None = None
+    game_mode: str | None = None
+    ended_at_ms: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

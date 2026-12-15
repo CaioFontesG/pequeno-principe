@@ -192,6 +192,11 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+O histórico de LoL consulta até 20 partidas recentes em uma requisição, sem filtro
+de fila. Cada partida ainda não processada exige uma consulta de detalhes (compartilhada
+no ciclo entre vínculos da mesma partida). Quadras e pentas em filas não ranqueadas
+são anunciados apenas até 12 horas após o fim, evitando anúncios antigos na migração.
+
 Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
 
 O catálogo do Game Pass é consultado no máximo uma vez por dia, compartilhado entre servidores. As novidades são entregues apenas aos servidores com canal Xbox configurado no momento da descoberta; configurar um canal depois não recupera anúncios antigos. Se não houver nenhum canal, as novidades aguardam até que um canal esteja disponível. Envios pendentes são retomados sem consultar novamente a API, por até sete dias, com limite de 1.000 entregas pendentes por plataforma; ao atingir o limite, as mais antigas são descartadas.
