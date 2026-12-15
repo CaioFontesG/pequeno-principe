@@ -86,7 +86,8 @@ INTRO = {
     "Organização": "Combine eventos, acompanhe jogos e celebre aniversários com a turma.",
     "Stats e lembretes": "Veja a atividade do servidor ou crie um lembrete para você.",
     "Configuração e admin": (
-        "Configure os canais de quotes, boas-vindas e anúncios. "
+        "Configure os canais de quotes e boas-vindas. Use /configurar anuncios para escolher "
+        "o canal do Clash e resumo semanal; sem ele, usam conquistas. Promoções têm canal próprio. "
         "Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher "
         "nada. A Steam usa o canal de conquistas para conquistas e 'bora jogar'. "
         "Aqui você também encontra as opções do guia."

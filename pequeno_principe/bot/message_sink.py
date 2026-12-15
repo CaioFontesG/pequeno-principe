@@ -1,8 +1,11 @@
 import asyncio
+import logging
 
 import discord
 
 from pequeno_principe.bot.responses import embed
+
+log = logging.getLogger(__name__)
 
 
 async def resolve_channel(bot, channels, guild_id, key):
@@ -11,6 +14,27 @@ async def resolve_channel(bot, channels, guild_id, key):
         return None
     channel_id = await channels.get_channel(guild_id, key)
     return guild.get_channel(channel_id) if channel_id else None
+
+
+async def resolve_announcement_channel(bot, channels, guild_id, fallback="achievements"):
+    key = "announcements" if await channels.get_channel(guild_id, "announcements") else fallback
+    return await resolve_channel(bot, channels, guild_id, key)
+
+
+async def send_announcement(channel, message):
+    if channel is None:
+        return False
+    member = channel.guild.me
+    permissions = channel.permissions_for(member) if member is not None else None
+    if permissions is None or not permissions.send_messages or not permissions.embed_links:
+        log.warning("Sem permissão para enviar anúncio com embed no canal %s", channel.id)
+        return False
+    try:
+        await channel.send(embed=message, allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException:
+        log.warning("Falha ao enviar anúncio no canal %s", channel.id, exc_info=True)
+        return False
+    return True
 
 
 class DiscordMessageSink:
