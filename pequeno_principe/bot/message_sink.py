@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import discord
 
-from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.responses import render_card
 from pequeno_principe.ports.messages import SendResult, SendStatus
 
 log = logging.getLogger(__name__)
@@ -92,16 +92,7 @@ class DiscordMessageSink:
                     return SendResult(SendStatus.UNAVAILABLE)
                 embeds = []
                 for card in cards:
-                    item = embed(
-                        card.description, title=card.title, color=card.color, footer=card.footer
-                    )
-                    if card.image_url:
-                        item.set_thumbnail(url=card.image_url)
-                    if card.hero_url:
-                        item.set_image(url=card.hero_url)
-                    for name, value, inline in card.fields:
-                        item.add_field(name=name, value=value, inline=inline)
-                    embeds.append(item)
+                    embeds.append(render_card(card))
                 if nonce and embeds:
                     embeds[-1].set_footer(text=encode_nonce(embeds[-1].footer.text, nonce))
                 options = {"nonce": nonce} if nonce is not None else {}

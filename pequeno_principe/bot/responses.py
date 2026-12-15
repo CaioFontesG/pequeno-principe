@@ -1,5 +1,22 @@
 import discord
 
+from pequeno_principe.domain.cards import Card
+
+
+def render_card(card: Card) -> discord.Embed:
+    result = embed(card.description, title=card.title, color=card.color, footer=card.footer)
+    if card.image_url:
+        result.set_thumbnail(url=card.image_url)
+    if card.hero_url:
+        result.set_image(url=card.hero_url)
+    if card.author:
+        result.set_author(name=card.author.name, icon_url=card.author.icon_url)
+    if card.timestamp is not None:
+        result.timestamp = card.timestamp
+    for name, value, inline in card.fields:
+        result.add_field(name=name, value=value, inline=inline)
+    return result
+
 
 def embed(
     message: str, *, title: str = "Pequeno Príncipe", color: int | None = None, footer: str = ""
