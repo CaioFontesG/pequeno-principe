@@ -4,6 +4,7 @@ import discord
 
 from pequeno_principe.bot.game_publisher import Publication
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
+from pequeno_principe.domain.lol_queues import queue_name
 
 
 def safe(value):
@@ -54,9 +55,10 @@ class LolPresenter:
                 yield Publication(
                     "achievements",
                     (key,),
-                    f"🏆 {label}!",
+                    f"🏆 {label} no {safe(queue_name(event.queue_id, event.game_mode))}!",
                     f"**{name}** conseguiu {event.value} {label.lower()} "
-                    f"em {safe(event.queue_name)} · partida {safe(event.match_id)}!{reward}",
+                    f"em {safe(queue_name(event.queue_id, event.game_mode))} "
+                    f"· partida {safe(event.match_id)}!{reward}",
                 )
             elif event.kind == "zero_kills":
                 yield Publication(

@@ -42,6 +42,8 @@ def test_play_events_by_queue(queue_id, expected):
     engine = SnapshotEventEngine("lol", [Q], LolMatchSummarizer(clock=lambda: 100000))
     batch = engine.diff((SnapshotDiff(link, {}, {}, (map_match({"info": info}, "m"),)),))
     assert [e.kind for e in batch.lol_events] == ([expected] if expected else [])
+    if expected:
+        assert (batch.lol_events[0].queue_id, batch.lol_events[0].game_mode) == (queue_id, "ARAM")
     assert batch.matches == ()
     assert batch.snapshot_updates[0][1].loss_streak == 2
 
@@ -64,6 +66,22 @@ def test_match_timestamp_fallback_and_queue_name():
     assert queue_name(450, None) == "ARAM"
     assert queue_name(9999, "NEW_MODE") == "NEW_MODE"
     assert queue_name(9999, None) == "Partida"
+
+
+@pytest.mark.parametrize(
+    "queue_id,mode,name",
+    [(450, "ARAM", "ARAM"), (2400, "X", "ARAM: Caos"), (9999, "NEW_MODE", "NEW_MODE")],
+)
+async def test_multikill_card_shows_mode(queue_id, mode, name):
+    from pequeno_principe.bot.lol_presenter import LolPresenter
+    from pequeno_principe.domain.game_events import EventBatch, LolSpecialEvent
+
+    link = GameLink(1, 1, "lol", "A", "BR", "p")
+    event = LolSpecialEvent(link, "m", "quadrakill", 1, queue_id, mode)
+    publications = [
+        p async for p in LolPresenter(None).publications(EventBatch((), (), lol_events=(event,)))
+    ]
+    assert f"Quadrakill no {name.replace('_', chr(92) + '_')}" in publications[0].title
 
 
 async def test_old_aram_is_marked_processed(tmp_path):

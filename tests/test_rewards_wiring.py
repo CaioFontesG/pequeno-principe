@@ -108,6 +108,24 @@ async def test_game_no_channel_and_retry(rewards, game):
     assert [e.amount for e in await rewards.history(1, 2)] == [amount]
 
 
+@pytest.mark.parametrize("queue_id,mode", [(450, "ARAM"), (2400, "ARAM")])
+async def test_multikill_rewards_are_queue_independent_and_capped(rewards, queue_id, mode):
+    from pequeno_principe.domain.rewards import claims_for_game_batch
+
+    link = GameLink(1, 2, "lol", "Name", "BR", "p")
+    events = tuple(
+        LolSpecialEvent(link, str(i), kind, 1, queue_id, mode)
+        for i, kind in enumerate(("pentakill", "quadrakill", "pentakill", "pentakill", "pentakill"))
+    )
+    batch = EventBatch((), (), lol_events=events)
+    claims = claims_for_game_batch("lol", 1, batch, 2026)
+    assert [claim.amount for claim in claims] == [100, 100, 100, 100]
+    assert [claim.key for claim in claims] == ["penta:0", "penta:2", "penta:3", "penta:4"]
+    await rewards.award(claims)
+    await rewards.award(claims)
+    assert sum(entry.amount for entry in await rewards.history(1, 2)) == 300
+
+
 async def test_game_award_failure_does_not_publish(rewards):
     publisher = SimpleNamespace(publish=AsyncMock())
     rewards.repository.award = AsyncMock(side_effect=RuntimeError("db"))

@@ -73,7 +73,10 @@ class LolSpecialEvent:
     match_id: str
     kind: str
     value: int
-    queue_name: str = "Partida"
+    queue_id: int | None = None
+    game_mode: str | None = None
+
+    # Future rarity classification belongs to the event kind, never the queue.
 
 
 @dataclass(frozen=True, slots=True)

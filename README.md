@@ -196,6 +196,11 @@ O histórico de LoL consulta até 20 partidas recentes em uma requisição, sem 
 de fila. Cada partida ainda não processada exige uma consulta de detalhes (compartilhada
 no ciclo entre vínculos da mesma partida). Quadras e pentas em filas não ranqueadas
 são anunciados apenas até 12 horas após o fim, evitando anúncios antigos na migração.
+Quadras e pentas valem em qualquer fila de partida real, incluindo ARAM e modos
+especiais; apenas pentakills rendem moedas (100 por penta, sujeito ao teto diário
+de 300). Elo e ranking consideram apenas Solo/Duo e Flex. Filas personalizadas ou
+de prática, tutoriais e partidas contra bots, inclusive antigas, são excluídas.
+Filas desconhecidas são aceitas; sem identificação de fila, não há anúncio.
 
 Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
 

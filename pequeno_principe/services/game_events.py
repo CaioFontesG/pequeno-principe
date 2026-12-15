@@ -12,7 +12,7 @@ from pequeno_principe.domain.game_events import (
     SnapshotUpdate,
 )
 from pequeno_principe.domain.game_stats import LolParticipant, Participant, Rank, RatedRank, Tier
-from pequeno_principe.domain.lol_queues import play_queue, queue_name
+from pequeno_principe.domain.lol_queues import play_queue
 from pequeno_principe.ports.game_events import MatchSummarizer
 
 
@@ -69,7 +69,8 @@ class LolMatchSummarizer:
                             match.id,
                             kind,
                             count,
-                            queue_name(match.queue_id, match.game_mode),
+                            match.queue_id,
+                            match.game_mode,
                         )
                     )
             # A sequência e a zoeira medem apenas o desempenho competitivo ranqueado.

@@ -77,6 +77,8 @@ INTRO = {
         "vincule sua conta "
         "voluntariamente para compartilhar resultados neste servidor; desvincule quando quiser. "
         "No LoL, a zoeira só acontece se você optar por ela ao vincular. "
+        "Quadras e pentas valem em filas de partidas reais; elo e ranking, só Solo/Duo e Flex. "
+        "Personalizadas, prática, tutoriais e partidas contra bots ficam de fora. "
         "Na Steam, consulte perfis e rankings e compartilhe conquistas."
     ),
     "Diversão": (
