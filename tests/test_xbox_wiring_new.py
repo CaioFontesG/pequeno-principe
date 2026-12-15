@@ -60,7 +60,9 @@ def publisher():
         guilds=[guild], get_guild=lambda guild_id: guild if guild_id == 1 else None
     )
     channels = SimpleNamespace(get_channel=AsyncMock(return_value=42))
-    return DiscordAchievementPublisher(bot, channels, XboxPresenter()), channel, channels
+    publisher = DiscordAchievementPublisher(bot, channels, XboxPresenter())
+    publisher.batches.sink.sleep = AsyncMock()
+    return publisher, channel, channels
 
 
 async def test_publications(publisher):
@@ -73,15 +75,16 @@ async def test_publications(publisher):
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     session = AchievementSession(player, "game", "Jogo", (event, completion))
     assert await pub.publish_session(session)
-    description = channel.send.call_args.kwargs["embed"].description
-    assert all(text in description for text in ("Jogador", "Jogo", "Vitória", "10 G", "💎", "100%"))
+    sent = channel.send.call_args.kwargs
+    assert "Jogador" in sent["content"] and "Jogo" in sent["content"]
+    assert "Vitória" in sent["embeds"][0].title
+    assert "10 G" in sent["embeds"][0].description and "💎" in sent["embeds"][0].description
+    assert "100%" in sent["embeds"][1].title
     long_session = AchievementSession(player, "game", "Jogo", (event,) * 200)
     channel.send.reset_mock()
     await pub.publish_session(long_session)
     assert channel.send.call_count > 1
-    assert all(
-        len(call.kwargs["embed"].description) <= 4096 for call in channel.send.call_args_list
-    )
+    assert all(len(call.kwargs["embeds"]) <= 10 for call in channel.send.call_args_list)
     milestone = AchievementEvent(AchievementKind.MILESTONE, player, "m", now, value=10000)
     assert await pub.publish_milestone(milestone)
     assert await pub.publish_invite(PlayInvite(1, "Jogo", (2, 3), ("xbox",)))

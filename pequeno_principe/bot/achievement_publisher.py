@@ -2,8 +2,10 @@ import logging
 
 import discord
 
+from pequeno_principe.bot.achievement_cards import AchievementCardPresenter
+from pequeno_principe.bot.message_sink import DiscordMessageSink, resolve_channel
 from pequeno_principe.bot.responses import embed
-from pequeno_principe.domain.achievements import AchievementKind, Rarity
+from pequeno_principe.services.batch_publisher import BatchPublisher
 
 logger = logging.getLogger(__name__)
 
@@ -13,15 +15,14 @@ def _safe(value, limit=300):
 
 
 class DiscordAchievementPublisher:
-    def __init__(self, bot, channels, presenter):
+    def __init__(self, bot, channels, presenter, sink=None):
         self.bot, self.channels, self.presenter = bot, channels, presenter
+        self.batches = BatchPublisher(
+            sink if sink is not None else DiscordMessageSink(bot, channels)
+        )
 
     async def channel(self, guild_id, key):
-        guild = self.bot.get_guild(guild_id)
-        if guild is None:
-            return None
-        channel_id = await self.channels.get_channel(guild_id, key)
-        return guild.get_channel(channel_id) if channel_id else None
+        return await resolve_channel(self.bot, self.channels, guild_id, key)
 
     def player(self, guild, user_id):
         member = guild.get_member(user_id)
@@ -50,33 +51,20 @@ class DiscordAchievementPublisher:
                 allowed_mentions=discord.AllowedMentions.none(),
             )
 
-    async def publish_session(self, session, coins=None):
-        channel = await self.channel(session.player.guild_id, "achievements")
-        if not channel:
-            return False
+    async def publish_session(self, session, coins=None, delivered=None):
         guild = self.bot.get_guild(session.player.guild_id)
-        lines = [
-            f"**{self.player(guild, session.player.user_id)}** · **{_safe(session.title_name)}**"
-        ]
-        for event in session.events:
-            amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
-            reward = f" · +{amount} 🪙" if amount else ""
-            if event.kind == AchievementKind.COMPLETION:
-                lines.append("🏆 100% concluído!" + reward)
-                continue
-            rarity = {Rarity.LEGENDARY: "💎 lendária", Rarity.RARE: "✨ rara"}.get(event.rarity, "")
-            if event.rarity_percentage is not None:
-                rarity += (
-                    f" ({event.rarity_percentage:g}%)"
-                    if rarity
-                    else f"{event.rarity_percentage:g}%"
-                )
-            points = f" · {event.points} {self.presenter.unit}" if event.points is not None else ""
-            lines.append(
-                f"• {_safe(event.name)}{points}" + (f" · {rarity}" if rarity else "") + reward
-            )
-        await self.send(channel, f"{self.presenter.emoji} Conquistas {self.presenter.label}", lines)
-        return True
+        author = (
+            self.player(guild, session.player.user_id) if guild else f"<@{session.player.user_id}>"
+        )
+        presenter = AchievementCardPresenter(self.presenter, author, session.title_name, coins)
+        if delivered is None:
+
+            async def delivered(batch):
+                pass
+
+        return await self.batches.publish(
+            session.player.guild_id, "achievements", session.events, presenter, delivered
+        )
 
     async def publish_milestone(self, event, coins=None):
         channel = await self.channel(event.player.guild_id, "achievements")

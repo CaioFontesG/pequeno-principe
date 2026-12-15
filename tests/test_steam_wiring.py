@@ -108,8 +108,12 @@ async def test_full_steam_cycle(tmp_path):
         assert await container.steam_queries.ranking(1) == [(10, "Pessoa", 42)]
         assert not any(call[1]["params"].get("appid") == 730 for call in http.calls)
 
+        async def publish_session(session, coins, delivered):
+            await delivered(session.events)
+            return True
+
         publisher = SimpleNamespace(
-            publish_session=AsyncMock(return_value=True),
+            publish_session=AsyncMock(side_effect=publish_session),
             publish_milestone=AsyncMock(return_value=True),
             publish_invite=AsyncMock(return_value=True),
         )

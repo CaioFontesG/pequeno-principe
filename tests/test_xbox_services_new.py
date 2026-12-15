@@ -105,7 +105,7 @@ class Publisher:
         self.failure = set()
         self.calls = []
 
-    async def publish_session(self, session):
+    async def publish_session(self, session, coins=None, delivered=None):
         self.calls.append(session)
         if session.events[0].key in self.failure:
             raise RuntimeError()

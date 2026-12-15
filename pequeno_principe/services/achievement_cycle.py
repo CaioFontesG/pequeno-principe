@@ -21,7 +21,9 @@ logger = logging.getLogger(__name__)
 
 class AchievementPublisher(Protocol):
     # False means that no channel is configured; exceptions mean delivery failed.
-    async def publish_session(self, session: AchievementSession) -> bool: ...
+    async def publish_session(
+        self, session: AchievementSession, coins=None, delivered=None
+    ) -> bool: ...
     async def publish_milestone(self, event: AchievementEvent) -> bool: ...
     async def publish_invite(self, invite: PlayInvite) -> bool: ...
 
@@ -133,20 +135,23 @@ class AchievementCycle:
                     if not await self._current(session.player):
                         continue
                     ready.append(session)
-                    if self.rewards is None:
-                        await self.publisher.publish_session(session)
-                    else:
+                    coins = None
+                    if self.rewards is not None:
                         coins = await self.rewards.award(
                             claims_for_achievement_events(session.events)
                         )
                         if not await self._current(session.player):
                             continue
-                        await self.publisher.publish_session(session, coins)
+
+                    async def deliver(events):
+                        for event in events:
+                            await self.repository.mark_delivered(event)
+
+                    if not await self.publisher.publish_session(session, coins, deliver):
+                        await deliver(session.events)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
-                for event in session.events:
-                    await self.repository.mark_delivered(event)
         for event in pending:
             if event.kind == AchievementKind.MILESTONE:
                 try:
