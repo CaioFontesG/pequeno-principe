@@ -132,7 +132,9 @@ async def test_mixed_lol_tft_steam_batch():
     lol_event = LolSpecialEvent(LINK, "m", "quadrakill", 1)
     lol = LolPresenter(None).card(lol_event, 2, "LoL", "Quadra")
     tft = TftPresenter(None).card(MatchResult(LINK, 1, 8, (), (), None, 1), "TFT", "Vitória")
-    sink = SimpleNamespace(send=AsyncMock(return_value=True))
+    from pequeno_principe.ports.messages import SendResult, SendStatus
+
+    sink = SimpleNamespace(send=AsyncMock(return_value=SendResult(SendStatus.SENT, 1)))
     presenter = SimpleNamespace(card=lambda item: item, header=lambda batch, index: "Destaques")
     delivered = AsyncMock()
     await BatchPublisher(sink).publish(1, "achievements", [lol, tft, steam], presenter, delivered)

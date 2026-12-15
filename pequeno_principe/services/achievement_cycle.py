@@ -13,6 +13,7 @@ from pequeno_principe.domain.play_together import NowPlaying, PlayInvite
 from pequeno_principe.domain.rewards import claims_for_achievement_events
 from pequeno_principe.ports.achievement_repository import AchievementCycleRepository
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.ports.polling import PollingSchedule
 from pequeno_principe.services.achievement_logging import AchievementWarnings
 from pequeno_principe.services.polling_schedules import FixedIntervalSchedule
@@ -21,11 +22,11 @@ logger = logging.getLogger(__name__)
 
 
 class AchievementPublisher(Protocol):
-    # False means that no channel is configured; exceptions mean delivery failed.
+    # Canal nunca configurado descarta; canal indisponível mantém pendente.
     async def publish_session(
         self, session: AchievementSession, coins=None, delivered=None
-    ) -> bool: ...
-    async def publish_milestone(self, event: AchievementEvent) -> bool: ...
+    ) -> Delivery: ...
+    async def publish_milestone(self, event: AchievementEvent, coins=None) -> Delivery: ...
     async def publish_invite(self, invite: PlayInvite) -> bool: ...
 
 
@@ -139,7 +140,10 @@ class AchievementCycle:
                         for event in events:
                             await self.repository.mark_delivered(event)
 
-                    if not await self.publisher.publish_session(session, coins, deliver):
+                    if (
+                        await self.publisher.publish_session(session, coins, deliver)
+                        is Delivery.NOT_CONFIGURED
+                    ):
                         await deliver(session.events)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
@@ -150,16 +154,17 @@ class AchievementCycle:
                     if not await self._current(event.player):
                         continue
                     if self.rewards is None:
-                        await self.publisher.publish_milestone(event)
+                        result = await self.publisher.publish_milestone(event)
                     else:
                         coins = await self.rewards.award(claims_for_achievement_events((event,)))
                         if not await self._current(event.player):
                             continue
-                        await self.publisher.publish_milestone(event, coins)
+                        result = await self.publisher.publish_milestone(event, coins)
                 except Exception as exc:
                     self.warnings.log(logger, logging.WARNING, self.platform, "publicação", exc)
                     continue
-                await self.repository.mark_delivered(event)
+                if result in (Delivery.DONE, Delivery.NOT_CONFIGURED):
+                    await self.repository.mark_delivered(event)
         return invites, ready
 
     async def _current(self, player):

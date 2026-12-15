@@ -18,9 +18,9 @@ class Publication:
 
 
 class DiscordGamePublisher:
-    def __init__(self, bot, repository, presenter):
+    def __init__(self, bot, repository, presenter, ledger=None):
         self.bot, self.store, self.presenter = bot, repository, presenter
-        self.batches = BatchPublisher(DiscordMessageSink(bot, repository))
+        self.batches = BatchPublisher(DiscordMessageSink(bot, repository), ledger=ledger)
 
     async def channel(self, guild_id, key):
         guild = self.bot.get_guild(guild_id)
@@ -43,6 +43,9 @@ class DiscordGamePublisher:
                 return
 
             class CardPresenter:
+                def identity(self, item):
+                    return "|".join(item[2])
+
                 def card(self, item):
                     return item[0]
 

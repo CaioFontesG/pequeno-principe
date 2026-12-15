@@ -13,6 +13,7 @@ from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.infra.request_budget import Priority, RequestBudget
 from pequeno_principe.infra.ttl_cache import TtlCache
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnauthorized
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.achievement_cycle import AchievementCycle
 from pequeno_principe.services.achievement_queries import AchievementQueries
 from pequeno_principe.services.game_pass_digest import GamePassDigest
@@ -113,13 +114,13 @@ class Publisher:
         self.calls.append(session)
         if session.events[0].key in self.failure:
             raise RuntimeError()
-        return False  # no channel is a terminal outcome
+        return Delivery.NOT_CONFIGURED
 
     async def publish_milestone(self, event):
         self.calls.append(event)
         if event.key in self.failure:
             raise RuntimeError()
-        return True
+        return Delivery.DONE
 
     async def publish_invite(self, invite):
         self.calls.append(invite)

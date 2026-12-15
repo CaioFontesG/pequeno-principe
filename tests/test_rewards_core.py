@@ -140,7 +140,11 @@ async def test_cycle_retry_awards_once_before_delivery(repository):
         get_link=AsyncMock(return_value=event.player),
         mark_delivered=AsyncMock(),
     )
-    publisher = SimpleNamespace(publish_milestone=AsyncMock(side_effect=[RuntimeError(), False]))
+    from pequeno_principe.ports.messages import Delivery
+
+    publisher = SimpleNamespace(
+        publish_milestone=AsyncMock(side_effect=[RuntimeError(), Delivery.NOT_CONFIGURED])
+    )
     cycle = AchievementCycle("xbox", None, repo, None, None, publisher, clock, rewards=service)
     await cycle.run()
     repo.mark_delivered.assert_not_awaited()

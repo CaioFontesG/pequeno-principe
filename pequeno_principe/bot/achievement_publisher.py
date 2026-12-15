@@ -3,8 +3,9 @@ import logging
 import discord
 
 from pequeno_principe.bot.achievement_cards import AchievementCardPresenter
-from pequeno_principe.bot.message_sink import DiscordMessageSink, resolve_channel
+from pequeno_principe.bot.message_sink import ChannelWarnings, DiscordMessageSink, resolve_channel
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
 logger = logging.getLogger(__name__)
@@ -15,11 +16,12 @@ def _safe(value, limit=300):
 
 
 class DiscordAchievementPublisher:
-    def __init__(self, bot, channels, presenter, sink=None):
+    def __init__(self, bot, channels, presenter, sink=None, ledger=None):
         self.bot, self.channels, self.presenter = bot, channels, presenter
         self.batches = BatchPublisher(
-            sink if sink is not None else DiscordMessageSink(bot, channels)
+            sink if sink is not None else DiscordMessageSink(bot, channels), ledger=ledger
         )
+        self.warnings = getattr(self.batches.sink, "warnings", None) or ChannelWarnings()
 
     async def channel(self, guild_id, key):
         return await resolve_channel(self.bot, self.channels, guild_id, key)
@@ -67,21 +69,29 @@ class DiscordAchievementPublisher:
         )
 
     async def publish_milestone(self, event, coins=None):
+        guild_id = event.player.guild_id
+        if not await self.channels.get_channel(guild_id, "achievements"):
+            return Delivery.NOT_CONFIGURED
         channel = await self.channel(event.player.guild_id, "achievements")
         if not channel:
-            return False
+            self.warnings.warn(guild_id, "achievements")
+            return Delivery.PENDING
         guild = self.bot.get_guild(event.player.guild_id)
         amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
         reward = f" · +{amount} 🪙" if amount else ""
-        await self.send(
-            channel,
-            f"🏆 Marco {self.presenter.label}",
-            [
-                f"{self.player(guild, event.player.user_id)} alcançou "
-                f"**{event.value} {self.presenter.unit}**!{reward}"
-            ],
-        )
-        return True
+        try:
+            await self.send(
+                channel,
+                f"🏆 Marco {self.presenter.label}",
+                [
+                    f"{self.player(guild, event.player.user_id)} alcançou "
+                    f"**{event.value} {self.presenter.unit}**!{reward}"
+                ],
+            )
+        except discord.Forbidden, discord.NotFound:
+            self.warnings.warn(guild_id, "achievements")
+            return Delivery.PENDING
+        return Delivery.DONE
 
     async def publish_invite(self, invite):
         channel = await self.channel(invite.guild_id, "achievements")

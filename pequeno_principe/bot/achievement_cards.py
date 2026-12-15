@@ -25,6 +25,9 @@ STYLES = {
 
 
 class AchievementCardPresenter:
+    def identity(self, event):
+        return f"{event.player.platform}|{event.player.user_id}|{event.key}"
+
     def __init__(self, platform_presenter, author, game, coins):
         self.platform = platform_presenter
         self.author, self.game, self.coins = author, game, coins or {}

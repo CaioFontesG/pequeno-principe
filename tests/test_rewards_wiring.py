@@ -26,6 +26,7 @@ from pequeno_principe.domain.game_stats import Achievement, GameLink, Queue
 from pequeno_principe.domain.rewards import RewardClaim
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.achievement_cycle import AchievementCycle
 from pequeno_principe.services.game_rewards import GameRewardPublisher
 from pequeno_principe.services.lol_collectors import ChallengeCollector
@@ -54,7 +55,7 @@ async def test_cycle_retry_and_no_channel(rewards, kind):
         get_link=AsyncMock(return_value=event.player),
         mark_delivered=AsyncMock(),
     )
-    method = AsyncMock(side_effect=[RuntimeError("send"), False])
+    method = AsyncMock(side_effect=[RuntimeError("send"), Delivery.NOT_CONFIGURED])
     publisher = SimpleNamespace(publish_session=method, publish_milestone=method)
     cycle = AchievementCycle(
         "xbox", None, repo, None, None, publisher, rewards.clock, rewards=rewards

@@ -247,7 +247,7 @@ As publicações mostram o prazo e não geram menções. O acompanhamento consul
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
 ou prazo de fechamento; resultados pendentes são consultados no máximo a cada cinco minutos.
 
-Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 conquistas, cada uma com imagem quando disponível; falhas retomam os lotes pendentes sem duplicar os entregues. Convites
+Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 conquistas, cada uma com imagem quando disponível; falhas retomam os lotes pendentes sem duplicar os entregues. Se o canal nunca foi configurado, os eventos são descartados; se estiver configurado mas indisponível, permanecem pendentes. O envio usa nonce e ledger para evitar duplicatas, com um marcador visível como `#abc123` no rodapé do último embed; a proteção depende de o lote manter os mesmos itens entre tentativas. Convites
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 

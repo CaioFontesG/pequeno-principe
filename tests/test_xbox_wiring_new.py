@@ -19,6 +19,7 @@ from pequeno_principe.domain.achievements import (
 from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.domain.play_together import PlayInvite
 from pequeno_principe.ports.game_stats import GameRateLimited, GameUnavailable
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.achievement_logging import AchievementWarnings
 from pequeno_principe.services.achievement_poller import AchievementPoller
 
@@ -92,7 +93,7 @@ async def test_publications(publisher):
     assert await pub.publish_game_pass(1, [GamePassGame("id", "Jogo")])
     channels.get_channel.assert_any_await(1, "xbox")
     channels.get_channel.return_value = None
-    assert not await pub.publish_session(session)
+    assert await pub.publish_session(session) is Delivery.NOT_CONFIGURED
     channels.get_channel.return_value = 42
     channel.send.side_effect = RuntimeError("failure")
     with pytest.raises(RuntimeError):

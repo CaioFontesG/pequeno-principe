@@ -67,11 +67,12 @@ class Channel:
         self.balances_at_send = []
         self.fail = False
 
-    async def send(self, *, embed=None, embeds=None, content=None, allowed_mentions):
+    async def send(self, *, embed=None, embeds=None, content=None, allowed_mentions, **kwargs):
         self.balances_at_send.append(sum(e.amount for e in await self.rewards.history(1, 2)))
         if self.fail:
             raise RuntimeError("falha de envio")
         self.messages.extend(embeds if embeds is not None else [embed])
+        return SimpleNamespace(id=1)
 
 
 def content(channel):

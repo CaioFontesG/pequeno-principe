@@ -1,11 +1,42 @@
 import asyncio
 import logging
+import re
+import time
+from collections import OrderedDict
+from datetime import timedelta
 
 import discord
 
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.ports.messages import SendResult, SendStatus
 
 log = logging.getLogger(__name__)
+
+
+def encode_nonce(footer, nonce):
+    footer = footer or ""
+    marker = (" · " if footer else "") + "#" + nonce[:6]
+    return footer[: 2048 - len(marker)] + marker
+
+
+def decode_nonce(footer):
+    match = re.search(r"#([0-9a-f]{6})$", footer or "")
+    return match.group(1) if match else None
+
+
+class ChannelWarnings:
+    def __init__(self, clock=time.monotonic):
+        self.clock, self.seen = clock, OrderedDict()
+
+    def warn(self, guild_id, channel_key):
+        key, now = (guild_id, channel_key), self.clock()
+        if key in self.seen and now - self.seen[key] < 21600:
+            return
+        self.seen.pop(key, None)
+        self.seen[key] = now
+        if len(self.seen) > 128:
+            self.seen.popitem(last=False)
+        log.warning("Canal %s indisponível no servidor %s", channel_key, guild_id)
 
 
 async def resolve_channel(bot, channels, guild_id, key):
@@ -43,16 +74,22 @@ class DiscordMessageSink:
         self.spacing, self.sleep = spacing, sleep
         self._locks = {}
         self._users = {}
+        self.warnings = ChannelWarnings()
 
-    async def send(self, guild_id, channel_key, header, cards):
+    async def send(self, guild_id, channel_key, header, cards, nonce=None):
         key = (guild_id, channel_key)
         lock = self._locks.setdefault(key, asyncio.Lock())
         self._users[key] = self._users.get(key, 0) + 1
         try:
             async with lock:
-                channel = await resolve_channel(self.bot, self.channels, guild_id, channel_key)
+                channel_id = await self.channels.get_channel(guild_id, channel_key)
+                if not channel_id:
+                    return SendResult(SendStatus.NOT_CONFIGURED)
+                guild = self.bot.get_guild(guild_id)
+                channel = guild.get_channel(channel_id) if guild else None
                 if channel is None:
-                    return False
+                    self.warnings.warn(guild_id, channel_key)
+                    return SendResult(SendStatus.UNAVAILABLE)
                 embeds = []
                 for card in cards:
                     item = embed(
@@ -65,24 +102,49 @@ class DiscordMessageSink:
                     for name, value, inline in card.fields:
                         item.add_field(name=name, value=value, inline=inline)
                     embeds.append(item)
-                await channel.send(
-                    content=header,
-                    embeds=embeds,
-                    allowed_mentions=discord.AllowedMentions(
-                        users=[
-                            discord.Object(id=user_id)
-                            for card in cards
-                            for user_id in card.mention_user_ids
-                        ],
-                        everyone=False,
-                        roles=False,
-                        replied_user=False,
-                    ),
-                )
+                if nonce and embeds:
+                    embeds[-1].set_footer(text=encode_nonce(embeds[-1].footer.text, nonce))
+                options = {"nonce": nonce} if nonce is not None else {}
+                try:
+                    message = await channel.send(
+                        content=header,
+                        embeds=embeds,
+                        allowed_mentions=discord.AllowedMentions(
+                            users=[
+                                discord.Object(id=user_id)
+                                for card in cards
+                                for user_id in card.mention_user_ids
+                            ],
+                            everyone=False,
+                            roles=False,
+                            replied_user=False,
+                        ),
+                        **options,
+                    )
+                except discord.Forbidden, discord.NotFound:
+                    self.warnings.warn(guild_id, channel_key)
+                    return SendResult(SendStatus.UNAVAILABLE)
                 await self.sleep(self.spacing)
-                return True
+                return SendResult(SendStatus.SENT, message.id)
         finally:
             self._users[key] -= 1
             if not self._users[key]:
                 del self._users[key]
                 self._locks.pop(key, None)
+
+    async def find(self, guild_id, channel_key, nonce, since):
+        channel = await resolve_channel(self.bot, self.channels, guild_id, channel_key)
+        if channel is None:
+            if await self.channels.get_channel(guild_id, channel_key):
+                self.warnings.warn(guild_id, channel_key)
+            return None
+        try:
+            async for message in channel.history(limit=50, after=since - timedelta(minutes=1)):
+                if self.bot.user is None or message.author != self.bot.user:
+                    continue
+                for item in message.embeds:
+                    if decode_nonce(item.footer.text) == nonce[:6]:
+                        return message.id
+        except discord.HTTPException:
+            self.warnings.warn(guild_id, channel_key)
+        return None

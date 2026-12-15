@@ -32,6 +32,7 @@ from pequeno_principe.infra.game_stats import SQLiteGameStats
 from pequeno_principe.infra.guide_discord import DiscordGuideTransport
 from pequeno_principe.infra.guide_repository import SQLiteGuideRepository
 from pequeno_principe.infra.guild_settings import SQLiteGuildSettingsRepository
+from pequeno_principe.infra.message_deliveries import SQLiteDeliveryLedger
 from pequeno_principe.infra.music_cache_files import MusicCacheFileSystem
 from pequeno_principe.infra.music_cache_index import SQLiteMusicCacheIndex
 from pequeno_principe.infra.music_discord import DiscordAudioOutput
@@ -131,6 +132,7 @@ class Container:
     def __init__(self, settings: Settings) -> None:
         self.settings: Settings = settings
         self.database: Database = Database(settings.database_path)
+        self.delivery_ledger = SQLiteDeliveryLedger(self.database)
         self._assemble_game_sources()
         self._assemble_game_services()
         self._assemble_core_services()
@@ -407,7 +409,10 @@ class Container:
                     weekly_repository,
                     GameRewardPublisher(
                         DiscordGamePublisher(
-                            bot, self.game_stats_repository, TftPresenter(self.game_names)
+                            bot,
+                            self.game_stats_repository,
+                            TftPresenter(self.game_names),
+                            self.delivery_ledger,
                         ),
                         self.rewards,
                     ),
@@ -429,7 +434,10 @@ class Container:
                     weekly_repository,
                     GameRewardPublisher(
                         DiscordGamePublisher(
-                            bot, self.game_stats_repository, LolPresenter(self.game_names)
+                            bot,
+                            self.game_stats_repository,
+                            LolPresenter(self.game_names),
+                            self.delivery_ledger,
                         ),
                         self.rewards,
                     ),
@@ -451,7 +459,9 @@ class Container:
         }
         self.xbox_poller = None
         if self.xbox_source:
-            publisher = DiscordAchievementPublisher(bot, self.game_channels, XboxPresenter())
+            publisher = DiscordAchievementPublisher(
+                bot, self.game_channels, XboxPresenter(), ledger=self.delivery_ledger
+            )
             cycle = AchievementCycle(
                 "xbox",
                 self.xbox_source,
@@ -467,7 +477,9 @@ class Container:
             self.xbox_poller = AchievementPoller(cycle, digest, publisher)
         self.steam_poller = None
         if self.steam_provider:
-            publisher = DiscordAchievementPublisher(bot, self.game_channels, SteamPresenter())
+            publisher = DiscordAchievementPublisher(
+                bot, self.game_channels, SteamPresenter(), ledger=self.delivery_ledger
+            )
             cycle = AchievementCycle(
                 "steam",
                 self.steam_provider,
