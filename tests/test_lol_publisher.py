@@ -2,11 +2,13 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
 from test_tft_publisher import Repository
 
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
 from pequeno_principe.bot.lol_presenter import LolPresenter, match_card
 from pequeno_principe.domain.cards import CardAuthor
+from pequeno_principe.domain.game_assets import AssetKey
 from pequeno_principe.domain.game_events import (
     EventBatch,
     LolMatchResult,
@@ -89,6 +91,49 @@ async def test_lol_publications_and_deduplication():
     ]
     assert sum(item.get("users") == [2] for item in mentions) == 1
     assert all(not item.get("roles") and not item.get("everyone") for item in mentions)
+
+
+@pytest.mark.parametrize("outcome", ["https://example.com/ahri.png", None, RuntimeError("falha")])
+async def test_match_champion_image_falls_back_without_interrupting_publication(outcome):
+    repo = Repository()
+    repo.channels[1, "lol"] = 1
+    channel = SimpleNamespace(send=AsyncMock())
+    assets = SimpleNamespace(resolve=AsyncMock())
+    if isinstance(outcome, Exception):
+        assets.resolve.side_effect = outcome
+    else:
+        assets.resolve.return_value = outcome
+    publisher = DiscordGamePublisher(
+        SimpleNamespace(get_guild=lambda _: SimpleNamespace(get_channel=lambda _: channel)),
+        repo,
+        LolPresenter(SimpleNamespace(resolve=AsyncMock(return_value="Ahri")), assets=assets),
+    )
+    link = GameLink(1, 2, "lol", "Nome", "BR", "p")
+    participant = LolParticipant("p", "103", True, 1, 2, 3, 100, 200, 10, 1200, 0, 0, 100)
+    match = RankedMatchEvent(
+        "lol", 1, Queue.RANKED_SOLO_5x5, "m", (LolMatchResult(link, participant, None),)
+    )
+    await publisher.publish(1, "lol", EventBatch((), (match,)))
+    assets.resolve.assert_awaited_once_with(AssetKey("lol_champion", "103"))
+    card = channel.send.await_args.kwargs["embeds"][0]
+    assert card.thumbnail.url == (outcome if isinstance(outcome, str) else None)
+
+
+async def test_champion_image_timeout_preserves_completed_results():
+    import asyncio
+
+    from pequeno_principe.services.lol_assets import champion_images
+
+    async def resolve(key):
+        if key.id == "slow":
+            await asyncio.Event().wait()
+        return "https://example.com/ahri.png"
+
+    match = SimpleNamespace(
+        results=[SimpleNamespace(participant=SimpleNamespace(champion=c)) for c in ("103", "slow")]
+    )
+    images = await champion_images((match,), SimpleNamespace(resolve=resolve), budget=0.01)
+    assert images == {"103": "https://example.com/ahri.png"}
 
 
 async def test_lol_match_batches_respect_embed_limits():

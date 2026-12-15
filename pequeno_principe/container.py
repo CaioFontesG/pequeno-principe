@@ -438,7 +438,7 @@ class Container:
                         DiscordGamePublisher(
                             bot,
                             self.game_stats_repository,
-                            LolPresenter(self.game_names),
+                            LolPresenter(self.game_names, assets=self.game_assets),
                             self.delivery_ledger,
                         ),
                         self.rewards,

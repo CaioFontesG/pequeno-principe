@@ -12,13 +12,14 @@ from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.lol_queues import queue_name
 from pequeno_principe.domain.lol_rarity import LolTierPolicy
 from pequeno_principe.ports.tier_policy import TierPolicy
+from pequeno_principe.services.lol_assets import champion_images
 
 
 def safe(value):
     return discord.utils.escape_markdown(str(value))[:100]
 
 
-def match_card(match, result, champion, author):
+def match_card(match, result, champion, author, image_url=None):
     p = result.participant
     outcome = "Vitória" if p.win else "Derrota"
     queue = queue_name(match.queue_id, match.game_mode)
@@ -44,6 +45,7 @@ def match_card(match, result, champion, author):
     return Card(
         f"{outcome} · {safe(champion) or 'Campeão'}",
         description,
+        image_url=image_url,
         color=0x2ECC71 if p.win else 0xE74C3C,
         fields=tuple(fields),
         footer="Pequeno Príncipe • LoL",
@@ -56,9 +58,10 @@ class LolPresenter:
     channel_key = "lol"
     matches_title = "⚔️ Partidas de LoL"
 
-    def __init__(self, names, policy: TierPolicy | None = None):
+    def __init__(self, names, policy: TierPolicy | None = None, *, assets=None):
         self.names = names
         self.policy = policy if policy is not None else LolTierPolicy()
+        self.assets = assets
 
     def card(self, event, user_id, title, description):
         return game_card(self.policy, event, user_id, title, description)
@@ -181,13 +184,18 @@ class LolPresenter:
                     f"**{safe(link.name)}** chegou ao nível {mastery.level} "
                     f"de maestria com **{safe(champion)}**!",
                 )
+        images = await champion_images(batch.matches, self.assets)
         for match in batch.matches:
             cards = []
             for result in match.results:
                 champion = await self.names.resolve("champion", str(result.participant.champion))
                 cards.append(
                     match_card(
-                        match, result, champion, CardAuthor(result.link.name[:256] or "Jogador")
+                        match,
+                        result,
+                        champion,
+                        CardAuthor(result.link.name[:256] or "Jogador"),
+                        images.get(str(result.participant.champion)),
                     )
                 )
             yield Publication(
