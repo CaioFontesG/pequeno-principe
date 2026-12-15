@@ -142,7 +142,7 @@ async def test_match_baseline_reward_and_reprocessing(environment, game, expecte
     source.ids = ["new", "old"]
     await poller.cycle()
     assert await amounts(env) == [expected]
-    assert f"+{expected} 🪙" in content(env.channel)
+    assert f"+{expected} {'moedas' if game == 'lol' else '🪙'}" in content(env.channel)
     assert env.channel.balances_at_send[0] == expected
     await poller.cycle()
     assert await amounts(env) == [expected]
@@ -162,7 +162,7 @@ async def test_send_failure_retry_and_relink(environment, game, expected):
     env.channel.fail = False
     await poller.cycle()
     assert await amounts(env) == [expected]
-    assert f"+{expected} 🪙" in content(env.channel)
+    assert f"+{expected} {'moedas' if game == 'lol' else '🪙'}" in content(env.channel)
     await env.repo.delete_link(1, 2, game)
     await env.repo.save_link(link)
     source.ids = []

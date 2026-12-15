@@ -89,6 +89,9 @@ class LolSpecialEvent:
     game_mode: str | None = None
 
     # Future rarity classification belongs to the event kind, never the queue.
+    champion_id: str | None = None
+    duration: int | None = None
+    ended_at_ms: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

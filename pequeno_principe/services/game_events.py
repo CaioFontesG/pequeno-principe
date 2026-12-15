@@ -137,6 +137,9 @@ class LolMatchSummarizer:
                             count,
                             match.queue_id,
                             match.game_mode,
+                            participant.champion or None,
+                            participant.duration,
+                            match.ended_at_ms,
                         )
                     )
             # A sequência e a zoeira medem apenas o desempenho competitivo ranqueado.

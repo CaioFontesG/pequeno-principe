@@ -8,11 +8,16 @@ async def champion_images(
     matches, assets: GameAssets | None, *, budget: float = 2
 ) -> dict[str, str]:
     """Resolve imagens em paralelo, com orçamento compartilhado para o lote."""
-    if assets is None:
-        return {}
     identifiers = {
         str(result.participant.champion) for match in matches for result in match.results
     }
+    return await champion_images_by_id(identifiers, assets, budget=budget)
+
+
+async def champion_images_by_id(identifiers, assets: GameAssets | None, *, budget: float = 2):
+    if assets is None:
+        return {}
+    identifiers = {str(identifier) for identifier in identifiers if identifier}
     images: dict[str, str] = {}
     semaphore = asyncio.Semaphore(10)
     deadline = asyncio.get_running_loop().time() + budget

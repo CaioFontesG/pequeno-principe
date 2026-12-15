@@ -1,5 +1,6 @@
 import hashlib
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import discord
@@ -13,7 +14,7 @@ from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.lol_queues import queue_name
 from pequeno_principe.domain.lol_rarity import LolTierPolicy
 from pequeno_principe.ports.tier_policy import TierPolicy
-from pequeno_principe.services.lol_assets import champion_images
+from pequeno_principe.services.lol_assets import champion_images, champion_images_by_id
 
 
 def safe(value):
@@ -99,6 +100,9 @@ class LolPresenter:
                     ),
                 ),
             )
+        event_images = await champion_images_by_id(
+            (event.champion_id for event in batch.lol_events), self.assets
+        )
         for event in batch.lol_events:
             key = f"lol-event:{event.link.user_id}:{event.match_id}:{event.kind}"
             name = safe(event.link.name)
@@ -109,24 +113,40 @@ class LolPresenter:
                     if event.kind == "pentakill"
                     else 0
                 )
-                reward = f" · +{amount} 🪙" if amount else ""
+                champion = None
+                if event.champion_id and self.names is not None:
+                    with suppress(Exception):
+                        champion = await self.names.resolve("champion", str(event.champion_id))
+                champion = safe(champion) if champion else ""
+                queue = safe(queue_name(event.queue_id, event.game_mode))
+                title = f"{label} · {champion}" if champion else label
+                description = f"{name} fez {event.value} {label.lower()} em {queue}."
+                fields = [("Fila", queue, True)]
+                if event.duration and event.duration > 0:
+                    fields.append(
+                        ("Duração", f"{event.duration // 60}:{event.duration % 60:02d}", True)
+                    )
+                if amount:
+                    fields.append(("Recompensa", f"+{amount} moedas", True))
+                timestamp = None
+                if event.ended_at_ms is not None:
+                    with suppress(ValueError, OverflowError, OSError):
+                        timestamp = datetime.fromtimestamp(event.ended_at_ms / 1000, UTC)
+                card = replace(
+                    self.card(event, event.link.user_id, title, description),
+                    image_url=event_images.get(str(event.champion_id)),
+                    fields=tuple(fields),
+                    author=CardAuthor(event.link.name[:256] or "Jogador"),
+                    footer=card_theme.standard_footer("LoL"),
+                    timestamp=timestamp,
+                )
                 yield Publication(
                     "achievements",
                     (key,),
-                    f"🏆 {label} no {safe(queue_name(event.queue_id, event.game_mode))}!",
-                    f"**{name}** conseguiu {event.value} {label.lower()} "
-                    f"em {safe(queue_name(event.queue_id, event.game_mode))} "
-                    f"· partida {safe(event.match_id)}!{reward}",
-                    cards=(
-                        self.card(
-                            event,
-                            event.link.user_id,
-                            f"🏆 {label} no {safe(queue_name(event.queue_id, event.game_mode))}!",
-                            f"**{name}** conseguiu {event.value} {label.lower()} "
-                            f"em {safe(queue_name(event.queue_id, event.game_mode))} "
-                            f"· partida {safe(event.match_id)}!{reward}",
-                        ),
-                    ),
+                    title,
+                    description,
+                    cards=(card,),
+                    author_users=(event.link.user_id,),
                 )
             elif event.kind == "zero_kills":
                 yield Publication(

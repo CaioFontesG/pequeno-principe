@@ -19,6 +19,7 @@ class Publication:
     grouped: bool = False
     cards: tuple = ()
     card_users: tuple[int, ...] = ()
+    author_users: tuple[int, ...] = ()
 
 
 class DiscordGamePublisher:
@@ -112,8 +113,9 @@ class DiscordGamePublisher:
                 identity = object()
                 guild = self.bot.get_guild(guild_id)
                 for index, card in enumerate(post.cards):
-                    if index < len(post.card_users):
-                        user_id = post.card_users[index]
+                    users = post.card_users or post.author_users
+                    if index < len(users):
+                        user_id = users[index]
                         member = getattr(guild, "get_member", lambda _: None)(user_id)
                         if member is not None:
                             avatar = getattr(member, "display_avatar", None)
@@ -133,7 +135,7 @@ class DiscordGamePublisher:
                                     for field, value, inline in card.fields
                                 ),
                             )
-                        suffix = f":player:{user_id}"
+                        suffix = f":player:{user_id}" if post.card_users else ""
                     else:
                         suffix = ""
                     pending_cards.append((card, identity, tuple(remaining), suffix))

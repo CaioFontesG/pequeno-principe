@@ -81,7 +81,48 @@ async def test_multikill_card_shows_mode(queue_id, mode, name):
     publications = [
         p async for p in LolPresenter(None).publications(EventBatch((), (), lol_events=(event,)))
     ]
-    assert f"Quadrakill no {name.replace('_', chr(92) + '_')}" in publications[0].title
+    assert publications[0].cards[0].fields[0] == ("Fila", name.replace("_", chr(92) + "_"), True)
+
+
+async def test_multikill_card_uses_credited_reward_and_optional_assets():
+    from pequeno_principe.bot.lol_presenter import LolPresenter
+    from pequeno_principe.domain.game_events import EventBatch, LolSpecialEvent
+
+    class Names:
+        async def resolve(self, kind, identifier):
+            return "Ahri"
+
+    class Assets:
+        async def resolve(self, key):
+            assert key.id == "103"
+            return "https://example.org/ahri.png"
+
+    link = GameLink(1, 1, "lol", "Jogador", "BR", "p")
+    event = LolSpecialEvent(link, "m", "pentakill", 1, 450, "ARAM", "103", 1200, 100000)
+    batch = EventBatch((), (), lol_events=(event,))
+    presenter = LolPresenter(Names(), assets=Assets())
+    post = [p async for p in presenter.publications(batch, {("lol", 1, "penta:m"): 100})][0]
+    card = post.cards[0]
+    assert post.keys == ("lol-event:1:m:pentakill",)
+    assert card.title == "Pentakill · Ahri"
+    assert card.image_url == "https://example.org/ahri.png"
+    assert ("Recompensa", "+100 moedas", True) in card.fields
+    assert ("Duração", "20:00", True) in card.fields
+    assert card.timestamp.timestamp() == 100
+    assert card.footer == "Pequeno Príncipe • LoL"
+    assert post.author_users == (1,)
+    no_reward = [p async for p in presenter.publications(batch)][0].cards[0]
+    assert all(field[0] != "Recompensa" for field in no_reward.fields)
+    quadra = replace(event, kind="quadrakill", champion_id=None, ended_at_ms=None)
+    missing = [
+        p
+        async for p in LolPresenter(None).publications(
+            EventBatch((), (), lol_events=(quadra,)), {("lol", 1, "penta:m"): 100}
+        )
+    ][0].cards[0]
+    assert missing.title == "Quadrakill"
+    assert missing.image_url is None and missing.timestamp is None
+    assert all(field[0] != "Recompensa" for field in missing.fields)
 
 
 async def test_old_aram_is_marked_processed(tmp_path):
@@ -152,6 +193,8 @@ def test_special_events_require_opt_in_and_follow_chronological_order():
         ("new", "pentakill", 1),
         ("new", "quadrakill", 2),
     ]
+    assert batch.lol_events[-1].champion_id == "Ahri"
+    assert batch.lol_events[-1].duration == 100
     assert batch.snapshot_updates[0][1].loss_streak == 0
     disabled = replace(link, zoeira=False)
     batch = engine.diff((SnapshotDiff(disabled, {}, {}, matches),))
