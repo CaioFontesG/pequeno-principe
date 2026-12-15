@@ -1,4 +1,6 @@
 import asyncio
+import math
+import time
 from urllib.parse import quote
 
 import aiohttp
@@ -20,10 +22,25 @@ from pequeno_principe.ports.game_stats import (
 class OpenXblProvider:
     platform = "xbox"
 
-    def __init__(self, api_key, budget, *, session=None):
+    def __init__(self, api_key, budget, *, session=None, clock=time.monotonic):
         self._key, self._budget, self._session = api_key, budget, session
         self._owns_session = session is None
         self._semaphore = asyncio.Semaphore(5)
+        self._clock = clock
+        self._blocked_routes = {}
+
+    @staticmethod
+    def _raise_error(status, route, player):
+        message = f"{route}: HTTP {status}"
+        if status == 429:
+            raise GameRateLimited(message)
+        if status == 401 or (status == 403 and not player):
+            raise GameUnauthorized(message)
+        if status == 403:
+            raise PrivacyRestricted(message)
+        if status == 404:
+            raise GameNotFound(message)
+        raise GameUnavailable(message)
 
     async def close(self):
         if self._owns_session and self._session is not None:
@@ -31,6 +48,10 @@ class OpenXblProvider:
             self._session = None
 
     async def request(self, path, priority, route, *, player=False, body=None):
+        now = self._clock()
+        self._blocked_routes = {key: end for key, end in self._blocked_routes.items() if end > now}
+        if route in self._blocked_routes:
+            raise GameRateLimited(f"{route}: HTTP 429")
         if not self._budget.try_acquire(priority):
             raise GameRateLimited(f"{route}: HTTP 429")
         try:
@@ -50,20 +71,31 @@ class OpenXblProvider:
                     if status == 429:
                         delay = retry_after(response.headers, 600)
                         self._budget.defer(delay)
-                        raise GameRateLimited(f"{route}: HTTP {status}")
-                    if status == 401 or (status == 403 and not player):
-                        raise GameUnauthorized(f"{route}: HTTP {status}")
-                    if status == 403:
-                        raise PrivacyRestricted(f"{route}: HTTP {status}")
-                    if status == 404:
-                        raise GameNotFound(f"{route}: HTTP {status}")
+                        self._raise_error(status, route, player)
                     if status != 200:
-                        raise GameUnavailable(f"{route}: HTTP {status}")
+                        self._raise_error(status, route, player)
                     data = await response.json(content_type=None)
         except aiohttp.ClientError, TimeoutError, ValueError, TypeError:
             raise GameUnavailable(f"{route}: HTTP indisponível") from None
-        if isinstance(data, dict) and "content" in data and "code" in data:
-            data = data["content"]
+        if isinstance(data, dict) and "code" in data:
+            code = data["code"]
+            if isinstance(code, str) and code.isascii() and code.isdecimal():
+                code = int(code)
+            if isinstance(code, int) and not isinstance(code, bool) and code >= 400:
+                if code == 429:
+                    content = data.get("content")
+                    period = content.get("periodInSeconds") if isinstance(content, dict) else None
+                    if (
+                        isinstance(period, bool)
+                        or not isinstance(period, (int, float))
+                        or (isinstance(period, float) and not math.isfinite(period))
+                        or period <= 0
+                    ):
+                        period = 300
+                    self._blocked_routes[route] = self._clock() + min(period, 3600)
+                self._raise_error(code, route, player)
+            if "content" in data:
+                data = data["content"]
         return data
 
     @staticmethod
@@ -159,6 +191,8 @@ class OpenXblProvider:
             chunk = player_ids[start : start + 50]
             path = "/" + ",".join(quote(x, safe="") for x in chunk) + "/presence"
             data = await self.request(path, Priority.PRESENCE, "presence", player=True)
+            if isinstance(data, dict) and "xuid" in data:
+                data = [data]
             if not isinstance(data, list):
                 raise GameUnavailable("presence: HTTP 200")
             for item in data:
