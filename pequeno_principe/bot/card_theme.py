@@ -69,7 +69,8 @@ def truncate(text: str, limit: int) -> str:
     # markup is also withheld instead of emitting a broken construct.
     token = re.compile(
         r"\\.|\[[^\]\n]*\]\([^\s)]*\)|<[^>]*>|```[\s\S]*?```|"
-        r"`[^`\n]*`|\*\*[^\n]*?\*\*|__[^\n]*?__|~~[^\n]*?~~|"
+        r"`[^`\n]*`|\*\*\*[^*\n]+\*\*\*|___[^_\n]+___|"
+        r"\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^\n]*?~~|"
         r"\*[^*\n]+\*|_[^_\n]+_"
     )
     pos = 0

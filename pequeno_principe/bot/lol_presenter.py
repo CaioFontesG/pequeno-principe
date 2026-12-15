@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import discord
 
+from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
 from pequeno_principe.domain.cards import Card, CardAuthor
@@ -16,7 +17,7 @@ from pequeno_principe.services.lol_assets import champion_images
 
 
 def safe(value):
-    return discord.utils.escape_markdown(str(value))[:100]
+    return card_theme.truncate(discord.utils.escape_markdown(str(value)), 100)
 
 
 def match_card(match, result, champion, author, image_url=None):
@@ -46,9 +47,9 @@ def match_card(match, result, champion, author, image_url=None):
         f"{outcome} · {safe(champion) or 'Campeão'}",
         description,
         image_url=image_url,
-        color=0x2ECC71 if p.win else 0xE74C3C,
+        color=card_theme.VICTORY if p.win else card_theme.DEFEAT,
         fields=tuple(fields),
-        footer="Pequeno Príncipe • LoL",
+        footer=card_theme.standard_footer("LoL"),
         author=author,
         timestamp=timestamp,
     )

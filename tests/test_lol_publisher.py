@@ -84,7 +84,7 @@ async def test_lol_publications_and_deduplication():
     assert cards[0].author.icon_url == "https://example.com/avatar.png"
     assert cards[1].author.name == "Amigo" and cards[1].author.icon_url is None
     assert {field.name: field.value for field in cards[0].fields}["PdL"] == "+20"
-    assert any(field.name == "MVP do grupo" for field in cards[0].fields)
+    assert {field.name: field.value for field in cards[0].fields}["MVP do grupo"] == "Apelido"
     assert all(field.name != "PdL" for field in cards[1].fields)
     mentions = [
         call.kwargs["allowed_mentions"].to_dict() for call in channels[2].send.await_args_list
@@ -211,3 +211,14 @@ def test_match_card_optional_data_and_zero_delta():
     assert card.timestamp == datetime.fromtimestamp(1, UTC)
     assert card.footer == "Pequeno Príncipe • LoL"
     assert card.author.icon_url is None
+
+
+def test_match_card_uses_shared_theme(monkeypatch):
+    from pequeno_principe.bot import card_theme
+
+    monkeypatch.setattr(card_theme, "DEFEAT", 12345)
+    link = GameLink(1, 2, "lol", "Nome", "BR", "p")
+    p = LolParticipant("p", "Ahri", False, 1, 2, 3, 120, 100, 15, 1200, 0, 0, 100)
+    result = LolMatchResult(link, p, None)
+    match = RankedMatchEvent("lol", 1, Queue.RANKED_FLEX_SR, "m", (result,))
+    assert match_card(match, result, "Ahri", CardAuthor("Nome")).color == 12345

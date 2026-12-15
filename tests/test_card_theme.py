@@ -19,6 +19,9 @@ def test_footer_and_helpers():
     assert progress_bar(3, 10) == "■■■□□□□□□□"
     for text in ("abc [nome](https://example.com) fim", "abc <t:123:F> fim", "abc **forte** fim"):
         assert truncate(text, 8) == "abc "
+    for markup in ("***forte***", "**forte**", "*forte*", "[a](https://x)", "<t:123:F>", r"\*"):
+        for limit in range(4, 4 + len(markup)):
+            assert truncate("abc " + markup + " fim", limit) == "abc "
 
 
 def test_discord_limits():

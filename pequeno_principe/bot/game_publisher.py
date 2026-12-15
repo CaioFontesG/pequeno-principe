@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 import discord
 
+from pequeno_principe.bot.card_theme import truncate
 from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.domain.cards import CardAuthor
@@ -120,6 +121,17 @@ class DiscordGamePublisher:
                             card = replace(
                                 card,
                                 author=CardAuthor(name[:256], str(avatar.url) if avatar else None),
+                                fields=tuple(
+                                    (
+                                        field,
+                                        truncate(discord.utils.escape_markdown(name[:256]), 100)
+                                        or "Jogador",
+                                        inline,
+                                    )
+                                    if field == "MVP do grupo"
+                                    else (field, value, inline)
+                                    for field, value, inline in card.fields
+                                ),
                             )
                         suffix = f":player:{user_id}"
                     else:
