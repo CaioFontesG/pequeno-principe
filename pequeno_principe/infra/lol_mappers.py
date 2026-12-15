@@ -76,17 +76,13 @@ def map_masteries(data):
     )
 
 
-def challenge_percentage(value, *, scale="fraction"):
-    """Convert the assumed Riot fraction to percent; explicit scale supports percent inputs.
-
-    The published schema does not specify the scale.
-    """
+def challenge_percentage(value):
+    """Convert Riot's challenge percentile fraction to a percentage."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if not math.isfinite(value) or scale not in ("fraction", "percent"):
+    if not math.isfinite(value):
         return None
-    maximum = 1 if scale == "fraction" else 100
-    return value * 100 / maximum if 0 <= value <= maximum else None
+    return value * 100 if 0 <= value <= 1 else None
 
 
 def map_achievements(data, configs):

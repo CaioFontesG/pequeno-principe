@@ -227,9 +227,9 @@ Filas desconhecidas são aceitas; sem identificação de fila, não há anúncio
 
 Destaques de LoL usam cards agrupados por raridade; raros e lendários são enviados
 separadamente, e somente o lendário menciona o jogador. Desafios usam o percentil
-já recebido no perfil, sem consultas adicionais. A escala desse campo não está
-documentada no schema público: por enquanto é interpretada como fração de 0 a 1;
-valores inválidos usam a classificação pelo nível do desafio.
+já recebido no perfil, sem consultas adicionais. O campo é uma fração de 0 a 1;
+zero é válido e corresponde a menos de 0,05% devido ao arredondamento da API.
+Valores inválidos usam a classificação pelo nível do desafio.
 
 Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
 
