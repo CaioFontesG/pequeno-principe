@@ -23,7 +23,7 @@ AREAS = {
     "Jogos": (
         "velha duelo trivia forca termo chutar desistir vincular desvincular tft lol xbox steam"
     ),
-    "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta quemdisse",
+    "Diversão": "quote quoteremover sortear votar 8ball dado moeda autoresposta admin quemdisse",
     "Organização": "jogo evento aniversario",
     "Stats e lembretes": "stats wrapped lembrar lembretes lembrete",
     "Configuração e admin": "configurar guia ping ajuda",

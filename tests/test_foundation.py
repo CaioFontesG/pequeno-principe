@@ -225,6 +225,7 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "dado",
             "moeda",
             "autoresposta",
+            "admin",
             "quemdisse",
             "daily",
             "stats",
@@ -285,7 +286,12 @@ async def test_features_are_registered_without_network(tmp_path, monkeypatch):
             "criar",
             "lista",
         }
-        assert {command.name for command in group.commands} == {"adicionar", "remover", "listar"}
+        assert {command.name for command in group.commands} == {"listar"}
+        admin = bot.tree.get_command("admin")
+        assert {command.name for command in admin.get_command("autoresposta").commands} == {
+            "adicionar",
+            "remover",
+        }
         config = bot.tree.get_command("configurar")
         assert config.default_permissions.manage_guild
         assert config.guild_only

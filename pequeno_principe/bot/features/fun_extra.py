@@ -101,6 +101,15 @@ class FunExtra(commands.Cog):
     autoresposta = app_commands.Group(
         name="autoresposta", description="Gerencie respostas automáticas", guild_only=True
     )
+    admin = app_commands.Group(
+        name="admin",
+        description="Administre o servidor",
+        guild_only=True,
+        default_permissions=discord.Permissions(manage_guild=True),
+    )
+    admin_autoresposta = app_commands.Group(
+        name="autoresposta", description="Gerencie respostas automáticas", parent=admin
+    )
 
     def __init__(self, bot, container):
         self.bot, self.service = bot, container.fun_extra
@@ -118,7 +127,7 @@ class FunExtra(commands.Cog):
                     response, allowed_mentions=discord.AllowedMentions.none()
                 )
 
-    @autoresposta.command(name="adicionar", description="Adicione uma resposta automática")
+    @admin_autoresposta.command(name="adicionar", description="Adicione uma resposta automática")
     @app_commands.checks.has_permissions(manage_guild=True)
     async def add(self, interaction: discord.Interaction, gatilho: str, resposta: str):
         try:
@@ -133,7 +142,7 @@ class FunExtra(commands.Cog):
             else "Esse gatilho já existe ou o limite de 50 foi atingido.",
         )
 
-    @autoresposta.command(name="remover", description="Remova uma resposta automática")
+    @admin_autoresposta.command(name="remover", description="Remova uma resposta automática")
     @app_commands.checks.has_permissions(manage_guild=True)
     async def remove(self, interaction: discord.Interaction, gatilho: str):
         values = await self.service.list(interaction.guild_id)

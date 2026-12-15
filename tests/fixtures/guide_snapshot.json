@@ -167,7 +167,7 @@
       {
         "inline": false,
         "name": "🔒 Admin",
-        "value": "/autoresposta adicionar · /autoresposta remover"
+        "value": "/admin autoresposta adicionar · /admin autoresposta remover"
       }
     ],
     "flags": 0,

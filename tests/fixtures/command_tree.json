@@ -656,39 +656,6 @@
     "type": 1,
     "options": [
       {
-        "name": "adicionar",
-        "description": "Adicione uma resposta automática",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "gatilho",
-            "description": "…",
-            "required": true
-          },
-          {
-            "type": 3,
-            "name": "resposta",
-            "description": "…",
-            "required": true
-          }
-        ]
-      },
-      {
-        "name": "remover",
-        "description": "Remova uma resposta automática",
-        "type": 1,
-        "options": [
-          {
-            "type": 3,
-            "name": "gatilho",
-            "description": "…",
-            "required": true,
-            "autocomplete": true
-          }
-        ]
-      },
-      {
         "name": "listar",
         "description": "Veja as respostas automáticas",
         "type": 1,
@@ -698,6 +665,58 @@
     "nsfw": false,
     "dm_permission": false,
     "default_member_permissions": null,
+    "contexts": null,
+    "integration_types": null
+  },
+  {
+    "name": "admin",
+    "description": "Administre o servidor",
+    "type": 1,
+    "options": [
+      {
+        "name": "autoresposta",
+        "description": "Gerencie respostas automáticas",
+        "type": 2,
+        "options": [
+          {
+            "name": "adicionar",
+            "description": "Adicione uma resposta automática",
+            "type": 1,
+            "options": [
+              {
+                "type": 3,
+                "name": "gatilho",
+                "description": "…",
+                "required": true
+              },
+              {
+                "type": 3,
+                "name": "resposta",
+                "description": "…",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "remover",
+            "description": "Remova uma resposta automática",
+            "type": 1,
+            "options": [
+              {
+                "type": 3,
+                "name": "gatilho",
+                "description": "…",
+                "required": true,
+                "autocomplete": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "nsfw": false,
+    "dm_permission": false,
+    "default_member_permissions": 32,
     "contexts": null,
     "integration_types": null
   },
