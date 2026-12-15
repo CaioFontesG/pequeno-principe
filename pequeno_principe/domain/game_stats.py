@@ -128,6 +128,7 @@ class Achievement:
     name: str
     level: str
     title: str | None
+    rarity_percentage: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

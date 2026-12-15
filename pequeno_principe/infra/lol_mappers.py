@@ -1,3 +1,5 @@
+import math
+
 from pequeno_principe.domain.game_stats import (
     Achievement,
     LiveGame,
@@ -74,6 +76,19 @@ def map_masteries(data):
     )
 
 
+def challenge_percentage(value, *, scale="fraction"):
+    """Convert the assumed Riot fraction to percent; explicit scale supports percent inputs.
+
+    The published schema does not specify the scale.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or scale not in ("fraction", "percent"):
+        return None
+    maximum = 1 if scale == "fraction" else 100
+    return value * 100 / maximum if 0 <= value <= maximum else None
+
+
 def map_achievements(data, configs):
     data = data if isinstance(data, dict) else {}
     entries = data.get("challenges") if isinstance(data.get("challenges"), list) else []
@@ -95,6 +110,7 @@ def map_achievements(data, configs):
                 str(localized.get("name") or identifier),
                 str(entry.get("level") or ""),
                 localized.get("title") or None,
+                challenge_percentage(entry.get("percentile")),
             )
         )
     return tuple(result)
