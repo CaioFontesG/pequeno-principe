@@ -1,3 +1,5 @@
+import logging
+
 from pequeno_principe.domain.achievements import (
     SCORE_MILESTONES,
     AchievementEvent,
@@ -5,6 +7,10 @@ from pequeno_principe.domain.achievements import (
 )
 from pequeno_principe.ports.achievement_repository import AchievementCollectorRepository
 from pequeno_principe.ports.achievements import PrivacyRestricted
+from pequeno_principe.ports.game_stats import GameNotFound, GameRateLimited, GameUnavailable
+from pequeno_principe.services.achievement_logging import AchievementWarnings
+
+logger = logging.getLogger(__name__)
 
 
 class AchievementCollector:
@@ -24,6 +30,7 @@ class AchievementCollector:
         self.milestones = milestones
         self.empty_history_is_private = empty_history_is_private
         self.track_score = track_score
+        self.warnings = AchievementWarnings()
 
     async def collect(self, player, cache=None):
         cache = {} if cache is None else cache
@@ -35,18 +42,26 @@ class AchievementCollector:
                 cache[key] = await getattr(self.provider, kind)(player.player_id, *args)
             return cache[key]
 
+        async def read_profile():
+            key = (player.platform, player.player_id, "profile")
+            if key not in cache:
+                try:
+                    await read("profile")
+                except (GameRateLimited, GameUnavailable, GameNotFound) as exc:
+                    self.warnings.log(logger, logging.WARNING, player.platform, "profile", exc)
+                    cache[key] = None
+            return cache[key]
+
         try:
             history = await read("recent_games")
             profile = (
-                await read("profile")
+                await read_profile()
                 if self.track_score
-                or (self.milestones and not baselined)
+                or (self.milestones and (not baselined or score is None))
                 or (self.empty_history_is_private and not history and score is None)
                 else None
             )
-            effective_score = profile.score if profile else score
-            if self.track_score and effective_score is None:
-                effective_score = score
+            effective_score = profile.score if profile and profile.score is not None else score
             if (
                 self.empty_history_is_private
                 and not history
@@ -68,8 +83,8 @@ class AchievementCollector:
                 for t in history
             )
             if grown and self.milestones:
-                profile = await read("profile")
-                if profile.score is not None:
+                profile = await read_profile()
+                if profile and profile.score is not None:
                     for value in (
                         v
                         for v in self.milestones
@@ -85,6 +100,8 @@ class AchievementCollector:
                             )
                         )
                     score = profile.score
+            if score is None and profile and profile.score is not None:
+                score = profile.score
             if self.track_score:
                 score = effective_score
             fetched = 0
