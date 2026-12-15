@@ -160,6 +160,7 @@ class AchievementCollector:
                                         if self.images
                                         else https_url(achievement.icon_url)
                                     ),
+                                    cover_url=https_url(title.cover_url),
                                 )
                             )
                     completed_after_link = old is not None and not old.completed
@@ -181,6 +182,7 @@ class AchievementCollector:
                                 image_url=(
                                     await self.images.resolve(None, title) if self.images else None
                                 ),
+                                cover_url=https_url(title.cover_url),
                             )
                         )
                 if old is None or (

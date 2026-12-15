@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -136,20 +137,24 @@ async def test_steam_color_icon():
 
 
 @pytest.mark.asyncio
-async def test_collector_and_sqlite_round_trip(tmp_path):
+@pytest.mark.parametrize("platform", ["xbox", "steam"])
+@pytest.mark.parametrize("cover,expected", [(COVER, COVER), ("http://invalid", None)])
+async def test_collector_and_sqlite_round_trip(tmp_path, platform, cover, expected):
     db = Database(tmp_path / "icons.db")
     await db.open()
     try:
         await db.migrate()
         await db.migrate()
         repo = SQLiteAchievements(db)
-        player = LinkedPlayer(1, 2, "xbox", "player", "Player", NOW)
+        player = LinkedPlayer(1, 2, platform, "player", "Player", NOW)
         await repo.save_link(player)
         await repo.set_state(player, True, False, None)
 
         class Provider:
             async def recent_games(self, player_id):
-                return [GameProgress("1", "Game", 1, 2, None, None, NOW + timedelta(hours=1))]
+                return [
+                    GameProgress("1", "Game", 1, 2, None, None, NOW + timedelta(hours=1), cover)
+                ]
 
             async def achievements(self, player_id, title_id):
                 return [
@@ -161,18 +166,52 @@ async def test_collector_and_sqlite_round_trip(tmp_path):
         await AchievementCollector(Provider(), repo, None, milestones=()).collect(player)
         old = AchievementEvent(AchievementKind.ACHIEVEMENT, player, "old", NOW)
         await repo.insert_event(old)
-        events = {event.key: event for event in await repo.pending("xbox")}
+        events = {event.key: event for event in await repo.pending(platform)}
         assert events["ach:1:win"].image_url == ICON
+        assert events["ach:1:win"].cover_url == expected
         assert events["old"].image_url is None
-        assert await repo.last_image("xbox", "1") == ICON
-        assert await repo.last_image("steam", "1") is None
-        assert await repo.last_image("xbox", "other") is None
+        assert events["old"].cover_url is None
+        assert await repo.last_image(platform, "1") == ICON
+        assert await repo.last_image("other", "1") is None
+        assert await repo.last_image(platform, "other") is None
     finally:
         await db.close()
 
 
 @pytest.mark.asyncio
-async def test_collector_resolves_cover_memory_and_completion(tmp_path):
+async def test_event_from_before_cover_migration(tmp_path):
+    migrations = tmp_path / "migrations"
+    migrations.mkdir()
+    from pequeno_principe.infra import database
+
+    for path in (Path(database.__file__).parent / "migrations").glob("*.sql"):
+        if path.name < "040_":
+            (migrations / path.name).write_bytes(path.read_bytes())
+    db = Database(tmp_path / "old.db")
+    await db.open()
+    try:
+        await db.migrate(migrations)
+        player = LinkedPlayer(1, 2, "xbox", "player", "Player", NOW)
+        repo = SQLiteAchievements(db)
+        await repo.save_link(player)
+        async with db.transaction() as connection:
+            await connection.execute(
+                "INSERT INTO achievement_events "
+                "(guild_id,user_id,platform,key,kind,occurred_at,image_url) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (1, 2, "xbox", "old", "achievement", NOW.isoformat(), ICON),
+            )
+        await db.migrate()
+        event = (await repo.pending("xbox"))[0]
+        assert event.image_url == ICON
+        assert event.cover_url is None
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cover,expected", [(COVER, COVER), ("http://invalid", None)])
+async def test_collector_resolves_cover_memory_and_completion(tmp_path, cover, expected):
     db = Database(tmp_path / "images.db")
     await db.open()
     try:
@@ -190,7 +229,7 @@ async def test_collector_resolves_cover_memory_and_completion(tmp_path):
         class Provider:
             async def recent_games(self, player_id):
                 return [
-                    GameProgress("1", "Game", 1, 1, None, None, NOW + timedelta(hours=1), COVER),
+                    GameProgress("1", "Game", 1, 1, None, None, NOW + timedelta(hours=1), cover),
                     GameProgress("2", "Other", 1, 2, None, None, NOW + timedelta(hours=1)),
                 ]
 
@@ -209,9 +248,11 @@ async def test_collector_resolves_cover_memory_and_completion(tmp_path):
             player
         )
         events = {event.key: event for event in await repo.pending("xbox")}
-        assert events["ach:1:win"].image_url == COVER
-        assert events["complete:1"].image_url == COVER
+        assert events["ach:1:win"].image_url == expected
+        assert events["complete:1"].image_url == expected
+        assert events["ach:1:win"].cover_url == expected
+        assert events["complete:1"].cover_url == expected
         assert events["ach:2:win"].image_url == ICON
-        assert await repo.last_image("xbox", "1") == COVER
+        assert await repo.last_image("xbox", "1") == expected
     finally:
         await db.close()
