@@ -5,6 +5,7 @@ import discord
 from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.domain.cards import CardAuthor
+from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
 
@@ -67,9 +68,11 @@ class DiscordGamePublisher:
                         for key in delivery_keys:
                             await self.store.mark_delivered(guild_id, game, key)
 
-            await self.batches.publish(
+            outcome = await self.batches.publish(
                 guild_id, pending_channel, pending_cards, CardPresenter(), delivered
             )
+            if outcome is Delivery.PENDING:
+                raise RuntimeError("Entrega de cards de jogo pendente")
             pending_cards.clear()
 
         async def flush():
@@ -91,6 +94,8 @@ class DiscordGamePublisher:
                 channels[post.channel] = await self.channel(guild_id, post.channel)
             channel = channels[post.channel]
             if not channel:
+                if await self.store.get_channel(guild_id, post.channel):
+                    raise RuntimeError("Canal de jogo indisponível")
                 continue
             # Presenters produce independently deduplicated posts.
             remaining = [
@@ -100,8 +105,8 @@ class DiscordGamePublisher:
                 continue
             if post.cards:
                 await flush()
-                if pending_cards and pending_channel != post.channel:
-                    await flush_cards()
+                # Keep each publication's batch stable when earlier posts were delivered.
+                await flush_cards()
                 pending_channel = post.channel
                 identity = object()
                 guild = self.bot.get_guild(guild_id)

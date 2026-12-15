@@ -145,6 +145,7 @@ async def test_lol_match_batches_respect_embed_limits():
         repo,
         LolPresenter(SimpleNamespace(resolve=AsyncMock(return_value="Ahri"))),
     )
+    publisher.batches.sink.spacing = 0
     link = GameLink(1, 2, "lol", "Nome", "BR", "p")
     p = LolParticipant("p", "103", False, 1, 2, 3, 100, 200, 10, 1200, 0, 0, 100)
     matches = tuple(
@@ -152,7 +153,7 @@ async def test_lol_match_batches_respect_embed_limits():
         for i in range(45)
     )
     await publisher.publish(1, "lol", EventBatch((), matches))
-    assert channel.send.await_count == 5
+    assert channel.send.await_count == 45
     assert all(
         len(call.kwargs["embeds"]) <= 10
         and sum(len(embed) for embed in call.kwargs["embeds"]) <= 6000
