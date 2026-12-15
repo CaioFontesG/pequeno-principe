@@ -3,7 +3,22 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.responses import respond
+from pequeno_principe.domain.channel_names import choose_announcements_channel
 from pequeno_principe.domain.guild_settings import ChannelKind
+
+
+def channel_permission_warning(channel, member):
+    permissions = channel.permissions_for(member)
+    missing = [
+        label
+        for allowed, label in (
+            (permissions.view_channel, "ver canal"),
+            (permissions.send_messages, "enviar mensagens"),
+            (permissions.embed_links, "incorporar links"),
+        )
+        if not allowed
+    ]
+    return " ⚠️ Faltam permissões: " + ", ".join(missing) + "." if missing else ""
 
 
 @app_commands.guild_only()
@@ -103,20 +118,63 @@ class Config(
         await self.container.guild_settings.set_channel(
             interaction.guild_id, ChannelKind(tipo.value), canal.id
         )
-        permissions = canal.permissions_for(interaction.guild.me)
-        if not (permissions.view_channel and permissions.send_messages and permissions.embed_links):
+        if tipo.value == ChannelKind.ANNOUNCEMENTS.value:
+            await self.container.game_channels.set_channel(
+                interaction.guild_id, "announcements", canal.id
+            )
+        await respond(
+            interaction,
+            "Canal configurado!" + channel_permission_warning(canal, interaction.guild.me),
+        )
+
+    @app_commands.command(name="anuncios", description="Escolha ou encontre o canal de anúncios")
+    @app_commands.describe(anuncios="Canal de anúncios existente; deixe vazio para procurar")
+    async def announcements(
+        self, interaction: discord.Interaction, anuncios: discord.TextChannel | None = None
+    ):
+        await interaction.response.defer(ephemeral=True)
+        guild = interaction.guild
+        channels = self.container.game_channels
+        saved = await channels.get_channel(guild.id, "announcements")
+        if saved is None:
+            settings = await self.container.guild_settings.get(guild.id)
+            saved = settings.announcements_channel_id
+        channel = anuncios
+        if channel is None and saved is not None:
+            channel = guild.get_channel(saved)
+            if channel is None:
+                await respond(
+                    interaction,
+                    "O canal de anúncios salvo não está disponível. "
+                    "Escolha outro com `/configurar anuncios`.",
+                )
+                return
+        if channel is None:
+            channel = choose_announcements_channel(guild.text_channels)
+        if channel is None:
             await respond(
                 interaction,
-                "Canal configurado, mas não consigo ver, enviar mensagens ou incorporar links "
-                "nele. Confira minhas permissões.",
+                "Não encontrei um canal de anúncios. Escolha um canal existente "
+                "com `/configurar anuncios anuncios`.",
             )
-        else:
-            await respond(interaction, "Canal configurado!")
+            return
+        await channels.set_channel(guild.id, "announcements", channel.id)
+        await self.container.guild_settings.set_channel(
+            guild.id, ChannelKind.ANNOUNCEMENTS, channel.id
+        )
+        await respond(
+            interaction,
+            f"Canal de anúncios configurado: <#{channel.id}>."
+            + channel_permission_warning(channel, guild.me),
+        )
 
     @app_commands.command(name="ver", description="Veja as configurações do servidor")
     async def show(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         settings = await self.container.guild_settings.get(interaction.guild_id)
+        announcements = await self.container.game_channels.get_channel(
+            interaction.guild_id, "announcements"
+        )
 
         def display(value):
             return f"<#{value}>" if value else "Não configurado"
@@ -125,7 +183,7 @@ class Config(
             interaction,
             f"Quotes: {display(settings.quotes_channel_id)}\n"
             f"Boas-vindas: {display(settings.welcome_channel_id)}\n"
-            f"Anúncios: {display(settings.announcements_channel_id)}",
+            f"Anúncios: {display(announcements or settings.announcements_channel_id)}",
         )
 
 

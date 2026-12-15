@@ -214,6 +214,23 @@
         ]
       },
       {
+        "name": "anuncios",
+        "description": "Escolha ou encontre o canal de anúncios",
+        "type": 1,
+        "options": [
+          {
+            "type": 7,
+            "name": "anuncios",
+            "description": "Canal de anúncios existente; deixe vazio para procurar",
+            "required": false,
+            "channel_types": [
+              0,
+              5
+            ]
+          }
+        ]
+      },
+      {
         "name": "ver",
         "description": "Veja as configurações do servidor",
         "type": 1,

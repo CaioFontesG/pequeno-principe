@@ -233,7 +233,7 @@
       {
         "inline": false,
         "name": "🔒 Admin",
-        "value": "/configurar jogos · /configurar canal · /configurar ver · /guia previa · /guia publicar"
+        "value": "/configurar jogos · /configurar canal · /configurar anuncios · /configurar ver · /guia previa · /guia publicar"
       }
     ],
     "flags": 0,
