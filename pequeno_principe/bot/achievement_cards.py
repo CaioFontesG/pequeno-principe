@@ -38,7 +38,13 @@ class AchievementCardPresenter:
 
     def card(self, event):
         amount = self.coins.get((event.player.platform, event.player.user_id, event.key), 0)
-        rarity = event.rarity if event.kind == AchievementKind.ACHIEVEMENT else Rarity.COMMON
+        rarity = (
+            Rarity.LEGENDARY
+            if event.kind == AchievementKind.COMPLETION
+            else event.rarity
+            if event.kind == AchievementKind.ACHIEVEMENT
+            else Rarity.COMMON
+        )
         rarity = rarity or Rarity.COMMON
         style = STYLES[rarity]
         game = safe(event.title_name or self.game, 300)
@@ -67,8 +73,13 @@ class AchievementCardPresenter:
                 fields.insert(
                     0, ("Jogo", " · ".join(filter(None, (game, points)))[:1024] or "—", False)
                 )
-                title = "🏆 Conquista lendária"
-                content = f"<@{event.player.user_id}> conquistou uma conquista lendária!"[:2000]
+                if event.kind == AchievementKind.COMPLETION:
+                    title = "🏆 100% concluído!"
+                    description = f"**{self.author}** concluiu 100% de **{game}**!"
+                    content = f"<@{event.player.user_id}> concluiu 100% de um jogo!"[:2000]
+                else:
+                    title = "🏆 Conquista lendária"
+                    content = f"<@{event.player.user_id}> conquistou uma conquista lendária!"[:2000]
                 mentions = (event.player.user_id,)
             return Card(
                 title,

@@ -75,11 +75,12 @@ async def test_publications(publisher):
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     session = AchievementSession(player, "game", "Jogo", (event, completion))
     assert await pub.publish_session(session)
-    sent = channel.send.call_args.kwargs
+    sent = channel.send.call_args_list[0].kwargs
     assert "Jogador" in sent["content"] and "Jogo" in sent["content"]
     assert "Vitória" in sent["embeds"][0].title
     assert "10 G" in sent["embeds"][0].description and "50.5%" in sent["embeds"][0].description
-    assert "100%" in sent["embeds"][1].title
+    completion_sent = channel.send.call_args_list[1].kwargs
+    assert "100%" in completion_sent["embeds"][0].title
     long_session = AchievementSession(player, "game", "Jogo", (event,) * 200)
     channel.send.reset_mock()
     await pub.publish_session(long_session)

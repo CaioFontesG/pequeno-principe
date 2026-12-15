@@ -7,11 +7,17 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from pequeno_principe.bot.achievement_cards import AchievementCardPresenter
+from pequeno_principe.bot.achievement_cards import STYLES, AchievementCardPresenter
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
 from pequeno_principe.bot.message_sink import DiscordMessageSink
-from pequeno_principe.domain.achievements import AchievementEvent, AchievementKind, LinkedPlayer
+from pequeno_principe.domain.achievements import (
+    AchievementEvent,
+    AchievementKind,
+    LinkedPlayer,
+    Rarity,
+)
 from pequeno_principe.domain.cards import Card
+from pequeno_principe.domain.rewards import claims_for_achievement_events
 from pequeno_principe.infra.database import Database
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.services.achievement_cycle import AchievementCycle
@@ -67,6 +73,8 @@ def test_presenter_and_chunked():
     assert card.image_url == events[0].image_url
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     assert presenter().card(completion).title == "🏆 100% concluído!"
+    assert presenter().card(completion).standalone
+    assert presenter().card(completion).color == STYLES[Rarity.LEGENDARY].color
     assert "continuação" in presenter().header(events, 1)
     long_presenter = AchievementCardPresenter(
         SimpleNamespace(emoji="🎮", label="Xbox", unit="G"), "A" * 4000, "J" * 4000, {}
@@ -278,3 +286,30 @@ async def test_character_limit_and_allowed_mentions():
     await discord_sink.send(1, "achievements", card.content, [card])
     mentions = channel.send.await_args.kwargs["allowed_mentions"].to_dict()
     assert mentions == {"parse": [], "users": [2]}
+
+
+@pytest.mark.parametrize("platform", ["xbox", "steam"])
+async def test_completion_is_legendary_standalone_with_safe_mention(platform):
+    now, player, _ = data()
+    player = replace(player, platform=platform)
+    event = AchievementEvent(
+        AchievementKind.COMPLETION, player, "done", now, title_name="Jogo @everyone <@&1>"
+    )
+    view = AchievementCardPresenter(
+        SimpleNamespace(emoji="🎮", label=platform, unit="G"), "Jogador", "Jogo", {}
+    )
+    card = view.card(event)
+    assert card.standalone and card.color == STYLES[Rarity.LEGENDARY].color
+    assert card.mention_user_ids == (player.user_id,)
+    assert [claim.amount for claim in claims_for_achievement_events([event])] == [200]
+    channel = SimpleNamespace(send=AsyncMock())
+    sink = DiscordMessageSink(
+        SimpleNamespace(get_guild=lambda _: SimpleNamespace(get_channel=lambda _: channel)),
+        SimpleNamespace(get_channel=AsyncMock(return_value=1)),
+        sleep=AsyncMock(),
+    )
+    assert await BatchPublisher(sink).publish(1, "achievements", [event], view, AsyncMock())
+    sent = channel.send.await_args.kwargs
+    assert sent["content"] == "<@2> concluiu 100% de um jogo!"
+    assert len(sent["embeds"]) == 1
+    assert sent["allowed_mentions"].to_dict() == {"parse": [], "users": [2]}
