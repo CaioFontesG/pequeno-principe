@@ -69,10 +69,10 @@ class GamePoller:
                     except Exception:
                         logger.warning("Falha ao consultar coletor de jogo", exc_info=True)
                 try:
-                    current = await self.ranks.ranks(link.puuid, link.platform)
                     ids = list(
                         dict.fromkeys(await self.history.match_ids(link.puuid, link.platform))
                     )
+                    current = await self.ranks.ranks(link.puuid, link.platform)
                     if not await self.repository.is_baselined(link):
                         await self.repository.save_snapshot(link, current, ids)
                         continue

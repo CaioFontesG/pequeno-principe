@@ -203,8 +203,10 @@ class SnapshotEventEngine:
                 delta = None
                 before = snapshot.previous_ranks.get(match.queue)
                 after = snapshot.current_ranks.get(match.queue)
+                # LoL snapshots cannot distinguish match points from dodge penalties.
                 if (
-                    snapshot.new_match_counts is not None
+                    self.game != "lol"
+                    and snapshot.new_match_counts is not None
                     and snapshot.new_match_counts.get(match.queue) == 1
                     and isinstance(before, Rank)
                     and isinstance(after, Rank)

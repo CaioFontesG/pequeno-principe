@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pequeno_principe.domain.game_events import SnapshotDiff
 from pequeno_principe.domain.game_stats import (
     Achievement,
@@ -40,7 +42,8 @@ def test_shared_match_mvp_and_points_change():
     assert len(batch.matches) == 1
     event = batch.matches[0]
     assert event.group_mvp.link == b
-    assert event.results[0].points_change == 20
+    # A penalty between snapshots is indistinguishable from match points.
+    assert event.results[0].points_change is None
     assert event.results[0].cs_per_minute == 6
 
 
@@ -52,6 +55,17 @@ def test_points_change_is_unknown_for_multiple_matches():
     snapshot = SnapshotDiff(link, {queue: rank}, {queue: rank}, (match,), {queue: 2})
     batch = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
     assert batch.matches[0].results[0].points_change is None
+
+
+@pytest.mark.parametrize("points", [10, 25, 30])
+def test_lol_points_cannot_exclude_penalties_between_snapshots(points):
+    queue = Queue.RANKED_SOLO_5x5
+    link = GameLink(1, 1, "lol", "A", "BR", "a")
+    match = Match("m", (participant("a", 1, 1, 1, 100),), queue)
+    before, after = Rank(Tier.GOLD, "IV", 10), Rank(Tier.GOLD, "IV", points)
+    snapshot = SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1})
+    result = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
+    assert result.matches[0].results[0].points_change is None
 
 
 async def test_collector_baselines_and_changes():
