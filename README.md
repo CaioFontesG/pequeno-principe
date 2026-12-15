@@ -194,6 +194,11 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+O catálogo de imagens de campeões do LoL usa Data Dragon, com expiração de 24 horas,
+tentativa negativa de 60 segundos, limite de entradas e orçamento de dois segundos por
+consulta. Uma atualização indisponível preserva o catálogo anterior; sem imagem, o card
+continua sem miniatura. O processamento do catálogo ocorre fora do event loop.
+
 Os cards destacam eventos por raridade: comuns e incomuns podem ser agrupados;
 raros e lendários são publicados separadamente, e os lendários mencionam o jogador.
 No Xbox e na Steam, conquistas abaixo de 1% são lendárias, de 1% a menos de 5%
