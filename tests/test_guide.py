@@ -11,7 +11,13 @@ from discord import app_commands
 
 from pequeno_principe.bot.features.general import help_pages
 from pequeno_principe.bot.features.guide import Guide
-from pequeno_principe.bot.guide_content import ESSENTIAL, build_guide, command_text, is_admin
+from pequeno_principe.bot.guide_content import (
+    ESSENTIAL,
+    build_guide,
+    command_text,
+    is_admin,
+    permission_check,
+)
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.config import Settings
 from pequeno_principe.container import Container
@@ -21,6 +27,7 @@ from pequeno_principe.domain.guide import (
     GuideField,
     GuidePage,
     find_info_category,
+    index_page,
     paginate,
 )
 from pequeno_principe.infra.database import Database
@@ -38,7 +45,13 @@ from pequeno_principe.services.guide import GuideService
 
 def test_other_areas_preserve_tree_order():
     def command(name):
-        return SimpleNamespace(qualified_name=name, description=name, checks=())
+        return SimpleNamespace(
+            qualified_name=name,
+            description=name,
+            default_permissions=None,
+            parent=None,
+            callback=lambda: None,
+        )
 
     known = command("ping")
     unknown = [command("zebra"), command("abelha")]
@@ -432,6 +445,22 @@ async def test_real_tree(tmp_path, monkeypatch):
         commands = [c for c in bot.tree.walk_commands() if not hasattr(c, "commands")]
         names = {c.qualified_name for c in commands if not is_admin(c)}
         admin_names = {c.qualified_name for c in commands if is_admin(c)}
+        admin_roots = {name.split()[0] for name in admin_names} - {
+            name.split()[0] for name in names
+        }
+        guide_embeds = [index_page(pages), *(e for p in pages for e in p.embeds)]
+        guide_text = "\n".join(
+            text
+            for e in guide_embeds
+            for text in (
+                e.title,
+                e.description,
+                e.footer,
+                *(v for f in e.fields for v in (f.name, f.value)),
+            )
+        )
+        for name in admin_names | admin_roots:
+            assert not re.search(rf"/{re.escape(name)}(?=$|[^\w])", guide_text)
         assert all(name in names for area in ESSENTIAL.values() for name in area)
         ids = {name.split()[0]: 123456789012345678 for name in names | admin_names}
         mentioned_pages = build_guide(bot.tree, command_ids=ids)
@@ -476,6 +505,7 @@ async def test_real_tree(tmp_path, monkeypatch):
             help_result = help_pages(bot.tree.get_commands(), permissions.value)
             admin_sections = [p.description for p in help_result if p.title == "Administração"]
             all_text = "\n".join(p.description for p in help_result)
+            assert ("/configurar jogos" in all_text) == permissions.administrator
             assert (expected is None and not admin_sections) or any(
                 expected in section for section in admin_sections
             )
@@ -495,6 +525,7 @@ def test_mentions_new_commands_and_admin():
             description="Descrição própria",
             parent=None,
             checks=[],
+            callback=lambda: None,
             default_permissions=discord.Permissions(manage_guild=True) if admin else None,
             type=discord.AppCommandType.chat_input,
         )
@@ -516,7 +547,7 @@ def test_mentions_new_commands_and_admin():
 
 def test_help_filters_check_only_admin():
     @app_commands.command(name="restrito", description="Comando restrito")
-    @app_commands.checks.has_permissions(administrator=True)
+    @permission_check(administrator=True)
     async def restricted(interaction: discord.Interaction):
         pass
 
@@ -527,6 +558,13 @@ def test_help_filters_check_only_admin():
         )
     pages = help_pages([restricted], discord.Permissions(administrator=True).value)
     assert any(page.title == "Administração" and "/restrito" in page.description for page in pages)
+
+
+def test_empty_default_permissions_are_admin():
+    command = SimpleNamespace(
+        default_permissions=discord.Permissions.none(), parent=None, callback=lambda: None
+    )
+    assert is_admin(command)
 
 
 async def test_command_id_cache_and_fallback():

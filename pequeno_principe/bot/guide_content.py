@@ -88,14 +88,17 @@ INTRO = {
     "Organização": "Combine eventos, acompanhe jogos e celebre aniversários com a turma.",
     "Stats e lembretes": "Veja a atividade do servidor ou crie um lembrete para você.",
     "Configuração e admin": (
-        "Configure os canais de quotes e boas-vindas. Use /configurar anuncios para escolher "
-        "o canal do Clash e resumo semanal; sem ele, usam conquistas. Promoções têm canal próprio. "
-        "Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher "
-        "nada. A Steam usa o canal de conquistas para conquistas e 'bora jogar'. "
-        "Aqui você também encontra as opções do guia."
+        "Use /ping para verificar se o bot responde e /ajuda para conhecer os comandos."
     ),
     "Outros": "Conheça mais comandos disponíveis no servidor.",
 }
+ADMIN_CONFIG_INTRO = (
+    "Configure os canais de quotes e boas-vindas. Use /configurar anuncios para escolher "
+    "o canal do Clash e resumo semanal; sem ele, usam conquistas. Promoções têm canal próprio. "
+    "Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher "
+    "nada. A Steam usa o canal de conquistas para conquistas e 'bora jogar'. "
+    "Aqui você também encontra as opções do guia."
+)
 ESSENTIAL = {
     "Música": {
         "tocar": "Peça uma música ou playlist.",
@@ -188,19 +191,31 @@ BUTTONS = (
 )
 
 
-def is_admin(command):
+def permission_check(**permissions):
+    """Keep the runtime check and its help visibility requirement together."""
+
+    def decorate(callback):
+        callback.__dict__["required_permissions"] = discord.Permissions(**permissions).value
+        return discord.app_commands.checks.has_permissions(**permissions)(callback)
+
+    return decorate
+
+
+def required_permissions(command):
+    required = 0
     current = command
     while current is not None:
-        permissions = getattr(current, "default_permissions", None)
-        if permissions and permissions.value:
-            return True
-        if any(
-            "has_permissions.<locals>.predicate" in getattr(check, "__qualname__", "")
-            for check in getattr(current, "checks", ())
-        ):
-            return True
-        current = getattr(current, "parent", None)
-    return False
+        permissions = current.default_permissions
+        if permissions is not None:
+            required |= permissions.value or discord.Permissions(administrator=True).value
+        if not isinstance(current, discord.app_commands.Group):
+            required |= current.callback.__dict__.get("required_permissions", 0)
+        current = current.parent
+    return required
+
+
+def is_admin(command):
+    return bool(required_permissions(command))
 
 
 def command_text(command, ids):
@@ -281,12 +296,17 @@ def build_guide(tree, footer="", command_ids=None, *, audience="members"):
         if admin:
             fields.extend(compact_fields("🔒 Admin", admin))
         title, color = STYLE[area]
+        intro = (
+            ADMIN_CONFIG_INTRO
+            if audience == "admin" and area == "Configuração e admin"
+            else INTRO[area]
+        )
         pages.append(
             GuidePage(
                 area,
                 title,
-                [GuideEmbed(title, INTRO[area], color, tuple(fields), footer)],
-                SUMMARIES[area],
+                [GuideEmbed(title, intro, color, tuple(fields), footer)],
+                intro.split(".")[0] + "." if intro == ADMIN_CONFIG_INTRO else SUMMARIES[area],
             )
         )
     return paginate(pages)

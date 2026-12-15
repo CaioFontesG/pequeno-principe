@@ -2,6 +2,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from pequeno_principe.bot.guide_content import permission_check
 from pequeno_principe.bot.responses import respond
 from pequeno_principe.domain.channel_names import choose_announcements_channel
 from pequeno_principe.domain.guild_settings import ChannelKind
@@ -39,7 +40,7 @@ class Config(
         xbox="Opcional — deixe vazio para eu criar o canal",
         promocoes="Opcional — deixe vazio para eu criar o canal de promoções",
     )
-    @app_commands.checks.has_permissions(administrator=True)
+    @permission_check(administrator=True)
     async def games(
         self,
         interaction: discord.Interaction,

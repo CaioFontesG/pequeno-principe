@@ -3,7 +3,7 @@
     "flags": 0,
     "color": 15844367,
     "type": "rich",
-    "description": "Bem-vindo ao Pequeno Príncipe!\nDescubra o que posso fazer no servidor.\nEscolha uma área para começar:\n\n🎵 Música — Entre em um canal de voz e peça uma música; para usar o painel, fique no mesmo canal que o bot.\n💰 Economia e apostas — Pegue sua recompensa diária e acompanhe suas moedas.\n🛒 Loja — Confira os itens e seus preços antes de comprar.\n🎮 Jogos — Escolha um jogo para brincar no canal ou desafiar alguém.\n🎉 Diversão — Compartilhe frases e escolha uma brincadeira para a turma.\n📅 Organização — Combine eventos, acompanhe jogos e celebre aniversários com a turma.\n📊 Stats e lembretes — Veja a atividade do servidor ou crie um lembrete para você.\n⚙️ Configuração e admin — Configure os canais de quotes e boas-vindas.",
+    "description": "Bem-vindo ao Pequeno Príncipe!\nDescubra o que posso fazer no servidor.\nEscolha uma área para começar:\n\n🎵 Música — Entre em um canal de voz e peça uma música; para usar o painel, fique no mesmo canal que o bot.\n💰 Economia e apostas — Pegue sua recompensa diária e acompanhe suas moedas.\n🛒 Loja — Confira os itens e seus preços antes de comprar.\n🎮 Jogos — Escolha um jogo para brincar no canal ou desafiar alguém.\n🎉 Diversão — Compartilhe frases e escolha uma brincadeira para a turma.\n📅 Organização — Combine eventos, acompanhe jogos e celebre aniversários com a turma.\n📊 Stats e lembretes — Veja a atividade do servidor ou crie um lembrete para você.\n⚙️ Configuração e admin — Use /ping para verificar se o bot responde e /ajuda para conhecer os comandos.",
     "title": "O que o Pequeno Príncipe faz"
   },
   {
@@ -224,7 +224,7 @@
     "flags": 0,
     "color": 6323595,
     "type": "rich",
-    "description": "Configure os canais de quotes e boas-vindas. Use /configurar anuncios para escolher o canal do Clash e resumo semanal; sem ele, usam conquistas. Promoções têm canal próprio. Para criar os canais de integrações habilitadas, rode /configurar jogos sem escolher nada. A Steam usa o canal de conquistas para conquistas e 'bora jogar'. Aqui você também encontra as opções do guia.",
+    "description": "Use /ping para verificar se o bot responde e /ajuda para conhecer os comandos.",
     "title": "⚙️ Configuração e admin"
   }
 ]

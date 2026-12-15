@@ -6,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.guide_content import build_guide
+from pequeno_principe.bot.guide_content import build_guide, permission_check
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.domain.guide import GuideError, group_embeds, index_page, render_guide_embed
 
@@ -53,7 +53,7 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
         return ids
 
     @app_commands.command(name="previa", description="Veja o guia sem publicá-lo")
-    @app_commands.checks.has_permissions(administrator=True)
+    @permission_check(administrator=True)
     async def preview(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         pages = await self.pages(interaction.guild)
@@ -67,13 +67,13 @@ class Guide(commands.GroupCog, group_name="guia", group_description="Guia dos co
             )
 
     @app_commands.command(name="admin", description="Veja os comandos administrativos")
-    @app_commands.checks.has_permissions(administrator=True)
+    @permission_check(administrator=True)
     async def admin(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.send_pages(interaction, await self.pages(interaction.guild, audience="admin"))
 
     @app_commands.command(name="publicar", description="Publique ou atualize o guia do bot")
-    @app_commands.checks.has_permissions(administrator=True)
+    @permission_check(administrator=True)
     async def publish(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:

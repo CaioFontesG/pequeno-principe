@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.confirmation import Confirm
+from pequeno_principe.bot.guide_content import permission_check
 from pequeno_principe.bot.music_panel import PanelController, PanelView, time_text
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.bot.views import PaginatedView
@@ -384,7 +385,7 @@ class Music(commands.Cog):
 
     @app_commands.command(name="cache", description="Veja e limpe o cache de música")
     @app_commands.default_permissions(manage_guild=True)
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @permission_check(manage_guild=True)
     async def cache(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         stats = await self.container.music_cache.stats()

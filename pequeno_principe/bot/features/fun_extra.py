@@ -5,6 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from pequeno_principe.bot.guide_content import permission_check
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.domain.fun_extra import valid_quote
 
@@ -128,7 +129,7 @@ class FunExtra(commands.Cog):
                 )
 
     @admin_autoresposta.command(name="adicionar", description="Adicione uma resposta automática")
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @permission_check(manage_guild=True)
     async def add(self, interaction: discord.Interaction, gatilho: str, resposta: str):
         try:
             added = await self.service.add(interaction.guild_id, gatilho, resposta)
@@ -143,7 +144,7 @@ class FunExtra(commands.Cog):
         )
 
     @admin_autoresposta.command(name="remover", description="Remova uma resposta automática")
-    @app_commands.checks.has_permissions(manage_guild=True)
+    @permission_check(manage_guild=True)
     async def remove(self, interaction: discord.Interaction, gatilho: str):
         values = await self.service.list(interaction.guild_id)
         if not any(t == gatilho for t, _ in values):

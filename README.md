@@ -7,6 +7,8 @@ Bot Discord multisservidor em Python, com música, jogos, economia, eventos, lem
 Parâmetros entre colchetes são opcionais. A lista abaixo corresponde à árvore de comandos carregada pelo bot.
 
 - **Geral e configuração:** `/ping`, `/ajuda`, `/configurar canal tipo canal`, `/configurar ver`, `/guia publicar`, `/guia previa`, `/guia admin`. Configurar canais exige Gerenciar servidor; eles são usados para quotes, boas-vindas e anúncios. Administradores podem publicar o guia de membros em um canal na categoria `info`, consultar a mesma prévia em privado e ver os comandos administrativos em `/guia admin`. A ajuda privada mostra comandos administrativos conforme as permissões de quem a consulta, em seção própria.
+
+Após o deploy, execute `/guia publicar` uma vez para atualizar as mensagens do guia já publicadas.
 - **Música:** `/tocar busca`, `/pular`, `/voltar`, `/pausar`, `/continuar`, `/parar`, `/fila`, `/tocando`, `/volume valor`, `/loop modo`, `/radio [modo]`, `/embaralhar`, `/remover posicao`, `/mover origem destino`, `/limpar`, `/avancar tempo`, `/cache`. A busca aceita YouTube, SoundCloud e faixas do Spotify; o painel oferece controles, e a limpeza pede confirmação.
 
 - **Frases e diversão:** `/quote [usuario]`, `/quoteremover id`, `/sortear origem [opcoes]`, `/votar pergunta opcoes [horas]`, `/8ball pergunta`, `/dado [expressao]`, `/moeda`, `/quemdisse`, `/admin autoresposta adicionar gatilho resposta`, `/admin autoresposta remover gatilho`, `/autoresposta listar`. Reaja com 📌 para guardar frases; a exibição respeita o acesso ao canal de origem. Alterar autorespostas exige Gerenciar servidor.
