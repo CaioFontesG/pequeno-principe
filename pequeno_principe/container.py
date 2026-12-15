@@ -97,6 +97,12 @@ from pequeno_principe.services.game_stats import (
 )
 from pequeno_principe.services.guide import GuideService
 from pequeno_principe.services.guild_settings import GuildSettingsService
+from pequeno_principe.services.image_resolver import FallbackImageResolver
+from pequeno_principe.services.image_sources import (
+    AchievementIconSource,
+    RememberedTitleImageSource,
+    TitleCoverSource,
+)
 from pequeno_principe.services.lol_collectors import ChallengeCollector, MasteryCollector
 from pequeno_principe.services.lol_profile import LolProfileService
 from pequeno_principe.services.lol_queries import LolQueries
@@ -234,9 +240,23 @@ class Container:
         self.play_together = PlayTogetherService(SQLiteInviteCooldowns(self.database), self.clock)
 
     def _assemble_achievements(self) -> None:
+        def images(repository, platform):
+            return FallbackImageResolver(
+                [
+                    AchievementIconSource(),
+                    TitleCoverSource(),
+                    RememberedTitleImageSource(repository, platform),
+                ]
+            )
+
         self.xbox_repository = SQLiteAchievements(self.database) if self.xbox_source else None
         self.xbox_collector = (
-            AchievementCollector(self.xbox_source, self.xbox_repository, self.clock)
+            AchievementCollector(
+                self.xbox_source,
+                self.xbox_repository,
+                self.clock,
+                images=images(self.xbox_repository, "xbox"),
+            )
             if self.xbox_source
             else None
         )
@@ -268,6 +288,7 @@ class Container:
                 milestones=(),
                 empty_history_is_private=False,
                 track_score=True,
+                images=images(self.steam_repository, "steam"),
             )
             if self.steam_provider
             else None

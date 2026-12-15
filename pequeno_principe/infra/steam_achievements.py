@@ -5,8 +5,8 @@ from pequeno_principe.domain.achievements import (
     PlayerAccount,
     PlayerProfile,
     UnlockedAchievement,
-    https_url,
 )
+from pequeno_principe.domain.images import https_url
 from pequeno_principe.domain.steam import IGNORED_ACHIEVEMENT_APP_IDS
 from pequeno_principe.ports.game_stats import GameNotFound
 from pequeno_principe.ports.steam import SteamPrivateProfile, SteamSource
@@ -57,6 +57,7 @@ class SteamAchievementProvider:
                     None,
                     None,
                     None,
+                    f"https://cdn.cloudflare.steamstatic.com/steam/apps/{game.appid}/header.jpg",
                 )
             )
         return result

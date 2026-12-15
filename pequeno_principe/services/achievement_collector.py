@@ -5,6 +5,7 @@ from pequeno_principe.domain.achievements import (
     AchievementEvent,
     AchievementKind,
 )
+from pequeno_principe.domain.images import https_url
 from pequeno_principe.ports.achievement_repository import AchievementCollectorRepository
 from pequeno_principe.ports.achievements import PrivacyRestricted
 from pequeno_principe.ports.game_stats import GameNotFound, GameRateLimited, GameUnavailable
@@ -24,12 +25,14 @@ class AchievementCollector:
         milestones=SCORE_MILESTONES,
         empty_history_is_private=True,
         track_score: bool = False,
+        images=None,
     ):
         self.provider, self.repository, self.clock = provider, repository, clock
         self.max_titles = max_titles
         self.milestones = milestones
         self.empty_history_is_private = empty_history_is_private
         self.track_score = track_score
+        self.images = images
         self.warnings = AchievementWarnings()
 
     async def collect(self, player, cache=None):
@@ -152,7 +155,11 @@ class AchievementCollector:
                                     achievement.name,
                                     achievement.points,
                                     achievement.rarity_percentage,
-                                    icon_url=achievement.icon_url,
+                                    image_url=(
+                                        await self.images.resolve(achievement, title)
+                                        if self.images
+                                        else https_url(achievement.icon_url)
+                                    ),
                                 )
                             )
                     completed_after_link = old is not None and not old.completed
@@ -171,6 +178,9 @@ class AchievementCollector:
                                 self.clock.now(),
                                 title.title_id,
                                 title.name,
+                                image_url=(
+                                    await self.images.resolve(None, title) if self.images else None
+                                ),
                             )
                         )
                 if old is None or (

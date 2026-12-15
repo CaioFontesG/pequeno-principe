@@ -85,6 +85,7 @@ def test_contract_and_mapping():
     )
     games = run(games_provider.recent_games(PLAYER))
     assert len(games) == 1 and games[0].completed
+    assert games[0].cover_url == "https://cdn.cloudflare.steamstatic.com/steam/apps/1/header.jpg"
     achievements_provider, _ = make_provider(UNLOCKED, SCHEMA, PERCENTAGES)
     items = run(achievements_provider.achievements(PLAYER, "1"))
     assert [(item.name, item.rarity) for item in items] == [

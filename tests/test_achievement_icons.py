@@ -8,18 +8,70 @@ from pequeno_principe.domain.achievements import (
     GameProgress,
     LinkedPlayer,
     UnlockedAchievement,
-    https_url,
 )
+from pequeno_principe.domain.images import https_url
 from pequeno_principe.domain.steam import SteamAchievement
 from pequeno_principe.infra.achievements import SQLiteAchievements
 from pequeno_principe.infra.database import Database
-from pequeno_principe.infra.openxbl_mappers import achievement
+from pequeno_principe.infra.openxbl_mappers import achievement, game
 from pequeno_principe.infra.steam_achievements import SteamAchievementProvider
 from pequeno_principe.infra.steam_mappers import map_definition
 from pequeno_principe.services.achievement_collector import AchievementCollector
+from pequeno_principe.services.image_resolver import FallbackImageResolver
+from pequeno_principe.services.image_sources import (
+    AchievementIconSource,
+    RememberedTitleImageSource,
+    TitleCoverSource,
+)
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 ICON = "https://images.example/icon?url=abc"
+COVER = "https://images.example/cover"
+
+
+@pytest.mark.parametrize("value,expected", [(COVER, COVER), ("http://invalid", None), (None, None)])
+def test_xbox_cover(value, expected, caplog):
+    item = {
+        "titleId": "1",
+        "name": "Game",
+        "displayImage": value,
+        "achievement": {
+            "currentAchievements": 0,
+            "totalAchievements": 1,
+            "currentGamerscore": 0,
+            "totalGamerscore": 10,
+        },
+        "titleHistory": {"lastTimePlayed": NOW.isoformat()},
+    }
+    assert game(item).cover_url == expected
+    assert not caplog.records
+
+
+@pytest.mark.asyncio
+async def test_resolver_fallbacks():
+    calls = []
+
+    class Source:
+        def __init__(self, value):
+            self.value = value
+
+        async def image_for(self, achievement, title):
+            calls.append(self.value)
+            if isinstance(self.value, Exception):
+                raise self.value
+            return self.value
+
+    title = GameProgress("1", "Game", 0, 1, None, None, None)
+    error = ValueError("unavailable")
+    resolver = FallbackImageResolver(
+        [Source("http://bad"), Source(error), Source(COVER), Source(ICON)]
+    )
+    assert await resolver.resolve(None, title) == COVER
+    assert calls == ["http://bad", error, COVER]
+    assert (
+        await FallbackImageResolver([Source(None), Source("http://bad")]).resolve(None, title)
+        is None
+    )
 
 
 @pytest.mark.parametrize(
@@ -110,7 +162,56 @@ async def test_collector_and_sqlite_round_trip(tmp_path):
         old = AchievementEvent(AchievementKind.ACHIEVEMENT, player, "old", NOW)
         await repo.insert_event(old)
         events = {event.key: event for event in await repo.pending("xbox")}
-        assert events["ach:1:win"].icon_url == ICON
-        assert events["old"].icon_url is None
+        assert events["ach:1:win"].image_url == ICON
+        assert events["old"].image_url is None
+        assert await repo.last_image("xbox", "1") == ICON
+        assert await repo.last_image("steam", "1") is None
+        assert await repo.last_image("xbox", "other") is None
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_collector_resolves_cover_memory_and_completion(tmp_path):
+    db = Database(tmp_path / "images.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteAchievements(db)
+        player = LinkedPlayer(1, 2, "xbox", "player", "Player", NOW)
+        await repo.save_link(player)
+        await repo.set_state(player, True, False, None)
+        await repo.insert_event(
+            AchievementEvent(
+                AchievementKind.ACHIEVEMENT, player, "previous", NOW, "2", "Other", image_url=ICON
+            )
+        )
+
+        class Provider:
+            async def recent_games(self, player_id):
+                return [
+                    GameProgress("1", "Game", 1, 1, None, None, NOW + timedelta(hours=1), COVER),
+                    GameProgress("2", "Other", 1, 2, None, None, NOW + timedelta(hours=1)),
+                ]
+
+            async def achievements(self, player_id, title_id):
+                return [
+                    UnlockedAchievement(
+                        "win", title_id, "Game", "Win", 10, None, NOW + timedelta(hours=1)
+                    )
+                ]
+
+        images = FallbackImageResolver(
+            [AchievementIconSource(), TitleCoverSource(), RememberedTitleImageSource(repo, "xbox")]
+        )
+        clock = type("Clock", (), {"now": lambda self: NOW + timedelta(hours=2)})()
+        await AchievementCollector(Provider(), repo, clock, milestones=(), images=images).collect(
+            player
+        )
+        events = {event.key: event for event in await repo.pending("xbox")}
+        assert events["ach:1:win"].image_url == COVER
+        assert events["complete:1"].image_url == COVER
+        assert events["ach:2:win"].image_url == ICON
+        assert await repo.last_image("xbox", "1") == COVER
     finally:
         await db.close()

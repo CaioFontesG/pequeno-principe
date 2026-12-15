@@ -5,6 +5,10 @@ from pequeno_principe.domain.achievements import AchievementEvent, GameProgress,
 from pequeno_principe.domain.game_pass import GamePassGame
 
 
+class TitleImageMemory(Protocol):
+    async def last_image(self, platform: str, title_id: str) -> str | None: ...
+
+
 class AchievementLinkReader(Protocol):
     async def get_link(self, guild_id: int, user_id: int, platform: str) -> LinkedPlayer | None: ...
 

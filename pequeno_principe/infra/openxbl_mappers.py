@@ -5,8 +5,8 @@ from pequeno_principe.domain.achievements import (
     GameProgress,
     PlayerProfile,
     UnlockedAchievement,
-    https_url,
 )
+from pequeno_principe.domain.images import https_url
 
 _logger = logging.getLogger(__name__)
 _warned: set[str] = set()
@@ -94,6 +94,7 @@ def game(item):
         numeric_field(achievement, "currentGamerscore"),
         numeric_field(achievement, "totalGamerscore"),
         timestamp_field(history, "lastTimePlayed"),
+        https_url(item.get("displayImage")),
     )
 
 
