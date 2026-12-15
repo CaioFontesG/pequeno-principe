@@ -1,9 +1,7 @@
 import discord
 
-from pequeno_principe.bot.achievement_cards import STYLES
+from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
-from pequeno_principe.domain.achievements import Rarity
-from pequeno_principe.domain.cards import Card
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.tft_rarity import TftTierPolicy
@@ -18,19 +16,7 @@ class TftPresenter:
         self.policy = policy or TftTierPolicy()
 
     def card(self, event, title, description):
-        rarity = self.policy.rarity(event)
-        style = STYLES[rarity]
-        user = event.link.user_id
-        return Card(
-            title[:256],
-            description[:4096],
-            color=style.color,
-            standalone=style.standalone,
-            content=f"<@{user}> conquistou um destaque lendário!"
-            if rarity == Rarity.LEGENDARY
-            else None,
-            mention_user_ids=(user,) if rarity == Rarity.LEGENDARY else (),
-        )
+        return game_card(self.policy, event, event.link.user_id, title, description)
 
     async def publications(self, batch, coins=None):
         coins = coins or {}

@@ -13,6 +13,20 @@ GAME_AUTOMATION_HELP = (
     "quando há resultados. O Clash é consultado diariamente e avisado no mesmo canal."
 )
 
+RARITY_HELP = (
+    "Cards mostram a raridade dos destaques. No Xbox e Steam, conquistas abaixo de 1% "
+    "são lendárias, abaixo de 5% raras, até 20% incomuns e acima disso comuns; "
+    "sem percentual são comuns e concluir 100% de um jogo é lendário. "
+    "No LoL, subir divisão e quadras são comuns; subir de elo até Ouro é incomum; "
+    "pentas e Platina a Diamante são raros; Mestre ou mais é lendário. Desafios usam "
+    "o percentil recebido da Riot nesses mesmos limites; sem ele, Platina é incomum, "
+    "Diamante/Mestre raro e Grão-Mestre/Desafiante lendário. "
+    "No TFT, top 4 e subir divisão são comuns; primeiro lugar e subir de elo são "
+    "incomuns; primeiros lugares consecutivos, Platina a Diamante e unidade de custo 4 "
+    "com 3 estrelas são raros; Mestre ou mais e custo 5 com 3 estrelas são lendários. "
+    "Prevalece a maior raridade aplicável. As recompensas em moedas não mudaram."
+)
+
 AREAS = {
     "Música": (
         "tocar pular voltar pausar continuar parar fila tocando volume loop embaralhar "
@@ -79,7 +93,7 @@ INTRO = {
         "No LoL, a zoeira só acontece se você optar por ela ao vincular. "
         "Quadras e pentas valem em filas de partidas reais; elo e ranking, só Solo/Duo e Flex. "
         "Personalizadas, prática, tutoriais e partidas contra bots ficam de fora. "
-        "Na Steam, consulte perfis e rankings e compartilhe conquistas."
+        "Na Steam, consulte perfis e rankings e compartilhe conquistas. " + RARITY_HELP
     ),
     "Diversão": (
         "Compartilhe frases e escolha uma brincadeira para a turma. "

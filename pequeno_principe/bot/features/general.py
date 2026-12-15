@@ -2,7 +2,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.guide_content import GAME_AUTOMATION_HELP, is_admin, required_permissions
+from pequeno_principe.bot.guide_content import (
+    GAME_AUTOMATION_HELP,
+    RARITY_HELP,
+    is_admin,
+    required_permissions,
+)
 from pequeno_principe.bot.responses import embed, respond
 from pequeno_principe.bot.views import PaginatedView
 
@@ -39,6 +44,7 @@ def help_pages(command_list, permissions):
         if page:
             pages.append(embed(page, title=category[:256]))
     pages.append(embed(GAME_AUTOMATION_HELP, title="Jogos e publicações automáticas"))
+    pages.append(embed(RARITY_HELP, title="Raridade dos cards"))
     return pages
 
 

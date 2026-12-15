@@ -2,10 +2,8 @@ import hashlib
 
 import discord
 
-from pequeno_principe.bot.achievement_cards import STYLES
+from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
-from pequeno_principe.domain.achievements import Rarity
-from pequeno_principe.domain.cards import Card
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.lol_queues import queue_name
 from pequeno_principe.domain.lol_rarity import LolTierPolicy
@@ -25,17 +23,7 @@ class LolPresenter:
         self.policy = policy if policy is not None else LolTierPolicy()
 
     def card(self, event, user_id, title, description):
-        rarity = self.policy.rarity(event)
-        style = STYLES[rarity]
-        legendary = rarity == Rarity.LEGENDARY
-        return Card(
-            title[:256],
-            description[:4096],
-            color=style.color,
-            standalone=style.standalone,
-            content=f"<@{user_id}> conquistou um destaque lendário!" if legendary else None,
-            mention_user_ids=(user_id,) if legendary else (),
-        )
+        return game_card(self.policy, event, user_id, title, description)
 
     async def publications(self, batch, coins=None):
         coins = coins or {}

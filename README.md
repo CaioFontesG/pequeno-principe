@@ -194,6 +194,20 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Os cards destacam eventos por raridade: comuns e incomuns podem ser agrupados;
+raros e lendários são publicados separadamente, e os lendários mencionam o jogador.
+No Xbox e na Steam, conquistas abaixo de 1% são lendárias, de 1% a menos de 5%
+raras, de 5% a 20% incomuns e acima de 20% comuns; sem percentual são comuns.
+Concluir 100% de um jogo gera card lendário. A raridade visual não alterou a
+economia: as moedas continuam seguindo a tabela de recompensas existente.
+
+No LoL, subir divisão e quadras são comuns; subir de elo até Ouro é incomum;
+pentas e promoções a Platina, Esmeralda ou Diamante são raros; Mestre, Grão-Mestre
+e Desafiante são lendários. Desafios usam os mesmos limites percentuais das
+conquistas quando há percentil da Riot. Sem percentil válido, Platina é incomum,
+Diamante e Mestre são raros, Grão-Mestre e Desafiante são lendários e os demais
+são comuns.
+
 No TFT, a maior raridade aplicável prevalece: Mestre ou superior e unidades de
 custo 5 com três estrelas são lendários; Platina ou superior, unidades de custo
 4 e primeiros lugares consecutivos são raros; promoção de elo e primeiro lugar
@@ -333,7 +347,7 @@ Configurações > Privacidade e segurança online. A referência inicial não an
 anteriores ao vínculo; se estiver pendente, a coleta será tentada novamente. Desvincular remove
 os dados associados no servidor, mas não as mensagens já publicadas. `/configurar jogos` cria ou
 reaproveita os canais de conquistas e Xbox, ou aceita canais existentes nos parâmetros opcionais.
-Conquistas abaixo de 1% são lendárias, abaixo de 5% raras; as demais são comuns.
+Os limites de raridade e os cards de 100% estão descritos em UX e eficiência.
 
 O pipeline de conquistas usa Protocols em `ports/achievements.py`, modelos de domínio, serviços
 de coleta e ciclo, repositório e publicador; a fonte OpenXBL é a estratégia concreta montada em
@@ -358,7 +372,7 @@ e `/steam ranking`. Aceitam-se URLs de perfil, caminhos `/id/` e `/profiles/`, v
 O ranking usa nível Steam, do maior para o menor. Para consultar jogos, configure na Steam Perfil >
 Editar perfil > Privacidade > **Detalhes de jogos** como Público. CS2 é ignorado nas conquistas.
 Após o vínculo, conquistas novas e jogos concluídos a 100% são agrupados por sessão em
-`#🏆・conquistas`: abaixo de 5% são raras e abaixo de 1% lendárias. A referência inicial não
+`#🏆・conquistas`, conforme os limites descritos em UX e eficiência. A referência inicial não
 anuncia conquistas antigas. O ciclo ocorre aproximadamente a cada 10 minutos; jogadores inativos
 podem ser consultados com menor frequência. O convite único “bora jogar” reúne jogadores Xbox e
 Steam no mesmo jogo e também aparece em `#🏆・conquistas`.
