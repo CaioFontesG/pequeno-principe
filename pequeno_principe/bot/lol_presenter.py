@@ -1,10 +1,14 @@
 import hashlib
+from contextlib import suppress
+from datetime import UTC, datetime
 
 import discord
 
 from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
+from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.lol_queues import queue_name
 from pequeno_principe.domain.lol_rarity import LolTierPolicy
 from pequeno_principe.ports.tier_policy import TierPolicy
@@ -12,6 +16,40 @@ from pequeno_principe.ports.tier_policy import TierPolicy
 
 def safe(value):
     return discord.utils.escape_markdown(str(value))[:100]
+
+
+def match_card(match, result, champion, author):
+    p = result.participant
+    outcome = "Vitória" if p.win else "Derrota"
+    queue = queue_name(match.queue_id, match.game_mode)
+    if queue == "Partida":
+        queue = "Solo/Duo" if match.queue == Queue.RANKED_SOLO_5x5 else "Flex"
+    description = safe(queue)
+    if p.duration > 0:
+        description += f" · {p.duration // 60}:{p.duration % 60:02d}"
+    fields = [
+        ("KDA", f"{p.kills} / {p.deaths} / {p.assists}", True),
+        ("CS/min", f"{result.cs_per_minute:.1f}".replace(".", ","), True),
+        ("Dano a campeões", f"{p.damage:,}".replace(",", "."), True),
+        ("Visão", str(p.vision_score), True),
+    ]
+    if result.points_change is not None:
+        fields.append(("PdL", f"{result.points_change:+}", True))
+    if len(match.results) > 1 and match.group_mvp == result:
+        fields.append(("MVP do grupo", safe(author.name) or "Jogador", False))
+    timestamp = None
+    if match.ended_at_ms is not None:
+        with suppress(ValueError, OverflowError, OSError):
+            timestamp = datetime.fromtimestamp(match.ended_at_ms / 1000, UTC)
+    return Card(
+        f"{outcome} · {safe(champion) or 'Campeão'}",
+        description,
+        color=0x2ECC71 if p.win else 0xE74C3C,
+        fields=tuple(fields),
+        footer="Pequeno Príncipe • LoL",
+        author=author,
+        timestamp=timestamp,
+    )
 
 
 class LolPresenter:
@@ -144,27 +182,19 @@ class LolPresenter:
                     f"de maestria com **{safe(champion)}**!",
                 )
         for match in batch.matches:
-            lines = []
+            cards = []
             for result in match.results:
-                p = result.participant
-                champion = safe(await self.names.resolve("champion", str(p.champion)))
-                points = (
-                    f"{result.points_change:+} PdL"
-                    if result.points_change is not None
-                    else "PdL indisponível"
+                champion = await self.names.resolve("champion", str(result.participant.champion))
+                cards.append(
+                    match_card(
+                        match, result, champion, CardAuthor(result.link.name[:256] or "Jogador")
+                    )
                 )
-                outcome = "Vitória" if p.win else "Derrota"
-                lines.append(
-                    f"**{safe(result.link.name)}** · {champion} · {outcome}\n"
-                    f"{p.kills}/{p.deaths}/{p.assists} · {result.cs_per_minute:.1f} CS/min · "
-                    f"{p.damage} dano · {p.vision_score} visão · {points}"
-                )
-            if len(match.results) > 1 and match.group_mvp:
-                lines.append(f"🏅 MVP do grupo: **{safe(match.group_mvp.link.name)}**")
             yield Publication(
                 "lol",
                 (match_delivery_key(match),),
                 f"Partida · {safe(match.match_id)}",
-                "\n".join(lines),
-                True,
+                "",
+                cards=tuple(cards),
+                card_users=tuple(result.link.user_id for result in match.results),
             )

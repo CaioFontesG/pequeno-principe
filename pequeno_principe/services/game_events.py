@@ -168,6 +168,7 @@ class SnapshotEventEngine:
     def diff(self, snapshots: tuple[SnapshotDiff, ...]) -> EventBatch:
         promotions = []
         grouped = defaultdict(list)
+        match_details = {}
         special_events = []
         updates = []
         for snapshot in snapshots:
@@ -215,8 +216,18 @@ class SnapshotEventEngine:
                 if result is None:
                     continue
                 grouped[(snapshot.link.guild_id, match.queue, match.id)].append(result)
+                match_details[(snapshot.link.guild_id, match.queue, match.id)] = match
         matches = tuple(
-            RankedMatchEvent(self.game, guild, queue, match_id, tuple(results))
+            RankedMatchEvent(
+                self.game,
+                guild,
+                queue,
+                match_id,
+                tuple(results),
+                match_details[(guild, queue, match_id)].queue_id,
+                match_details[(guild, queue, match_id)].game_mode,
+                match_details[(guild, queue, match_id)].ended_at_ms,
+            )
             for (guild, queue, match_id), results in grouped.items()
         )
         return EventBatch(

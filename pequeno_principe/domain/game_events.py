@@ -62,6 +62,9 @@ class RankedMatchEvent:
     queue: Queue
     match_id: str
     results: tuple[MatchResult | LolMatchResult, ...]
+    queue_id: int | None = None
+    game_mode: str | None = None
+    ended_at_ms: int | None = None
 
     @property
     def group_mvp(self) -> LolMatchResult | None:

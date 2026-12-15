@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import discord
 
 from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.domain.cards import CardAuthor
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
 
@@ -15,6 +16,7 @@ class Publication:
     value: str
     grouped: bool = False
     cards: tuple = ()
+    card_users: tuple[int, ...] = ()
 
 
 class DiscordGamePublisher:
@@ -37,6 +39,7 @@ class DiscordGamePublisher:
         fields, keys = [], []
         group_channel = None
         pending_cards = []
+        pending_channel = None
 
         async def flush_cards():
             if not pending_cards:
@@ -44,7 +47,7 @@ class DiscordGamePublisher:
 
             class CardPresenter:
                 def identity(self, item):
-                    return "|".join(item[2])
+                    return "|".join(item[2]) + item[3]
 
                 def card(self, item):
                     return item[0]
@@ -54,18 +57,18 @@ class DiscordGamePublisher:
                     return f"🏅 Destaques de {label}" + (" · continuação" if index else "")
 
             counts = {}
-            for _, identity, _delivery_keys in pending_cards:
+            for _, identity, _delivery_keys, _suffix in pending_cards:
                 counts[identity] = counts.get(identity, 0) + 1
 
             async def delivered(items):
-                for _, identity, delivery_keys in items:
+                for _, identity, delivery_keys, _suffix in items:
                     counts[identity] -= 1
                     if counts[identity] == 0:
                         for key in delivery_keys:
                             await self.store.mark_delivered(guild_id, game, key)
 
             await self.batches.publish(
-                guild_id, "achievements", pending_cards, CardPresenter(), delivered
+                guild_id, pending_channel, pending_cards, CardPresenter(), delivered
             )
             pending_cards.clear()
 
@@ -97,8 +100,26 @@ class DiscordGamePublisher:
                 continue
             if post.cards:
                 await flush()
+                if pending_cards and pending_channel != post.channel:
+                    await flush_cards()
+                pending_channel = post.channel
                 identity = object()
-                pending_cards.extend((card, identity, tuple(remaining)) for card in post.cards)
+                guild = self.bot.get_guild(guild_id)
+                for index, card in enumerate(post.cards):
+                    if index < len(post.card_users):
+                        user_id = post.card_users[index]
+                        member = getattr(guild, "get_member", lambda _: None)(user_id)
+                        if member is not None:
+                            avatar = getattr(member, "display_avatar", None)
+                            name = getattr(member, "display_name", None) or card.author.name
+                            card = replace(
+                                card,
+                                author=CardAuthor(name[:256], str(avatar.url) if avatar else None),
+                            )
+                        suffix = f":player:{user_id}"
+                    else:
+                        suffix = ""
+                    pending_cards.append((card, identity, tuple(remaining), suffix))
                 continue
             await flush_cards()
             if post.grouped:

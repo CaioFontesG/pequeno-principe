@@ -1,10 +1,12 @@
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from test_tft_publisher import Repository
 
 from pequeno_principe.bot.game_publisher import DiscordGamePublisher
-from pequeno_principe.bot.lol_presenter import LolPresenter
+from pequeno_principe.bot.lol_presenter import LolPresenter, match_card
+from pequeno_principe.domain.cards import CardAuthor
 from pequeno_principe.domain.game_events import (
     EventBatch,
     LolMatchResult,
@@ -27,7 +29,12 @@ async def test_lol_publications_and_deduplication():
     repo = Repository()
     repo.channels.update({(1, "lol"): 1, (1, "achievements"): 2})
     channels = {i: SimpleNamespace(send=AsyncMock()) for i in (1, 2)}
-    guild = SimpleNamespace(get_channel=channels.get)
+    member = SimpleNamespace(
+        display_name="Apelido", display_avatar=SimpleNamespace(url="https://example.com/avatar.png")
+    )
+    guild = SimpleNamespace(
+        get_channel=channels.get, get_member=lambda user_id: member if user_id == 2 else None
+    )
     names = SimpleNamespace(resolve=AsyncMock(return_value="Ahri"))
     publisher = DiscordGamePublisher(
         SimpleNamespace(get_guild=lambda _: guild), repo, LolPresenter(names)
@@ -64,10 +71,19 @@ async def test_lol_publications_and_deduplication():
     await publisher.publish(1, "lol", batch)
     assert channels[2].send.await_count == 4
     assert channels[1].send.await_count == 2
-    messages = [call.kwargs["embed"] for call in channels[1].send.await_args_list]
-    summary = next(message for message in messages if message.fields)
-    assert "MVP do grupo" in summary.fields[0].value
-    assert "Ahri" in summary.fields[0].value and "+20 PdL" in summary.fields[0].value
+    cards = next(
+        call.kwargs["embeds"]
+        for call in channels[1].send.await_args_list
+        if "embeds" in call.kwargs
+    )
+    assert len(cards) == 2
+    assert cards[0].title == "Vitória · Ahri"
+    assert cards[0].author.name == "Apelido"
+    assert cards[0].author.icon_url == "https://example.com/avatar.png"
+    assert cards[1].author.name == "Amigo" and cards[1].author.icon_url is None
+    assert {field.name: field.value for field in cards[0].fields}["PdL"] == "+20"
+    assert any(field.name == "MVP do grupo" for field in cards[0].fields)
+    assert all(field.name != "PdL" for field in cards[1].fields)
     mentions = [
         call.kwargs["allowed_mentions"].to_dict() for call in channels[2].send.await_args_list
     ]
@@ -91,9 +107,10 @@ async def test_lol_match_batches_respect_embed_limits():
         for i in range(45)
     )
     await publisher.publish(1, "lol", EventBatch((), matches))
-    assert channel.send.await_count == 3
+    assert channel.send.await_count == 5
     assert all(
-        len(call.kwargs["embed"]) <= 6000 and len(call.kwargs["embed"].fields) <= 25
+        len(call.kwargs["embeds"]) <= 10
+        and sum(len(embed) for embed in call.kwargs["embeds"]) <= 6000
         for call in channel.send.await_args_list
     )
 
@@ -131,3 +148,20 @@ async def test_mixed_cards_and_delivery_keys():
     assert [embed.color.value for embed in calls[1].kwargs["embeds"]] == [0x9B59B6]
     assert calls[2].kwargs["allowed_mentions"].to_dict()["users"] == [2]
     assert calls[0].kwargs["allowed_mentions"].to_dict()["users"] == []
+
+
+def test_match_card_optional_data_and_zero_delta():
+    link = GameLink(1, 2, "lol", "Nome", "BR", "p")
+    p = LolParticipant("p", "Ahri", False, 1, 2, 3, 120, 17970, 15, 1872, 0, 0, 100)
+    result = LolMatchResult(link, p, 0)
+    match = RankedMatchEvent("lol", 1, Queue.RANKED_FLEX_SR, "m", (result,), 440, None, 1000)
+    card = match_card(match, result, "Ahri", CardAuthor("Nome"))
+    assert (card.title, card.description, card.color) == (
+        "Derrota · Ahri",
+        "Flex · 31:12",
+        0xE74C3C,
+    )
+    assert dict((name, value) for name, value, _ in card.fields)["PdL"] == "+0"
+    assert card.timestamp == datetime.fromtimestamp(1, UTC)
+    assert card.footer == "Pequeno Príncipe • LoL"
+    assert card.author.icon_url is None
