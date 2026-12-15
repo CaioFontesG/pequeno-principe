@@ -200,8 +200,10 @@ consulta. Uma atualização indisponível preserva o catálogo anterior; sem ima
 continua sem miniatura. O processamento do catálogo ocorre fora do event loop.
 O resumo automático cobre somente Solo/Duo e Flex e mostra um card por jogador,
 com cor e campeão próprios; o MVP do grupo aparece no card do próprio jogador.
-No LoL, o PdL fica oculto: os snapshots disponíveis não permitem separar o delta
-da partida de penalidades ou outras alterações entre leituras. Os cards do
+No LoL, o PdL aparece somente para uma partida nova na fila, com elo e divisão
+inalterados e sinal coerente com o resultado; zero exige leitura do ranque após o
+histórico. Penalidades de dodge que reduzem o delta sem inverter seu sinal não
+são detectáveis sem outra fonte de dados. Os cards do
 resumo usam o rodapé `Pequeno Príncipe • LoL` e timestamp nativo quando há horário;
 o identificador do lote, quando necessário, fica no fim do rodapé do último embed.
 A resolução das miniaturas compartilha o orçamento de dois segundos por lote;

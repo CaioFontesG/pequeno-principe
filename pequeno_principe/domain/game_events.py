@@ -125,6 +125,7 @@ class SnapshotDiff:
     new_matches: tuple[Match, ...]
     # None means the complete queue counts are unknown (e.g. truncated history).
     new_match_counts: dict[Queue, int] | None = None
+    rank_read_after_history: bool = False
 
 
 def promotion_delivery_key(promotion: Promotion) -> str:

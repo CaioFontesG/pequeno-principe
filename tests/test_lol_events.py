@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -42,8 +43,7 @@ def test_shared_match_mvp_and_points_change():
     assert len(batch.matches) == 1
     event = batch.matches[0]
     assert event.group_mvp.link == b
-    # A penalty between snapshots is indistinguishable from match points.
-    assert event.results[0].points_change is None
+    assert event.results[0].points_change == 20
     assert event.results[0].cs_per_minute == 6
 
 
@@ -52,20 +52,100 @@ def test_points_change_is_unknown_for_multiple_matches():
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     rank = Rank(Tier.GOLD, "IV", 10)
     match = Match("BR1_1", (participant("a", 1, 1, 1, 100),), queue)
-    snapshot = SnapshotDiff(link, {queue: rank}, {queue: rank}, (match,), {queue: 2})
+    other = replace(match, id="BR1_2")
+    snapshot = SnapshotDiff(link, {queue: rank}, {queue: rank}, (match, other), {queue: 2}, True)
     batch = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
-    assert batch.matches[0].results[0].points_change is None
+    assert all(event.results[0].points_change is None for event in batch.matches)
 
 
-@pytest.mark.parametrize("points", [10, 25, 30])
-def test_lol_points_cannot_exclude_penalties_between_snapshots(points):
+@pytest.mark.parametrize(
+    ("win", "points", "ordered", "expected"),
+    [
+        (True, 30, False, 20),
+        (False, 5, False, -5),
+        (True, 10, True, 0),
+        (False, 10, True, 0),
+        (True, 10, False, None),
+        (False, 10, False, None),
+        (True, 5, True, None),
+        (False, 30, True, None),
+    ],
+)
+def test_lol_points_require_consistent_result(win, points, ordered, expected):
+    queue = Queue.RANKED_SOLO_5x5
+    link = GameLink(1, 1, "lol", "A", "BR", "a")
+    player = replace(participant("a", 1, 1, 1, 100), win=win)
+    match = Match("m", (player,), queue)
+    before, after = Rank(Tier.GOLD, "IV", 10), Rank(Tier.GOLD, "IV", points)
+    snapshot = SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1}, ordered)
+    result = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
+    assert result.matches[0].results[0].points_change == expected
+
+
+def test_lol_promotion_and_missing_history_do_not_attribute_points():
     queue = Queue.RANKED_SOLO_5x5
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     match = Match("m", (participant("a", 1, 1, 1, 100),), queue)
-    before, after = Rank(Tier.GOLD, "IV", 10), Rank(Tier.GOLD, "IV", points)
-    snapshot = SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1})
-    result = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
-    assert result.matches[0].results[0].points_change is None
+    before, after = Rank(Tier.GOLD, "IV", 90), Rank(Tier.GOLD, "III", 10)
+    engine = SnapshotEventEngine("lol", [queue], LolMatchSummarizer())
+    promotion = engine.diff(
+        (SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1}, True),)
+    )
+    assert promotion.promotions
+    assert promotion.matches[0].results[0].points_change is None
+    missing = engine.diff(
+        (SnapshotDiff(link, {queue: before}, {queue: after}, (), {queue: 1}, True),)
+    )
+    assert not missing.matches
+
+
+async def test_poller_reads_history_before_rank_for_zero_points(tmp_path):
+    queue = Queue.RANKED_SOLO_5x5
+    link = GameLink(1, 1, "lol", "A", "BR", "a")
+    rank = Rank(Tier.GOLD, "IV", 10)
+    db = Database(tmp_path / "lol-points.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteGameStats(db)
+        await repo.save_link(link)
+
+        class Source:
+            ids = []
+            calls = []
+
+            async def match_ids(self, *args):
+                self.calls.append("history")
+                return self.ids
+
+            async def ranks(self, *args):
+                self.calls.append("rank")
+                return {queue: rank}
+
+            async def match(self, match_id, platform):
+                match_queue = None if match_id.startswith("other") else queue
+                return Match(match_id, (participant("a", 1, 1, 1, 100),), match_queue)
+
+        class Publisher:
+            batches = []
+
+            async def publish(self, guild, game, batch):
+                self.batches.append(batch)
+
+        source, publisher = Source(), Publisher()
+        engine = SnapshotEventEngine("lol", [queue], LolMatchSummarizer())
+        poller = GamePoller("lol", [queue], source, source, repo, engine, publisher)
+        await poller.cycle()
+        source.ids = ["m"]
+        source.calls.clear()
+        await poller.cycle()
+        assert source.calls == ["history", "rank"]
+        assert publisher.batches[-1].matches[0].results[0].points_change == 0
+        source.ids = ["new", *(f"other{i}" for i in range(19))]
+        await poller.cycle()
+        assert publisher.batches[-1].matches[0].results[0].points_change is None
+    finally:
+        await db.close()
 
 
 async def test_collector_baselines_and_changes():

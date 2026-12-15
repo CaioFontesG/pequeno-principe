@@ -92,7 +92,12 @@ class GamePoller:
                             cache[mid] = await self.history.match(mid, link.platform)
                         matches.append(cache[mid])
                     counts = dict(Counter(m.queue for m in matches if m.queue is not None))
-                    diffs.append(SnapshotDiff(link, previous, current, tuple(matches), counts))
+                    # A full LoL history page with no known match may omit older new games.
+                    if self.game == "lol" and len(ids) >= 20 and len(new_ids) == len(ids):
+                        counts = None
+                    diffs.append(
+                        SnapshotDiff(link, previous, current, tuple(matches), counts, True)
+                    )
                     pending.append((link, current, new_ids))
                 except GameUnauthorized:
                     logger.error("chave da API recusada")
