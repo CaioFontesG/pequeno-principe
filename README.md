@@ -207,9 +207,18 @@ mapa `{("lol", "GOLD"): "https://...", ("tft", "DIAMOND"): "https://..."}`,
 usando URLs reais por jogo e chave de elo; chaves ausentes não geram imagem.
 
 Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
-com cache de 24 horas, cache negativo de 60 segundos e timeout de cerca de 2 segundos.
+com cache limitado de 24 horas, cache negativo de 60 segundos e orçamento compartilhado
+de cerca de 2 segundos por lote. O processamento do catálogo fica fora do event loop.
 O mapeamento entre `character_id`/`apiName` e o catálogo ainda não foi confirmado com
 respostas reais; unidades ausentes ou imagens inválidas são exibidas sem ícone.
+
+O resumo de TFT traz um card por jogador nas filas Ranqueada, Duplas e Hiperrenovação,
+com colocação, cor de top 4, nível, traços, duração e PdL quando disponíveis. O primeiro
+lugar também recebe destaque no canal de conquistas, com sequência e moedas somente
+quando concedidas; unidades de três estrelas elegíveis têm destaque próprio. Imagens
+de unidades são opcionais. O rodapé é `Pequeno Príncipe • TFT`, com timestamp nativo
+quando há horário da partida e identificador de lote ao final do último embed quando
+necessário para a entrega idempotente.
 
 O catálogo de imagens de campeões do LoL usa Data Dragon, com expiração de 24 horas,
 tentativa negativa de 60 segundos, limite de entradas e orçamento de dois segundos por
