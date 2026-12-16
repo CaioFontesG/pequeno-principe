@@ -161,6 +161,7 @@ class AchievementCollector:
                                         else https_url(achievement.icon_url)
                                     ),
                                     cover_url=https_url(title.cover_url),
+                                    description=achievement.description,
                                 )
                             )
                     completed_after_link = old is not None and not old.completed

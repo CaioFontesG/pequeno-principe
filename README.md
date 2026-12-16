@@ -251,6 +251,8 @@ Valores inválidos usam a classificação pelo nível do desafio.
 
 Promoções são consultadas diariamente apenas quando existe um canal configurado; os avisos por DM são agrupados por pessoa.
 
+As promoções usam um card por loja, com descontos ordenados, validade mais próxima e até quatro capas em uma grade. Novidades do Game Pass usam um card por jogo, com descrição, gênero, plataformas, loja e imagem quando disponíveis. A publicação agrupa até 10 embeds e 6000 caracteres por mensagem; o marcador de recuperação do ledger fica no rodapé do embed principal do último card, inclusive quando há imagens extras. Falhas ao obter capas não impedem a publicação.
+
 O catálogo do Game Pass é consultado no máximo uma vez por dia, compartilhado entre servidores. As novidades são entregues apenas aos servidores com canal Xbox configurado no momento da descoberta; configurar um canal depois não recupera anúncios antigos. Se não houver nenhum canal, as novidades aguardam até que um canal esteja disponível. Envios pendentes são retomados sem consultar novamente a API, por até sete dias, com limite de 1.000 entregas pendentes por plataforma; ao atingir o limite, as mais antigas são descartadas.
 
 Lembretes de eventos registram os destinatários em lotes de até 50 pessoas e retomam os lotes pendentes após falhas temporárias, com espera de um minuto. O agendador atende outros vencimentos entre lotes e encerra as tentativas quando o evento começa; canais removidos ou sem permissão não geram novas tentativas.
@@ -265,7 +267,7 @@ As publicações mostram o prazo e não geram menções. O acompanhamento consul
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
 ou prazo de fechamento; resultados pendentes são consultados no máximo a cada cinco minutos.
 
-Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 conquistas, cada uma com imagem quando disponível; falhas retomam os lotes pendentes sem duplicar os entregues. Se o canal nunca foi configurado, os eventos são descartados; se estiver configurado mas indisponível, permanecem pendentes. O envio usa nonce e ledger para evitar duplicatas, com um marcador visível como `#abc123` no rodapé do último embed; a proteção depende de o lote manter os mesmos itens entre tentativas. Convites
+Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 cards, com ícone, descrição e percentual quando disponíveis; raras e lendárias recebem destaque individual, e lendárias mostram a capa do jogo. Eventos antigos podem não ter descrição. Falhas retomam os lotes pendentes sem duplicar os entregues. Se o canal nunca foi configurado, os eventos são descartados; se estiver configurado mas indisponível, permanecem pendentes. O envio usa nonce e ledger para evitar duplicatas, com um marcador visível como `#abc123` no rodapé do último embed; a proteção depende de o lote manter os mesmos itens entre tentativas. Convites
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 

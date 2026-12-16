@@ -267,7 +267,9 @@ async def test_achievement_presentation_cap_and_zero(rewards):
         for e in call.kwargs["embeds"]
         for field in e.fields
     ]
-    assert [field.name for field in fields].count("+20 moedas") == 1
+    assert [field.value for field in fields if field.name == "Recompensa"].count(
+        "+20 moedas 🪙"
+    ) == 1
     assert sum(field.value.count("🪙") for field in fields) == 1
     milestone = AchievementEvent(
         AchievementKind.MILESTONE, player, "m", rewards.clock.now(), value=1000

@@ -5,3 +5,8 @@ from dataclasses import dataclass
 class GamePassGame:
     product_id: str
     name: str
+    description: str | None = None
+    genre: str | None = None
+    platforms: tuple[str, ...] | None = None
+    store_url: str | None = None
+    image_url: str | None = None

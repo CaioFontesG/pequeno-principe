@@ -1,10 +1,14 @@
 import logging
+from datetime import UTC, datetime
 
 import discord
 
-from pequeno_principe.bot.achievement_cards import AchievementCardPresenter
+from pequeno_principe.bot.achievement_cards import AchievementCardPresenter, escape_text
+from pequeno_principe.bot.card_theme import GAME_PASS, STYLES, standard_footer, truncate
 from pequeno_principe.bot.message_sink import ChannelWarnings, DiscordMessageSink, resolve_channel
-from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.responses import embed, render_card
+from pequeno_principe.domain.achievements import Rarity
+from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
@@ -13,6 +17,32 @@ logger = logging.getLogger(__name__)
 
 def _safe(value, limit=300):
     return discord.utils.escape_markdown(str(value or ""))[:limit]
+
+
+class GamePassPresenter:
+    def identity(self, game):
+        return f"gamepass|{game.product_id}"
+
+    def header(self, batch, index):
+        return "🎮 Novidades no Game Pass" if index == 0 else None
+
+    def card(self, game):
+        fields = []
+        if game.genre:
+            fields.append(("Gênero", escape_text(game.genre, 1024), True))
+        if game.platforms:
+            fields.append(("Plataformas", escape_text(", ".join(game.platforms), 1024), True))
+        if game.store_url:
+            fields.append(("Loja", f"[Abrir na loja]({game.store_url})", True))
+        return Card(
+            truncate("Chegou no Game Pass · " + escape_text(game.name, 230), 256),
+            escape_text(game.description, 300),
+            color=GAME_PASS,
+            hero_url=game.image_url,
+            fields=tuple(fields),
+            footer=standard_footer("Game Pass"),
+            timestamp=datetime.now(UTC),
+        )
 
 
 class DiscordAchievementPublisher:
@@ -78,15 +108,21 @@ class DiscordAchievementPublisher:
             return Delivery.PENDING
         guild = self.bot.get_guild(event.player.guild_id)
         amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
-        reward = f" · +{amount} 🪙" if amount else ""
+        player = self.player(guild, event.player.user_id) if guild else event.player.name
+        value = f"{event.value:,}".replace(",", ".")
+        metric = "gamerscore" if self.presenter.label == "Xbox" else self.presenter.label
+        card = Card(
+            truncate(f"🏆 Marco {self.presenter.label} · {value} {self.presenter.unit}", 256),
+            f"{player} alcançou {value} de {metric}.",
+            color=STYLES[Rarity.LEGENDARY].color,
+            fields=(("Recompensa", f"+{amount} moedas 🪙", True),) if amount else (),
+            author=CardAuthor(truncate(player, 256)),
+            footer=standard_footer(self.presenter.label),
+            timestamp=event.occurred_at,
+        )
         try:
-            await self.send(
-                channel,
-                f"🏆 Marco {self.presenter.label}",
-                [
-                    f"{self.player(guild, event.player.user_id)} alcançou "
-                    f"**{event.value} {self.presenter.unit}**!{reward}"
-                ],
+            await channel.send(
+                embed=render_card(card), allowed_mentions=discord.AllowedMentions.none()
             )
         except discord.Forbidden, discord.NotFound:
             self.warnings.warn(guild_id, "achievements")
@@ -113,12 +149,10 @@ class DiscordAchievementPublisher:
         return result
 
     async def publish_game_pass(self, guild_id, games):
-        channel = await self.channel(guild_id, "xbox")
-        if not channel:
-            return False
-        await self.send(
-            channel,
-            "🎮 Novidades no Game Pass",
-            [f"• {_safe(game.name)}" for game in games],
+        async def delivered(batch):
+            pass
+
+        return (
+            await self.batches.publish(guild_id, "xbox", games, GamePassPresenter(), delivered)
+            is Delivery.DONE
         )
-        return True

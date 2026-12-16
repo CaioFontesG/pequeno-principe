@@ -67,10 +67,8 @@ def presenter(coins=None):
 def test_presenter_and_chunked():
     now, player, events = data()
     card = presenter({("xbox", 2, "0"): 20}).card(events[0])
-    assert len(card.title) <= 150 and len(card.description) <= 300
-    assert (
-        "10 G" in card.description and "50.5%" in card.description and "+20 🪙" in card.description
-    )
+    assert len(card.title) <= 256 and len(card.description) <= 4096
+    assert "10 G" in card.title and "50,5%" in card.description and "+20 🪙" in card.description
     assert card.image_url == events[0].image_url
     completion = AchievementEvent(AchievementKind.COMPLETION, player, "done", now)
     assert presenter().card(completion).title == "🏆 100% concluído!"
@@ -240,23 +238,26 @@ def test_rarity_styles(platform, unit):
     common = view.card(replace(event, rarity_percentage=None))
     assert not common.standalone and common.color is None and common.image_url == event.image_url
     uncommon = view.card(replace(event, rarity_percentage=12.5))
-    assert uncommon.color and "**12,5%**" in uncommon.description and not uncommon.standalone
-    rare = view.card(replace(event, rarity_percentage=2.5))
     assert (
-        rare.standalone and rare.title == "💎 Conquista rara" and rare.hero_url == event.image_url
+        uncommon.color and "12,5% dos jogadores" in uncommon.description and not uncommon.standalone
     )
-    assert rare.image_url is None and ("% dos jogadores", "2,5%", True) in rare.fields
-    assert any(name == "+20 moedas" for name, _, _ in rare.fields)
+    rare = view.card(replace(event, rarity_percentage=2.5))
+    assert rare.standalone and rare.title.startswith("Conquista rara ·") and rare.hero_url is None
+    assert (
+        rare.image_url == event.image_url
+        and ("Raridade", "2,5% dos jogadores", True) in rare.fields
+    )
+    assert ("Recompensa", "+20 moedas 🪙", True) in rare.fields
     legendary = view.card(
         replace(event, rarity_percentage=0.5, cover_url="https://example.com/cover")
     )
-    assert legendary.standalone and legendary.title == "🏆 Conquista lendária"
+    assert legendary.standalone and legendary.title.startswith("Conquista lendária ·")
     assert (
         legendary.hero_url == "https://example.com/cover" and legendary.image_url == event.image_url
     )
     assert legendary.mention_user_ids == (2,) and "<@2>" in legendary.content
     assert "<@&1>" not in legendary.description and "<@&1>" not in legendary.fields[0][1]
-    assert view.card(replace(event, rarity_percentage=0.5)).hero_url == event.image_url
+    assert view.card(replace(event, rarity_percentage=0.5)).hero_url is None
     assert view.card(replace(event, rarity_percentage=0.5, image_url=None)).hero_url is None
 
 
@@ -314,6 +315,49 @@ async def test_character_limit_and_allowed_mentions():
     await discord_sink.send(1, "achievements", card.content, [card])
     mentions = channel.send.await_args.kwargs["allowed_mentions"].to_dict()
     assert mentions == {"parse": [], "users": [2]}
+
+
+async def test_description_metadata_and_long_batches():
+    now, _, events = data()
+    event = replace(
+        events[0], name="Vitória *especial*", description="Faça *algo*", title_name="Jogo *novo*"
+    )
+    card = presenter().card(event)
+    assert card.title.startswith(r"Vitória \*especial\* · 10 G")
+    assert card.description == "*Faça \\*algo\\**\n50,5% dos jogadores"
+    assert card.author.name == "Jogador" and card.footer == "Pequeno Príncipe • Xbox"
+    assert card.timestamp == now
+    long_events = [replace(item, description="*" * 300) for item in events[:10]]
+    sink = SimpleNamespace(send=AsyncMock(return_value=SendResult(SendStatus.SENT, 1)))
+    assert await BatchPublisher(sink).publish(
+        1, "achievements", long_events, presenter(), AsyncMock()
+    )
+    assert len(sink.send.await_args_list) > 1
+    assert all(
+        sum(card.size for card in call.args[3]) <= 6000 for call in sink.send.await_args_list
+    )
+
+
+async def test_milestone_card():
+    now, player, _ = data()
+    event = AchievementEvent(AchievementKind.MILESTONE, player, "m", now, value=10000)
+    channel = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(get_member=lambda _: SimpleNamespace(display_name="Jogador"))
+    publisher = DiscordAchievementPublisher(
+        SimpleNamespace(get_guild=lambda _: guild),
+        SimpleNamespace(get_channel=AsyncMock(return_value=1)),
+        SimpleNamespace(label="Xbox", unit="G"),
+    )
+    publisher.channel = AsyncMock(return_value=channel)
+    assert await publisher.publish_milestone(event, {("xbox", 2, "m"): 100}) is Delivery.DONE
+    sent = channel.send.await_args.kwargs
+    embed = sent["embed"]
+    assert embed.title == "🏆 Marco Xbox · 10.000 G"
+    assert embed.description == "Jogador alcançou 10.000 de gamerscore."
+    assert (embed.fields[0].name, embed.fields[0].value) == ("Recompensa", "+100 moedas 🪙")
+    assert embed.author.name == "Jogador" and embed.footer.text == "Pequeno Príncipe • Xbox"
+    assert embed.timestamp == now and embed.color.value == STYLES[Rarity.LEGENDARY].color
+    assert sent["allowed_mentions"].to_dict() == {"parse": []}
 
 
 @pytest.mark.parametrize("platform", ["xbox", "steam"])

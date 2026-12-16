@@ -8,7 +8,7 @@ from datetime import timedelta
 import discord
 
 from pequeno_principe.bot.card_theme import encode_nonce
-from pequeno_principe.bot.responses import render_card
+from pequeno_principe.bot.responses import render_card_group
 from pequeno_principe.domain.cards import validate_cards
 from pequeno_principe.ports.messages import SendResult, SendStatus
 
@@ -88,10 +88,12 @@ class DiscordMessageSink:
                     self.warnings.warn(guild_id, channel_key)
                     return SendResult(SendStatus.UNAVAILABLE)
                 embeds = []
-                for card in cards:
-                    embeds.append(render_card(card))
-                if nonce and embeds:
-                    embeds[-1].set_footer(text=encode_nonce(embeds[-1].footer.text, nonce))
+                for index, card in enumerate(cards):
+                    group = render_card_group(card)
+                    # The marker belongs to the last card's principal embed, not an image-only one.
+                    if nonce and index == len(cards) - 1:
+                        group[0].set_footer(text=encode_nonce(group[0].footer.text, nonce))
+                    embeds.extend(group)
                 options = {"nonce": nonce} if nonce is not None else {}
                 try:
                     message = await channel.send(
@@ -109,7 +111,7 @@ class DiscordMessageSink:
                         ),
                         **options,
                     )
-                except discord.Forbidden, discord.NotFound:
+                except discord.HTTPException:
                     self.warnings.warn(guild_id, channel_key)
                     return SendResult(SendStatus.UNAVAILABLE)
                 await self.sleep(self.spacing)

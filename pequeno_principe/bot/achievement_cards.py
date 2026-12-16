@@ -1,12 +1,20 @@
 import re
 
-from pequeno_principe.bot.card_theme import STYLES
+import discord
+
+from pequeno_principe.bot.card_theme import STYLES, standard_footer, truncate
 from pequeno_principe.domain.achievements import AchievementKind, Rarity
-from pequeno_principe.domain.cards import Card
+from pequeno_principe.domain.cards import Card, CardAuthor
 
 
 def safe(value, limit):
     return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~])", r"\\\1", str(value or ""))[:limit]
+
+
+def escape_text(value, limit):
+    text = discord.utils.escape_mentions(discord.utils.escape_markdown(str(value or "")))
+    text = text.replace("<@", "<\u200b@").replace("<#", "<\u200b#")
+    return truncate(text, limit)
 
 
 class AchievementCardPresenter:
@@ -26,73 +34,64 @@ class AchievementCardPresenter:
 
     def card(self, event):
         amount = self.coins.get((event.player.platform, event.player.user_id, event.key), 0)
-        rarity = (
-            Rarity.LEGENDARY
-            if event.kind == AchievementKind.COMPLETION
-            else event.rarity
-            if event.kind == AchievementKind.ACHIEVEMENT
-            else Rarity.COMMON
-        )
-        rarity = rarity or Rarity.COMMON
+        rarity = Rarity.LEGENDARY if event.kind == AchievementKind.COMPLETION else event.rarity
         style = STYLES[rarity]
-        game = safe(event.title_name or self.game, 300)
-        name = safe(event.name or "Conquista", 150)
+        game = escape_text(event.title_name or self.game, 300) or "—"
+        name = escape_text(event.name or "Conquista", 150)
         points = (
-            f"{event.points} {safe(self.platform.unit, 100)}"
+            f"{event.points} {escape_text(self.platform.unit, 100)}"
             if event.points is not None and self.platform.unit
             else ""
         )
-        percentage = f"{event.rarity_percentage:g}%" if event.rarity_percentage is not None else ""
-        if style.standalone:
-            percentage = percentage.replace(".", ",")
-            fields = []
-            if rarity == Rarity.RARE and percentage:
-                fields.append(("% dos jogadores", percentage, True))
-            if amount:
-                fields.append((f"+{amount} moedas"[:256], "🪙", True))
-            if rarity == Rarity.RARE:
-                description = f"## {name}\n" + " · ".join(filter(None, (self.author, game, points)))
-                title = "💎 Conquista rara"
-                content, mentions = None, ()
-            else:
-                description = f"## {name}"
-                if percentage:
-                    description += f"\nSó {percentage} dos jogadores do mundo têm"
-                fields.insert(
-                    0, ("Jogo", " · ".join(filter(None, (game, points)))[:1024] or "—", False)
-                )
-                if event.kind == AchievementKind.COMPLETION:
-                    title = "🏆 100% concluído!"
-                    description = f"**{self.author}** concluiu 100% de **{game}**!"
-                    content = f"<@{event.player.user_id}> concluiu 100% de um jogo!"[:2000]
-                else:
-                    title = "🏆 Conquista lendária"
-                    content = f"<@{event.player.user_id}> conquistou uma conquista lendária!"[:2000]
-                mentions = (event.player.user_id,)
-            return Card(
-                title,
-                description[:4096],
-                event.image_url if style.image == "cover" else None,
-                color=style.color,
-                hero_url=(event.cover_url or event.image_url)
-                if style.image == "cover"
-                else event.image_url,
-                fields=tuple(fields),
-                standalone=style.standalone,
-                content=content,
-                mention_user_ids=mentions,
-            )
-        parts = [safe(event.title_name or self.game, 100)]
+        percentage = (
+            f"{event.rarity_percentage:g}".replace(".", ",") + "% dos jogadores"
+            if event.rarity_percentage is not None
+            else ""
+        )
+        text = escape_text((event.description or "").strip(), 600)
+        description = f"*{text}*" if text else ""
+        common = dict(
+            image_url=event.image_url,
+            color=style.color,
+            author=CardAuthor(truncate(self.author, 256)),
+            footer=standard_footer(self.platform.label),
+            timestamp=event.occurred_at,
+        )
         if event.kind == AchievementKind.COMPLETION:
-            title = "🏆 100% concluído!"
-        else:
-            title = name
-            if points:
-                parts.append(points)
+            fields = [("Jogo", truncate(" · ".join(filter(None, (game, points))), 1024), False)]
+            if amount:
+                fields.append(("Recompensa", f"+{amount} moedas 🪙", True))
+            return Card(
+                "🏆 100% concluído!",
+                f"**{self.author}** concluiu 100% de **{game}**!",
+                hero_url=event.cover_url,
+                fields=tuple(fields),
+                standalone=True,
+                content=f"<@{event.player.user_id}> concluiu 100% de um jogo!",
+                mention_user_ids=(event.player.user_id,),
+                **common,
+            )
+        if style.standalone:
+            fields = [("Jogo", game, True)]
             if percentage:
-                if rarity == Rarity.UNCOMMON:
-                    percentage = f"**{percentage.replace('.', ',')}**"
-                parts.append(percentage)
-        if amount:
-            parts.append(f"+{amount} 🪙")
-        return Card(title, " · ".join(parts)[:300], event.image_url, color=style.color)
+                fields.append(("Raridade", percentage, True))
+            if amount:
+                fields.append(("Recompensa", f"+{amount} moedas 🪙", True))
+            legendary = rarity == Rarity.LEGENDARY
+            return Card(
+                truncate(f"Conquista {'lendária' if legendary else 'rara'} · {name}", 256),
+                description,
+                hero_url=event.cover_url if legendary else None,
+                fields=tuple(fields),
+                standalone=True,
+                content=(
+                    f"<@{event.player.user_id}> conquistou uma conquista lendária!"
+                    if legendary
+                    else None
+                ),
+                mention_user_ids=(event.player.user_id,) if legendary else (),
+                **common,
+            )
+        title = truncate(" · ".join(filter(None, (name, points))), 256)
+        lines = [description, percentage, f"+{amount} 🪙" if amount else ""]
+        return Card(title, "\n".join(filter(None, lines)), **common)

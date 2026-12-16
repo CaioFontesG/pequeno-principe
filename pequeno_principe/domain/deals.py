@@ -2,6 +2,11 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
+STORE_URLS = {
+    "steam": "https://store.steampowered.com/specials",
+    "xbox": "https://www.xbox.com/pt-BR/games/browse",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Deal:
@@ -13,6 +18,7 @@ class Deal:
     discount: int
     url: str
     ends_at: int | None = None
+    cover_url: str | None = None
 
 
 def top_deals(deals, limit=10):

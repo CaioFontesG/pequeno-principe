@@ -3,6 +3,7 @@ import math
 from datetime import UTC, datetime
 
 from pequeno_principe.domain.deals import Deal
+from pequeno_principe.infra.openxbl_mappers import catalog_image
 from pequeno_principe.infra.request_budget import Priority
 from pequeno_principe.ports.game_stats import GameUnavailable
 
@@ -89,6 +90,7 @@ def map_deals(data):
                 discount,
                 f"https://www.xbox.com/pt-BR/games/store/p/{product_id}",
                 _ends_at(price.get("endDateUtc")),
+                catalog_image(product.get("Images") or product.get("images")),
             )
             if deal.price < deal.list_price and (
                 product_id not in result or discount > result[product_id].discount

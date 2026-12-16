@@ -115,6 +115,18 @@ def test_xbox_icon(assets, expected, caplog):
     assert not caplog.records
 
 
+@pytest.mark.parametrize("secret", [True, False])
+def test_xbox_description(secret):
+    item = {"id": "1", "description": "  " + "a" * 310 + "  ", "isSecret": secret}
+    assert achievement(item, "2").description == "a" * 300
+    assert (
+        achievement(
+            {"id": "1", "isSecret": secret, "lockedDescription": "segredo"}, "2"
+        ).description
+        is None
+    )
+
+
 @pytest.mark.asyncio
 async def test_steam_color_icon():
     class Source:
@@ -124,7 +136,12 @@ async def test_steam_color_icon():
         async def achievement_definitions(self, appid):
             return [
                 map_definition(
-                    {"name": "win", "icon": ICON, "icongray": "https://example.com/gray"}
+                    {
+                        "name": "win",
+                        "icon": ICON,
+                        "icongray": "https://example.com/gray",
+                        "description": "  Vitória  ",
+                    }
                 ),
                 map_definition({"name": "bad", "icon": "http://example.com", "icongray": ICON}),
             ]
@@ -134,6 +151,7 @@ async def test_steam_color_icon():
 
     items = await SteamAchievementProvider(Source()).achievements("player", "1")
     assert [item.icon_url for item in items] == [ICON, None]
+    assert [item.description for item in items] == ["Vitória", None]
 
 
 @pytest.mark.asyncio
@@ -159,7 +177,15 @@ async def test_collector_and_sqlite_round_trip(tmp_path, platform, cover, expect
             async def achievements(self, player_id, title_id):
                 return [
                     UnlockedAchievement(
-                        "win", title_id, "Game", "Win", 10, None, NOW + timedelta(hours=1), ICON
+                        "win",
+                        title_id,
+                        "Game",
+                        "Win",
+                        10,
+                        None,
+                        NOW + timedelta(hours=1),
+                        ICON,
+                        "Vitória",
                     )
                 ]
 
@@ -169,6 +195,8 @@ async def test_collector_and_sqlite_round_trip(tmp_path, platform, cover, expect
         events = {event.key: event for event in await repo.pending(platform)}
         assert events["ach:1:win"].image_url == ICON
         assert events["ach:1:win"].cover_url == expected
+        assert events["ach:1:win"].description == "Vitória"
+        assert events["old"].description is None
         assert events["old"].image_url is None
         assert events["old"].cover_url is None
         assert await repo.last_image(platform, "1") == ICON
@@ -202,9 +230,11 @@ async def test_event_from_before_cover_migration(tmp_path):
                 (1, 2, "xbox", "old", "achievement", NOW.isoformat(), ICON),
             )
         await db.migrate()
+        await db.migrate()
         event = (await repo.pending("xbox"))[0]
         assert event.image_url == ICON
         assert event.cover_url is None
+        assert event.description is None
     finally:
         await db.close()
 

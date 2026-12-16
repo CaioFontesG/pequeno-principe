@@ -73,6 +73,7 @@ class UnlockedAchievement:
     rarity_percentage: float | None
     unlocked_at: datetime | None
     icon_url: str | None = None
+    description: str | None = None
 
     @property
     def rarity(self) -> Rarity:
@@ -109,6 +110,7 @@ class AchievementEvent:
     value: int | None = None
     image_url: str | None = None
     cover_url: str | None = None
+    description: str | None = None
 
     @property
     def rarity(self) -> Rarity:

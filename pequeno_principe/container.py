@@ -58,6 +58,7 @@ from pequeno_principe.infra.stats import SQLiteStats
 from pequeno_principe.infra.steam import SteamWebApiProvider
 from pequeno_principe.infra.steam_achievements import SteamAchievementProvider
 from pequeno_principe.infra.steam_store import SteamStoreDeals
+from pequeno_principe.infra.store_covers import XboxStoreCovers
 from pequeno_principe.infra.sync_repository import SyncRepository
 from pequeno_principe.infra.trivia import SQLiteTrivia
 from pequeno_principe.infra.ttl_cache import TtlCache
@@ -514,7 +515,13 @@ class Container:
         )
         deals_pollers = ()
         if self.deals:
-            deals_publisher = DiscordDealsPublisher(bot, self.game_channels, self.game_following)
+            deals_publisher = DiscordDealsPublisher(
+                bot,
+                self.game_channels,
+                self.game_following,
+                ledger=self.delivery_ledger,
+                covers=XboxStoreCovers(),
+            )
 
             async def run_deals():
                 await self.deals.run(deals_publisher)

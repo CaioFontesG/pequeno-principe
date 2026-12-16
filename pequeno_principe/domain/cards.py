@@ -26,6 +26,12 @@ class Card:
     footer: str = ""
     author: CardAuthor | None = None
     timestamp: datetime | None = None
+    url: str | None = None
+    extra_image_urls: tuple[str, ...] = ()
+
+    @property
+    def embed_count(self) -> int:
+        return 1 + len(self.extra_image_urls)
 
     def __post_init__(self) -> None:
         if self.timestamp is not None:
@@ -46,7 +52,7 @@ class Card:
 
 def validate_cards(cards: list[Card] | tuple[Card, ...], *, nonce: bool = False) -> None:
     """Validate Discord embed limits, reserving room for the delivery marker."""
-    if len(cards) > MAX_EMBEDS:
+    if sum(card.embed_count for card in cards) > MAX_EMBEDS:
         raise ValueError("too many embeds")
     if sum(card.size for card in cards) > MAX_MESSAGE_SIZE - (NONCE_RESERVE if nonce else 0):
         raise ValueError("message embeds exceed character limit")

@@ -74,6 +74,10 @@ class SteamAchievementProvider:
         definitions = await self._source.achievement_definitions(appid)
         names = {definition.apiname: definition.name for definition in definitions}
         icons = {definition.apiname: https_url(definition.icon) for definition in definitions}
+        descriptions = {
+            definition.apiname: (definition.description or "").strip()[:300] or None
+            for definition in definitions
+        }
         percentages = await self._source.global_percentages(appid)
         epoch = datetime.fromtimestamp(0, UTC)
         return [
@@ -86,6 +90,7 @@ class SteamAchievementProvider:
                 percentages.get(achievement.apiname),
                 achievement.unlocktime if achievement.unlocktime != epoch else None,
                 icons.get(achievement.apiname),
+                descriptions.get(achievement.apiname),
             )
             for achievement in achievements
         ]

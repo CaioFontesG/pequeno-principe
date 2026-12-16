@@ -1,11 +1,13 @@
 import logging
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from pequeno_principe.domain.achievements import (
     GameProgress,
     PlayerProfile,
     UnlockedAchievement,
 )
+from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.domain.images import https_url
 
 _logger = logging.getLogger(__name__)
@@ -67,6 +69,64 @@ def mapping(value):
 
 def sequence(value):
     return value if isinstance(value, list) else []
+
+
+def catalog_image(images):
+    for purpose in ("SuperHeroArt", "TitledHeroArt", "BoxArt", "Poster"):
+        for image in sequence(images):
+            image = mapping(image)
+            url = image.get("Uri")
+            if image.get("ImagePurpose") != purpose or not isinstance(url, str):
+                continue
+            url = "https:" + url if url.startswith("//") else url
+            try:
+                parsed = urlsplit(url)
+            except ValueError:
+                continue
+            if (
+                parsed.scheme == "https"
+                and parsed.hostname == "store-images.s-microsoft.com"
+                and not parsed.username
+                and not parsed.password
+            ):
+                return url
+    return None
+
+
+def game_pass_game(item):
+    item = mapping(item)
+    product_id = item.get("ProductId")
+    localized = sequence(item.get("LocalizedProperties"))
+    localized = mapping(localized[0]) if localized else {}
+    name = localized.get("ProductTitle")
+    if (
+        not isinstance(product_id, str)
+        or not product_id
+        or not isinstance(name, str)
+        or not name.strip()
+    ):
+        return None
+    description = localized.get("ShortDescription")
+    genre = mapping(item.get("Properties")).get("Category")
+    platforms = set()
+    for availability in sequence(item.get("DisplaySkuAvailabilities")):
+        sku = mapping(mapping(availability).get("Sku"))
+        for package in sequence(mapping(sku.get("Properties")).get("Packages")):
+            for dependency in sequence(mapping(package).get("PlatformDependencies")):
+                platform = mapping(dependency).get("PlatformName")
+                if platform == "Windows.Xbox":
+                    platforms.add("Xbox")
+                elif platform == "Windows.Desktop":
+                    platforms.add("PC")
+    return GamePassGame(
+        product_id,
+        name,
+        description if isinstance(description, str) and description.strip() else None,
+        genre if isinstance(genre, str) and genre.strip() else None,
+        tuple(x for x in ("Xbox", "PC") if x in platforms) or None,
+        f"https://www.xbox.com/pt-BR/games/store/-/{product_id}",
+        catalog_image(localized.get("Images")),
+    )
 
 
 def profile(item, player_id):
@@ -134,6 +194,8 @@ def achievement(item, title_id):
             ),
             None,
         ),
+        (item.get("description") if isinstance(item.get("description"), str) else "").strip()[:300]
+        or None,
     )
 
 

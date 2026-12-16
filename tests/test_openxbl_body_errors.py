@@ -35,7 +35,16 @@ class Session:
 
     def get(self, url, **kwargs):
         self.calls += 1
+        self.last_headers = kwargs["headers"]
         return next(self.responses)
+
+
+async def test_language_header():
+    session = Session({"code": 200, "content": {}})
+    provider = OpenXblProvider("fake", RequestBudget(), session=session)
+    await provider.request("/account/123", Priority.ACHIEVEMENTS, "account")
+    assert session.last_headers["Accept-Language"] == "pt-BR"
+    assert session.last_headers["X-Authorization"] == "fake"
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import discord
 import pytest
 
 from pequeno_principe.bot.achievement_publisher import DiscordAchievementPublisher
@@ -79,7 +80,7 @@ async def test_publications(publisher):
     sent = channel.send.call_args_list[0].kwargs
     assert "Jogador" in sent["content"] and "Jogo" in sent["content"]
     assert "Vitória" in sent["embeds"][0].title
-    assert "10 G" in sent["embeds"][0].description and "50.5%" in sent["embeds"][0].description
+    assert "10 G" in sent["embeds"][0].title and "50,5%" in sent["embeds"][0].description
     completion_sent = channel.send.call_args_list[1].kwargs
     assert "100%" in completion_sent["embeds"][0].title
     long_session = AchievementSession(player, "game", "Jogo", (event,) * 200)
@@ -103,14 +104,17 @@ async def test_publications(publisher):
 async def test_game_pass_isolates_guild_failures(publisher, caplog):
     pub, channel, _ = publisher
     pub.bot.guilds = [SimpleNamespace(id=1), SimpleNamespace(id=2), SimpleNamespace(id=3)]
-    failed = SimpleNamespace(send=AsyncMock(side_effect=PermissionError("secret")))
+    response = SimpleNamespace(status=403, reason="Forbidden")
+    failed = SimpleNamespace(send=AsyncMock(side_effect=discord.Forbidden(response, "secret")))
     pub.channels.get_channel.side_effect = [PermissionError("secret"), 42, None]
     assert await pub.game_pass_guilds() == [2]
     assert "PermissionError" in caplog.text and "secret" not in caplog.text
-    pub.channel = AsyncMock()
-    pub.channel.side_effect = [failed, channel, None]
-    with pytest.raises(PermissionError):
-        await pub.publish_game_pass(1, [GamePassGame("id", "Jogo")])
+    pub.channels.get_channel.side_effect = [42, 42, None]
+    pub.bot.get_guild = lambda guild_id: SimpleNamespace(
+        get_channel=lambda _: failed if guild_id == 1 else channel
+    )
+    channel.send.return_value = SimpleNamespace(id=1)
+    assert not await pub.publish_game_pass(1, [GamePassGame("id", "Jogo")])
     assert await pub.publish_game_pass(2, [GamePassGame("id", "Jogo")])
     assert channel.send.await_count == 1
     assert not await pub.publish_game_pass(3, [GamePassGame("id", "Jogo")])

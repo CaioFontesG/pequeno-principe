@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict
 from datetime import UTC, datetime
 
 from pequeno_principe.domain.achievements import (
@@ -159,8 +161,8 @@ class SQLiteAchievements:
             cursor = await db.execute(
                 "INSERT OR IGNORE INTO achievement_events "
                 "(guild_id,user_id,platform,key,kind,title_id,title_name,name,points,"
-                "rarity_percentage,rarity,value,occurred_at,image_url,cover_url) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "rarity_percentage,rarity,value,occurred_at,image_url,cover_url,description) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     *_key(event.player),
                     event.key,
@@ -175,6 +177,7 @@ class SQLiteAchievements:
                     _time(event.occurred_at),
                     event.image_url,
                     event.cover_url,
+                    event.description,
                 ),
             )
             return cursor.rowcount > 0
@@ -195,7 +198,7 @@ class SQLiteAchievements:
         sql = (
             "SELECT e.key,e.kind,e.title_id,e.title_name,e.name,e.points,e.rarity_percentage,"
             "e.value,e.occurred_at,l.guild_id,l.user_id,l.platform,l.player_id,l.name,l.linked_at,"
-            "e.image_url,e.cover_url "
+            "e.image_url,e.cover_url,e.description "
             "FROM achievement_events e JOIN achievement_links l ON e.guild_id=l.guild_id "
             "AND e.user_id=l.user_id AND e.platform=l.platform "
             "WHERE e.delivered=0 AND e.platform=?"
@@ -216,6 +219,7 @@ class SQLiteAchievements:
                 *r[2:8],
                 image_url=r[15],
                 cover_url=r[16],
+                description=r[17],
             )
             for r in rows
         ]
@@ -282,7 +286,13 @@ class SQLiteAchievements:
             await db.executemany(
                 "INSERT OR IGNORE INTO game_pass_delivery VALUES (?,?,?,?,?)",
                 [
-                    (platform, game.product_id, guild, game.name, _time(now))
+                    (
+                        platform,
+                        game.product_id,
+                        guild,
+                        json.dumps(asdict(game), ensure_ascii=False),
+                        _time(now),
+                    )
                     for game in games
                     for guild in (guild_ids or [0])
                 ],
@@ -332,7 +342,16 @@ class SQLiteAchievements:
                 rows = await cursor.fetchall()
         result = {}
         for guild, product_id, name in rows:
-            result.setdefault(guild, []).append(GamePassGame(product_id, name))
+            try:
+                data = json.loads(name)
+                if not isinstance(data, dict) or data.get("product_id") != product_id:
+                    raise ValueError
+                if data.get("platforms") is not None:
+                    data["platforms"] = tuple(data["platforms"])
+                game = GamePassGame(**data)
+            except ValueError, TypeError:
+                game = GamePassGame(product_id, name)
+            result.setdefault(guild, []).append(game)
         return result
 
     async def delivered_game_pass(self, platform, guild_id, games):

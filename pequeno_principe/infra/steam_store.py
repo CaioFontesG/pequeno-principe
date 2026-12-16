@@ -34,6 +34,9 @@ def _deal(product_id, name, price, *, ends_at=None):
         discount,
         f"https://store.steampowered.com/{kind}/{ident}/",
         ends_at,
+        f"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{ident}/header.jpg"
+        if kind == "app"
+        else None,
     )
 
 

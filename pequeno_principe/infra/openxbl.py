@@ -6,7 +6,6 @@ from urllib.parse import quote
 import aiohttp
 
 from pequeno_principe.domain.achievements import PlayerAccount
-from pequeno_principe.domain.game_pass import GamePassGame
 from pequeno_principe.infra import openxbl_mappers as maps
 from pequeno_principe.infra.game_http import retry_after
 from pequeno_principe.infra.request_budget import Priority
@@ -59,7 +58,11 @@ class OpenXblProvider:
                 if self._session is None:
                     self._session = aiohttp.ClientSession()
                 kwargs = {
-                    "headers": {"X-Authorization": self._key, "Accept": "application/json"},
+                    "headers": {
+                        "X-Authorization": self._key,
+                        "Accept": "application/json",
+                        "Accept-Language": "pt-BR",
+                    },
                     "timeout": aiohttp.ClientTimeout(total=10),
                 }
                 if body is not None:
@@ -223,8 +226,7 @@ class OpenXblProvider:
                 body={"products": ",".join(product_ids[start : start + 20])},
             )
             for item in self._items(data, "Products", "marketplace/details"):
-                props = maps.sequence(item.get("LocalizedProperties"))
-                name = maps.mapping(props[0]).get("ProductTitle") if props else None
-                if item.get("ProductId") and isinstance(name, str):
-                    result.append(GamePassGame(str(item["ProductId"]), name))
+                game = maps.game_pass_game(item)
+                if game:
+                    result.append(game)
         return result

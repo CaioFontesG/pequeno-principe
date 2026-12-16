@@ -1,6 +1,16 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+
 import discord
 
+from pequeno_principe.bot.achievement_cards import escape_text
+from pequeno_principe.bot.card_theme import DEALS, standard_footer, truncate
+from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
+from pequeno_principe.domain.cards import Card
+from pequeno_principe.domain.deals import STORE_URLS
+from pequeno_principe.ports.messages import Delivery
+from pequeno_principe.services.batch_publisher import BatchPublisher
 
 
 def _money(value):
@@ -8,13 +18,57 @@ def _money(value):
 
 
 def _line(deal):
-    name = discord.utils.escape_markdown(deal.name.replace("[", "").replace("]", "")[:300])
+    name = escape_text(deal.name.replace("[", "").replace("]", ""), 300)
     url = deal.url.replace(")", "%29").replace("(", "%28")
-    ending = f" · até <t:{deal.ends_at}:d>" if deal.ends_at else ""
     return (
-        f"• [{name}]({url}) — ~~{_money(deal.list_price)}~~ "
-        f"**{_money(deal.price)}** (-{deal.discount}%){ending}"
+        f"[{name}]({url}) · ~~{_money(deal.list_price)}~~ "
+        f"**{_money(deal.price)}** · −{deal.discount}%"
     )
+
+
+class DealsPresenter:
+    def identity(self, item):
+        platform, deals = item
+        return f"deals|{platform}|" + "|".join(sorted(deal.product_id for deal in deals))
+
+    def header(self, batch, index):
+        return None
+
+    def card(self, item):
+        platform, deals = item
+        deals = sorted(deals, key=lambda deal: (-deal.discount, deal.name.casefold()))
+        best = deals[0]
+        description = (
+            f"Maior desconto: {escape_text(best.name, 300)} "
+            f"por {_money(best.price)} (−{best.discount}%)"
+        )
+        ends = [deal.ends_at for deal in deals if deal.ends_at]
+        if ends:
+            description += f"\nVálido até <t:{min(ends)}:R>"
+        lines = []
+        for index, deal in enumerate(deals):
+            line = _line(deal)
+            remaining = len(deals) - index - 1
+            suffix = f"\n… e mais {remaining}" if remaining else ""
+            candidate = description + "\n" + "\n".join([*lines, line]) + suffix
+            if len(candidate) > 4096 or truncate(candidate, 4096) != candidate:
+                break
+            lines.append(line)
+        remaining = len(deals) - len(lines)
+        if remaining:
+            lines.append(f"… e mais {remaining}")
+        description += "\n" + "\n".join(lines)
+        covers = [deal.cover_url for deal in deals if deal.cover_url][:4]
+        return Card(
+            f"🏷️ Promoções da semana · {platform.title() if platform == 'steam' else 'Xbox'}",
+            description,
+            color=DEALS,
+            hero_url=covers[0] if covers else None,
+            extra_image_urls=tuple(covers[1:]),
+            url=STORE_URLS[platform],
+            footer=standard_footer("Promoções"),
+            timestamp=datetime.now(UTC),
+        )
 
 
 def _chunks(sections, limit=4000):
@@ -44,8 +98,12 @@ def _chunks(sections, limit=4000):
 
 
 class DiscordDealsPublisher:
-    def __init__(self, bot, channels, following, key="deals"):
+    def __init__(
+        self, bot, channels, following, key="deals", *, sink=None, ledger=None, covers=None
+    ):
         self.bot, self.channels, self.following, self.key = bot, channels, following, key
+        self.batches = BatchPublisher(sink or DiscordMessageSink(bot, channels), ledger=ledger)
+        self.covers = covers
 
     async def channel(self, guild_id):
         guild = self.bot.get_guild(guild_id)
@@ -58,20 +116,31 @@ class DiscordDealsPublisher:
         return [guild.id for guild in self.bot.guilds if await self.channel(guild.id)]
 
     async def publish_deals(self, guild_id, sections):
-        channel = await self.channel(guild_id)
-        if not channel:
-            return False
-        sent = False
-        try:
-            for chunk in _chunks(sections):
-                await channel.send(
-                    embed=embed(chunk, title="🏷️ Promoções da semana"),
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-                sent = True
-        except discord.HTTPException:
-            return sent
-        return sent
+        items = []
+        for platform in ("steam", "xbox"):
+            deals = sorted(sections.get(platform, ()), key=lambda deal: -deal.discount)
+            if not deals:
+                continue
+            if platform == "xbox" and self.covers:
+                try:
+                    images = await self.covers.covers(
+                        [d.product_id for d in deals[:4] if not d.cover_url]
+                    )
+                    deals = [
+                        replace(d, cover_url=d.cover_url or images.get(d.product_id)) for d in deals
+                    ]
+                except Exception:
+                    pass
+            items.append((platform, deals))
+
+        async def delivered(batch):
+            pass
+
+        return (
+            bool(items)
+            and await self.batches.publish(guild_id, self.key, items, DealsPresenter(), delivered)
+            is Delivery.DONE
+        )
 
     async def alert_user(self, user_id, items):
         valid = set()
@@ -108,11 +177,16 @@ class DiscordDealsPublisher:
         remaining = len(ordered) - len(lines)
         if remaining:
             lines.append(f"… e mais {remaining} promoções.")
-        description = "\n".join(lines) + "\n\n" + footer
+        description = "\n".join(lines)
         try:
             user = self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
             await user.send(
-                embed=embed(description, title="🏷️ Jogos seguidos em promoção"),
+                embed=embed(
+                    description,
+                    title="🏷️ Jogos seguidos em promoção",
+                    color=DEALS,
+                    footer=standard_footer("Promoções") + " · " + footer,
+                ),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except discord.Forbidden:

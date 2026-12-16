@@ -65,7 +65,11 @@ class BatchPublisher:
 
         for item in items:
             card = presenter.card(item)
-            if batch and (card.standalone or len(cards) == self.size or total + card.size > limit):
+            if batch and (
+                card.standalone
+                or sum(c.embed_count for c in cards) + card.embed_count > self.size
+                or total + card.size > limit
+            ):
                 status = await send_batch(batch, cards, presenter.header(batch, grouped_index))
                 if status is not SendStatus.SENT:
                     return outcome(status)
