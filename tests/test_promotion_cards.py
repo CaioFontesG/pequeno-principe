@@ -7,10 +7,34 @@ from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.lol_presenter import LolPresenter
 from pequeno_principe.bot.promotion_cards import promotion_card
 from pequeno_principe.bot.tft_presenter import TftPresenter
+from pequeno_principe.config import Settings
+from pequeno_principe.container import Container
 from pequeno_principe.domain.cards import validate_cards
 from pequeno_principe.domain.game_events import EventBatch, Promotion, promotion_delivery_key
 from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, RatedRank, RatedTier, Tier
 from pequeno_principe.infra.rank_emblems import ConfiguredRankEmblems
+
+
+async def test_default_emblem_is_used_only_for_confirmed_lol_tier(tmp_path):
+    container = Container(Settings("token", tmp_path / "db", "UTC", "INFO", None))
+    emblems = container.rank_emblems
+    expected = (
+        "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/"
+        "global/default/images/ranked-emblem/emblem-gold.png"
+    )
+    link = GameLink(1, 2, "lol", "Jogador", "BR", "p")
+    event = Promotion(
+        link, Queue.RANKED_SOLO_5x5, Rank(Tier.SILVER, "I", 90), Rank(Tier.GOLD, "IV", 0), True
+    )
+    posts = [
+        post
+        async for post in LolPresenter(None, rank_emblems=emblems).publications(
+            EventBatch((event,), ())
+        )
+    ]
+    assert posts[0].cards[0].image_url == expected
+    assert emblems.resolve("tft", "GOLD") is None
+    assert all(emblems.resolve("lol", tier.value) is None for tier in Tier if tier != Tier.GOLD)
 
 
 @pytest.mark.parametrize(

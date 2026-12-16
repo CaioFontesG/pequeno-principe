@@ -148,7 +148,14 @@ class Container:
         self.game_stats_repository = SQLiteGameStats(self.database)
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
-        self.rank_emblems = ConfiguredRankEmblems()
+        self.rank_emblems = ConfiguredRankEmblems(
+            {
+                ("lol", "GOLD"): (
+                    "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/"
+                    "global/default/images/ranked-emblem/emblem-gold.png"
+                )
+            }
+        )
         self.game_assets = DataDragonAssets()
         self.tft_assets = TftDataDragonAssets()
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
