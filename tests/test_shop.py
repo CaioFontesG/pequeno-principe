@@ -11,7 +11,7 @@ from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordRoleManager
 from pequeno_principe.infra.wallet import SQLiteWalletRepository
 from pequeno_principe.ports.shop import ShopRequest
-from pequeno_principe.services.shop import ShopService
+from pequeno_principe.services.shop import RefundFailed, ShopService
 from pequeno_principe.services.wallet import WalletService
 
 
@@ -87,6 +87,17 @@ async def test_preconditions_and_refund(shop):
         conn.execute("SELECT reason FROM wallet_ledger ORDER BY rowid DESC LIMIT 1") as cursor,
     ):
         assert (await cursor.fetchone())[0] == "Estorno"
+
+
+async def test_failed_refund_is_reported_without_exposing_error(shop, caplog):
+    service, wallet, roles, _ = shop
+    await wallet.credit(1, 2, 500, "teste")
+    roles.fail_apply = True
+    service.wallet.credit = AsyncMock(side_effect=RuntimeError("segredo"))
+    with pytest.raises(RefundFailed):
+        await service.buy(ShopRequest(1, 2, "titulo", "Estrela"))
+    assert await wallet.balance(1, 2) == 0
+    assert "segredo" not in caplog.text
 
 
 async def test_discord_role_permissions_and_duplicate_names():

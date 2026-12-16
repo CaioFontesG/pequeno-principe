@@ -15,6 +15,7 @@ from pequeno_principe.domain.shop import (
 )
 from pequeno_principe.domain.wallet import InsufficientFunds
 from pequeno_principe.ports.shop import ShopRequest
+from pequeno_principe.services.shop import RefundFailed
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,14 @@ class PurchaseConfirmation(ExpiringConfirmationView):
             await respond(interaction, "Você não tem moedas suficientes para essa compra.")
         except ValueError as error:
             await respond(interaction, str(error))
+        except RefundFailed:
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui devolver as moedas. Peça ajuda a um administrador do servidor.",
+                    title="Não consegui concluir a compra",
+                ),
+            )
         except Exception:
             logger.exception("Falha na compra")
             await respond_card(

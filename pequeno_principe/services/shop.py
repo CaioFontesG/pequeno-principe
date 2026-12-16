@@ -42,6 +42,10 @@ logger = logging.getLogger(__name__)
 REPOSITORY_RETRY_SECONDS = 60
 
 
+class RefundFailed(Exception):
+    """A purchase was charged and its compensating credit failed."""
+
+
 class NicknameEffect:
     def __init__(self, repository, manager, clock):
         self.repository, self.manager, self.clock = repository, manager, clock
@@ -150,8 +154,16 @@ class ShopService:
                         request.guild_id, request.user_id, request.kind, role_id
                     )
             except BaseException:
-                await asyncio.shield(
-                    self.wallet.credit(request.guild_id, request.user_id, item.price, "Estorno")
-                )
+                try:
+                    await asyncio.shield(
+                        self.wallet.credit(request.guild_id, request.user_id, item.price, "Estorno")
+                    )
+                except Exception:
+                    logger.error(
+                        "Falha no estorno da loja: servidor=%s usuário=%s",
+                        request.guild_id,
+                        request.user_id,
+                    )
+                    raise RefundFailed from None
                 raise
             return positioned

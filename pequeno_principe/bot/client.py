@@ -81,6 +81,8 @@ class PrinceBot(commands.Bot):
         await self.container.command_sync.forget(guild.id)
 
     async def on_tree_error(self, interaction, error):
+        if getattr(error, "music_handled", False):
+            return
         logger.error("Erro em comando", exc_info=(type(error), error, error.__traceback__))
         if isinstance(error, app_commands.MissingPermissions):
             message = "Você não tem permissão para usar esse comando."

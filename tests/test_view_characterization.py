@@ -4,10 +4,12 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 
+from pequeno_principe.bot.client import PrinceBot
 from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.features.general import HelpView
-from pequeno_principe.bot.features.music import QueueView
+from pequeno_principe.bot.features.music import Music, QueueView
 from pequeno_principe.bot.features.shop import PurchaseConfirmation
+from pequeno_principe.services.shop import RefundFailed
 
 
 def interaction(user_id=1, guild_id=2):
@@ -69,3 +71,37 @@ async def test_purchase_confirmation_checks_guild_only_for_purchase():
     assert other_guild.response.send_message.await_count == 1
     await view.cancel.callback(other_guild)
     other_guild.response.edit_message.assert_awaited_once()
+
+
+async def test_queue_rapid_clicks_stay_within_real_pages():
+    tracks = [SimpleNamespace(title=str(i), radio_seed_title=None) for i in range(11)]
+    view = QueueView(tracks, 1)
+    owner = interaction()
+    for _ in range(4):
+        await view.next_page.callback(owner)
+    assert view.page == 1
+    for _ in range(4):
+        await view.previous.callback(owner)
+    assert view.page == 0
+
+
+async def test_queue_voice_error_is_handled_once():
+    owner = interaction()
+    owner.user.voice = None
+    cog = object.__new__(Music)
+    error = ValueError("Entre em um canal de voz primeiro.")
+    await cog.cog_app_command_error(owner, error)
+    await PrinceBot.on_tree_error(None, owner, error)
+    assert owner.response.send_message.await_count == 1
+
+
+async def test_failed_refund_warns_user_to_contact_admin():
+    request = SimpleNamespace(user_id=1, guild_id=2)
+    view = PurchaseConfirmation(SimpleNamespace(buy=AsyncMock(side_effect=RefundFailed())), request)
+    owner = interaction()
+    owner.response.is_done.return_value = True
+    owner.followup = SimpleNamespace(send=AsyncMock())
+    await view.confirm.callback(owner)
+    description = owner.followup.send.await_args.kwargs["embed"].description
+    assert "Não consegui devolver" in description
+    assert "administrador" in description

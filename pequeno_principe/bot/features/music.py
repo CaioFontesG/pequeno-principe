@@ -27,6 +27,7 @@ class QueueView(PaginatedView):
         self.update()
 
     def update(self):
+        self.page = max(0, min(self.page, max(0, (len(self.tracks) - 1) // 10)))
         self.update_page_buttons(self.page == 0, (self.page + 1) * 10 >= len(self.tracks))
 
     async def interaction_check(self, interaction):
@@ -137,8 +138,7 @@ class Music(commands.Cog):
         original = getattr(error, "original", error)
         if isinstance(original, (ValueError, IndexError, MusicError)):
             await respond(interaction, str(original) or "Posição inválida na fila.")
-        else:
-            await self.bot.on_tree_error(interaction, error)
+            error.music_handled = True
 
     async def cog_app_command_error(self, interaction, error):
         await self.interaction_error(interaction, error)
