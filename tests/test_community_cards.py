@@ -24,6 +24,9 @@ def test_weekly_limits_and_format():
     assert card.title == "Resumo semanal do servidor"
     assert card.color == 0xF1C40F
     assert card.fields[0] == ("Jogo 0", "**Mais partidas** · Jogador", False)
+    assert weekly_card([("Jogo", "Mais partidas: <@1000000000000000000> (1)")], NOW).fields[0][
+        1
+    ] == ("**Mais partidas** · <@1000000000000000000> (1)")
     assert len(card.fields) == 25
     assert card.footer == "Pequeno Príncipe • Resumo semanal"
     assert card.timestamp == NOW.astimezone(UTC)
@@ -40,6 +43,15 @@ def test_clash(users):
     assert len(card.fields) == (3 if users else 2)
     assert card.footer == "Pequeno Príncipe • Clash"
     assert card.timestamp == NOW.astimezone(UTC)
+
+
+def test_clash_overflow_preserves_complete_mentions():
+    users = list(range(1000000000000000000, 1000000000000000045))
+    value = clash_card(ClashTournament(1, NOW), users).fields[2][1]
+    parts = value.split(" · ")
+    assert len(value) <= 1024
+    assert parts[:-1] == [f"<@{uid}>" for uid in users[: len(parts) - 1]]
+    assert parts[-1] == f"e mais {len(users) - len(parts) + 1}"
 
 
 def test_birthday_and_welcome():
@@ -76,20 +88,25 @@ def test_event_variants(status, color):
     if status == "started":
         assert card.description.startswith("O evento começou!")
     if status == "cancelled":
-        assert card.description == "O evento foi cancelado."
+        assert card.description == "O evento foi cancelado.\n\nPartidas"
     notice = event_notice_card(event)
     assert notice.title == "Jogos começa em breve" and notice.fields[0][0] == "Início"
     assert notice.timestamp == NOW.astimezone(UTC)
 
 
 def test_reminder_and_untrusted_text():
-    text = "@everyone <@&1> <@2>"
+    text = "**texto** https://example.com/a_b <#123> <t:123:R> [texto](https://example.com) <@2>"
     card = reminder_card(text, NOW)
     assert card.title == "Seu lembrete chegou ⏰" and card.color == 0x1ABC9C
     assert card.footer == "Pequeno Príncipe • Lembretes"
     assert card.timestamp == NOW.astimezone(UTC)
-    assert "@everyone" not in card.description and "<@&1>" not in card.description
-    assert "<@2>" not in card.description
+    assert card.description == text
     event = SimpleNamespace(name=text, description=text, starts_at=NOW)
-    assert "@everyone" not in event_notice_card(event).title
+    assert event_card(event, {"vou": [], "talvez": [], "nao": []}).title == text
+    assert event_card(event, {"vou": [], "talvez": [], "nao": []}).description == text
+    tokens = "<@123> <@!123> <#123> <t:123:R> <a:wave:123>"
+    assert (
+        tokens in event_notice_card(SimpleNamespace(name=f"**oi** {tokens}", starts_at=NOW)).title
+    )
+    assert r"\*\*oi\*\*" in birthday_card("**oi**", None, GIFT, NOW).title
     validate_cards([birthday_card("a" * 10000, None, GIFT, NOW)])

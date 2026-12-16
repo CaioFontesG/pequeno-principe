@@ -84,8 +84,11 @@ async def test_shop_previews_balance_and_disables_confirmation(enough):
 
 
 @pytest.mark.parametrize("published", [True, False])
-async def test_welcome_uses_shared_command_ids_and_published_guide(monkeypatch, published):
-    channel = SimpleNamespace(send=AsyncMock())
+@pytest.mark.parametrize("embeds", [True, False])
+async def test_welcome_uses_shared_command_ids_and_published_guide(monkeypatch, published, embeds):
+    channel = SimpleNamespace(
+        send=AsyncMock(), permissions_for=lambda _: SimpleNamespace(embed_links=embeds)
+    )
     monkeypatch.setattr(
         "pequeno_principe.bot.features.reminders.resolve_posting_channel",
         AsyncMock(return_value=channel),
@@ -105,12 +108,17 @@ async def test_welcome_uses_shared_command_ids_and_published_guide(monkeypatch, 
     )
     await cog.on_member_join(
         SimpleNamespace(
-            bot=False, id=2, guild=SimpleNamespace(id=1), display_name="Pessoa", display_avatar=None
+            bot=False,
+            id=2,
+            guild=SimpleNamespace(id=1, me=object()),
+            display_name="Pessoa",
+            display_avatar=None,
         )
     )
     args = channel.send.await_args
     assert "<@2>" in args.args[0]
-    hint = args.kwargs["embed"].fields[0].value
+    assert (args.kwargs["embed"] is not None) is embeds
+    hint = args.kwargs["embed"].fields[0].value if embeds else args.args[0]
     assert "</ajuda:123>" in hint
     assert ("<#42>" in hint) is published
     assert [user.id for user in args.kwargs["allowed_mentions"].users] == [2]

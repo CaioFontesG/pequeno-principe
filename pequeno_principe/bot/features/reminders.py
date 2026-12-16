@@ -131,9 +131,10 @@ class Reminders(commands.Cog):
                 ids = await guide.fetch_ids(member.guild) if guide else {}
                 help_command = f"</ajuda:{ids['ajuda']}>" if ids.get("ajuda") else "/ajuda"
                 guide_channel = await self.guide.published_channel(member.guild.id)
-                await channel.send(
-                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id),
-                    embed=render_card(
+                content = self.container.random.choice(WELCOME_MESSAGES).format(id=member.id)
+                card = None
+                if channel.permissions_for(member.guild.me).embed_links:
+                    card = render_card(
                         welcome_card(
                             member.display_name,
                             str(member.display_avatar.url) if member.display_avatar else None,
@@ -141,7 +142,15 @@ class Reminders(commands.Cog):
                             guide_channel,
                             self.container.clock.now(),
                         )
-                    ),
+                    )
+                else:
+                    hint = f"Conheça o bot com {help_command}"
+                    if guide_channel:
+                        hint += f" ou veja o guia em <#{guide_channel}>"
+                    content += f"\n{hint}."
+                await channel.send(
+                    content,
+                    embed=card,
                     allowed_mentions=discord.AllowedMentions(
                         everyone=False,
                         roles=False,

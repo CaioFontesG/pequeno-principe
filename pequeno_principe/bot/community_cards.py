@@ -3,6 +3,8 @@
 import re
 from datetime import datetime
 
+import discord
+
 from pequeno_principe.bot.card_theme import NEUTRAL, VICTORY, standard_footer, truncate
 from pequeno_principe.domain.cards import Card, CardAuthor, validate_cards
 
@@ -13,9 +15,10 @@ CYAN = 0x1ABC9C
 
 
 def safe(text: str) -> str:
-    text = re.sub(r"@(everyone|here)", "@\u200b\\1", text)
-    text = re.sub(r"<@([!&]?\d+)>", lambda m: "<@\u200b" + m[1] + ">", text)
-    return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~])", r"\\\1", text)
+    tokens = re.split(r"(<@!?\d+>|<#\d+>|<t:\d+(?::[tTdDfFR])?>|<a?:\w+:\d+>)", text)
+    return "".join(
+        part if i % 2 else discord.utils.escape_markdown(part) for i, part in enumerate(tokens)
+    )
 
 
 def make_card(title, description, area, color, *, fields=(), author=None, timestamp=None):
@@ -54,7 +57,7 @@ def weekly_card(lines, now: datetime):
         for line in value.splitlines():
             label, sep, rest = line.partition(": ")
             parts.append(f"**{safe(label)}** · {safe(rest)}" if sep else safe(line))
-        fields.append((safe(name), "\n".join(parts), False))
+        fields.append((name, "\n".join(parts), False))
     return make_card(
         "Resumo semanal do servidor",
         "Destaques da semana",
@@ -69,7 +72,14 @@ def clash_card(tournament, users):
     stamp = int(tournament.starts_at.timestamp())
     fields = [("Início", f"<t:{stamp}:F>", True), ("Inscritos", str(len(users)), True)]
     if users:
-        fields.append(("Quem já se inscreveu", " · ".join(f"<@{uid}>" for uid in users), False))
+        mentions = [f"<@{uid}>" for uid in users]
+        for count in range(len(mentions), -1, -1):
+            shown = " · ".join(mentions[:count])
+            if count < len(mentions):
+                shown += (" · " if shown else "") + f"e mais {len(mentions) - count}"
+            if len(shown) <= 1024:
+                break
+        fields.append(("Quem já se inscreveu", shown, False))
     return make_card(
         "Clash chegando",
         f"O próximo torneio começa <t:{stamp}:R>.",
@@ -114,13 +124,14 @@ def welcome_card(name, avatar, help_command, guide_channel, now):
 
 def event_card(event, responses, status=None):
     stamp = int(event.starts_at.timestamp())
-    description = safe(event.description)
+    description = event.description
     color = BLUE
     if status == "started":
         description = "O evento começou!" + (f"\n\n{description}" if description else "")
         color = VICTORY
     elif status == "cancelled":
-        description, color = "O evento foi cancelado.", NEUTRAL
+        description = "O evento foi cancelado." + (f"\n\n{description}" if description else "")
+        color = NEUTRAL
     fields = [("Início", f"<t:{stamp}:F> · <t:{stamp}:R>", False)]
     for key, label in (("vou", "Vou"), ("talvez", "Talvez"), ("nao", "Não")):
         users = responses[key]
@@ -129,7 +140,7 @@ def event_card(event, responses, status=None):
             shown += f" e mais {len(users) - 20}"
         fields.append((f"{label} · {len(users)}", shown, True))
     return make_card(
-        safe(event.name), description, "Eventos", color, fields=fields, timestamp=event.starts_at
+        event.name, description, "Eventos", color, fields=fields, timestamp=event.starts_at
     )
 
 
@@ -146,4 +157,4 @@ def event_notice_card(event):
 
 
 def reminder_card(text, timestamp):
-    return make_card("Seu lembrete chegou ⏰", safe(text), "Lembretes", CYAN, timestamp=timestamp)
+    return make_card("Seu lembrete chegou ⏰", text, "Lembretes", CYAN, timestamp=timestamp)

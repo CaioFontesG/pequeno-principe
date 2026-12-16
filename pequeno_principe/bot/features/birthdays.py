@@ -73,30 +73,30 @@ class Birthdays(
             return morning
         for guild in self.bot.guilds:
             for birthday in await self.service.pending(guild.id):
-                if await self.is_member(guild, birthday.user_id):
+                if await self.get_member(guild, birthday.user_id):
                     return min(
                         max(now, self.retry_at or now), self.service.next_morning(tomorrow=True)
                     )
         return self.service.next_morning(tomorrow=True)
 
     @staticmethod
-    async def is_member(guild, user_id):
-        if guild.get_member(user_id) is not None:
-            return True
+    async def get_member(guild, user_id):
+        member = guild.get_member(user_id)
+        if member is not None:
+            return member
         try:
-            await guild.fetch_member(user_id)
+            return await guild.fetch_member(user_id)
         except discord.NotFound:
-            return False
-        return True
+            return None
 
     async def announce(self):
         missing_channel = False
         for guild in self.bot.guilds:
-            pending = [
-                birthday
-                for birthday in await self.service.pending(guild.id)
-                if await self.is_member(guild, birthday.user_id)
-            ]
+            pending = []
+            for birthday in await self.service.pending(guild.id):
+                member = await self.get_member(guild, birthday.user_id)
+                if member is not None:
+                    pending.append((birthday, member))
             if not pending:
                 continue
             channel = await resolve_posting_channel(
@@ -107,15 +107,7 @@ class Birthdays(
                 logger.warning("Canal de anúncios indisponível no servidor %s", guild.id)
                 continue
             year = self.container.clock.now().astimezone(self.service.timezone).year
-            for birthday in pending:
-                member = guild.get_member(birthday.user_id)
-                if member is None:
-                    try:
-                        member = await guild.fetch_member(birthday.user_id)
-                    except discord.NotFound:
-                        continue
-                if member is None:
-                    continue
+            for birthday, member in pending:
                 if await self.service.award_birthday_gift(birthday, year, GIFT):
                     try:
                         await channel.send(

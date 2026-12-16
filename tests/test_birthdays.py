@@ -143,6 +143,7 @@ async def test_uncached_member_receives_gift_and_announcement(tmp_path, monkeypa
             AsyncMock(return_value=channel),
         )
         await cog.announce()
+        guild.fetch_member.assert_awaited_once_with(3)
         assert await SQLiteWalletRepository(db).balance(1, 3) == 100
         channel.send.assert_awaited_once()
         args = channel.send.await_args.kwargs
