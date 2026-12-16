@@ -170,9 +170,11 @@ class Betting(commands.Cog):
             async with self.refresh_lock:
                 bet = await self.service.get_bet(interaction.guild_id, bet_id)
                 deadline = re.search(r"<t:(\d+):R>", message.content or "")
+                if not deadline and message.embeds:
+                    deadline = re.search(r"<t:(\d+):R>", message.embeds[0].description or "")
                 with contextlib.suppress(discord.HTTPException):
                     await message.edit(
-                        content=message.content if bet.status == "open" else None,
+                        content=None,
                         embed=render(bet, int(deadline.group(1)) if deadline else None),
                         view=view_for(bet),
                         allowed_mentions=discord.AllowedMentions.none(),
@@ -186,6 +188,9 @@ class Betting(commands.Cog):
         lado_a: app_commands.Range[str, 1, 80],
         lado_b: app_commands.Range[str, 1, 80],
     ):
+        if lado_a.strip().casefold() == lado_b.strip().casefold():
+            await respond(interaction, "Escolha dois lados diferentes.")
+            return
         await interaction.response.defer(thinking=True)
         try:
             bet = await self.service.create(

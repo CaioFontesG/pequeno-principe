@@ -34,11 +34,21 @@ def bet_card(bet, closes_at: float | None = None) -> Card:
     fields.append(short_field("Pote", f"{pot} moedas"))
     lines = []
     for label, people in zip(labels, groups, strict=True):
-        details = ", ".join(f"<@{user}> ({amount})" for user, amount in people[:20])
-        if len(people) > 20:
-            details += f" e mais {len(people) - 20}"
-        lines.append(f"**{label}** · {details or 'Ainda ninguém'}")
-    fields.append(("Participações", truncate("\n".join(lines), 1024) or "—", False))
+        prefix = f"**{label}** · "
+        entries = []
+        for user, amount in people[:20]:
+            candidate = [*entries, f"<@{user}> ({amount})"]
+            remaining = len(people) - len(candidate)
+            suffix = f" … e mais {remaining}" if remaining else ""
+            if len(prefix) + len(", ".join(candidate)) + len(suffix) > 511:
+                break
+            entries = candidate
+        remaining = len(people) - len(entries)
+        details = ", ".join(entries)
+        if remaining:
+            details += f"{' ' if details else ''}… e mais {remaining}"
+        lines.append(prefix + (details or "Ainda ninguém"))
+    fields.append(("Participações", "\n".join(lines), False))
     color = NEUTRAL
     if bet.status == "open":
         color = DEALS
