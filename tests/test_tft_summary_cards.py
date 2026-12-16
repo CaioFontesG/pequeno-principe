@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from pequeno_principe.bot import card_theme
-from pequeno_principe.bot.tft_presenter import TftPresenter
+from pequeno_principe.bot.tft_presenter import TftPresenter, match_card
 from pequeno_principe.domain.game_events import (
     EventBatch,
     MatchResult,
@@ -62,7 +62,10 @@ async def test_summary_maps_and_presents_each_player(queue_id, queue, label):
     assert post.keys == ("match:m",) and post.card_users == (1, 2)
     first, last = post.cards
     assert first.title == "1º lugar · TFT" and first.color == card_theme.TOP_FOUR
-    assert first.description == f"{label} · Top 4 · 30:01"
+    assert (
+        first.description
+        == f"{label} · {'Top 2' if queue == Queue.RANKED_TFT_DOUBLE_UP else 'Top 4'} · 30:01"
+    )
     assert ("Principais traços", "4 Feiticeiros", False) in first.fields
     assert first.timestamp == datetime.fromtimestamp(1700000000, UTC)
     assert first.footer == "Pequeno Príncipe • TFT"
@@ -88,8 +91,8 @@ def test_points_require_attributable_rank_change(placement, before, after, read,
     )
     diff = SnapshotDiff(
         link,
-        {queue: Rank(Tier.GOLD, "I", before)},
-        {queue: Rank(Tier.GOLD, "I", after)},
+        {queue: Rank(Tier.GOLD, "I", before, 4, 3)},
+        {queue: Rank(Tier.GOLD, "I", after, 5, 3)},
         (match,),
         {queue: 1},
         read,
@@ -103,9 +106,46 @@ def test_points_require_attributable_rank_change(placement, before, after, read,
     assert result.points_change == expected
 
 
+@pytest.mark.parametrize("wins,losses", [(4, 3), (6, 3), (None, None)])
+def test_tft_points_require_one_counter_increment(wins, losses):
+    queue = Queue.RANKED_TFT
+    link = GameLink(1, 1, "tft", "Nome", "BR", "p")
+    match = map_match(
+        {"info": {"queue_id": 1100, "participants": [{"puuid": "p", "placement": 1}]}}, "m"
+    )
+    diff = SnapshotDiff(
+        link,
+        {queue: Rank(Tier.GOLD, "I", 10, 4, 3)},
+        {queue: Rank(Tier.GOLD, "I", 10, wins, losses)},
+        (match,),
+        {queue: 1},
+        True,
+    )
+    assert (
+        SnapshotEventEngine("tft", [queue], TftMatchSummarizer())
+        .diff((diff,))
+        .matches[0]
+        .results[0]
+        .points_change
+        is None
+    )
+
+
 def test_missing_or_invalid_times_are_optional():
     match = map_match({"info": {"game_datetime": "invalid", "game_length": float("nan")}}, "m")
     assert match.ended_at_ms is None and match.duration is None
+
+
+@pytest.mark.parametrize("placement,team", [(i, (i + 1) // 2) for i in range(1, 9)])
+def test_double_up_team_placement_is_presentation_only(placement, team):
+    link = GameLink(1, 1, "tft", "Nome", "BR", "p")
+    result = MatchResult(link, placement, None, (), (), None)
+    match = RankedMatchEvent("tft", 1, Queue.RANKED_TFT_DOUBLE_UP, "m", (result,))
+    card = match_card(match, result, [])
+    assert card.title == f"{team}º lugar · TFT"
+    assert card.color == (card_theme.TOP_FOUR if team <= 2 else card_theme.NEUTRAL)
+    assert ("Top 2" in card.description) == (team <= 2)
+    assert result.placement == placement
 
 
 async def test_unavailable_trait_names_do_not_block_winner_or_summary():

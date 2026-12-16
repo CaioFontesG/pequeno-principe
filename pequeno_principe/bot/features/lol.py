@@ -50,7 +50,8 @@ class LoL(commands.Cog):
         for queue, label in ((Queue.RANKED_SOLO_5x5, "Solo"), (Queue.RANKED_FLEX_SR, "Flex")):
             rank = profile.ranks.get(queue)
             ranks.append(
-                f"{label}: {rank.tier.value} {rank.division or ''} · {rank.points} PdL"
+                f"{label}: {rank.tier.value} {rank.division or ''}"
+                + (f" · {rank.points} PdL" if rank.points is not None else "")
                 if rank
                 else f"{label}: sem ranque"
             )

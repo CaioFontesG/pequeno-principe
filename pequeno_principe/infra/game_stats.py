@@ -19,7 +19,23 @@ class SQLiteGameStats:
                 queue.value,
                 rank.tier.value,
                 rank.division if isinstance(rank, Rank) else None,
-                rank.points if isinstance(rank, Rank) else rank.rating,
+                (rank.points if rank.points is not None else 0)
+                if isinstance(rank, Rank)
+                else rank.rating,
+            ),
+        )
+        await db.execute(
+            "INSERT INTO game_rank_metadata VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(guild_id,user_id,game,queue) DO UPDATE SET "
+            "wins=excluded.wins, losses=excluded.losses, points_known=excluded.points_known",
+            (
+                link.guild_id,
+                link.user_id,
+                link.game,
+                queue.value,
+                rank.wins if isinstance(rank, Rank) else None,
+                rank.losses if isinstance(rank, Rank) else None,
+                int(not isinstance(rank, Rank) or rank.points is not None),
             ),
         )
 
@@ -254,8 +270,10 @@ class SQLiteGameStats:
         async with (
             self.database.connection() as db,
             db.execute(
-                "SELECT tier, division, points FROM game_ranks "
-                "WHERE guild_id=? AND user_id=? AND game=? AND queue=?",
+                "SELECT r.tier, r.division, r.points, m.wins, m.losses, m.points_known "
+                "FROM game_ranks r LEFT JOIN game_rank_metadata m "
+                "USING (guild_id,user_id,game,queue) "
+                "WHERE r.guild_id=? AND r.user_id=? AND r.game=? AND r.queue=?",
                 (link.guild_id, link.user_id, link.game, queue.value),
             ) as cursor,
         ):
@@ -264,7 +282,7 @@ class SQLiteGameStats:
                 return None
             if row[0] in RatedTier._value2member_map_:
                 return RatedRank(RatedTier(row[0]), row[2])
-            return Rank(Tier(row[0]), row[1], row[2])
+            return Rank(Tier(row[0]), row[1], row[2] if row[5] != 0 else None, row[3], row[4])
 
     async def mark_match(self, link: GameLink, match_id: str) -> bool:
         async with self.database.transaction() as db:

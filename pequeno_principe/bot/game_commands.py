@@ -27,7 +27,8 @@ def paginate_lines(lines):
 def riot_ranking_lines(ranking):
     return [
         f"{i}º · {discord.utils.escape_markdown(link.name)[:60]} · "
-        f"{rank.tier.value} {rank.division or ''} · {rank.points} PdL"
+        f"{rank.tier.value} {rank.division or ''}"
+        + (f" · {rank.points} PdL" if rank.points is not None else "")
         for i, (link, rank) in enumerate(ranking[:25], 1)
     ]
 

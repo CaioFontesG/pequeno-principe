@@ -35,7 +35,7 @@ def test_shared_match_mvp_and_points_change():
     a = GameLink(1, 1, "lol", "A", "BR", "a")
     b = GameLink(1, 2, "lol", "B", "BR", "b")
     match = Match("BR1_1", (participant("a", 4, 2, 6, 100), participant("b", 5, 2, 5, 200)), queue)
-    before, after = Rank(Tier.GOLD, "IV", 10), Rank(Tier.GOLD, "IV", 30)
+    before, after = Rank(Tier.GOLD, "IV", 10, 4, 3), Rank(Tier.GOLD, "IV", 30, 5, 3)
     snapshots = tuple(
         SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1}) for link in (a, b)
     )
@@ -76,10 +76,48 @@ def test_lol_points_require_consistent_result(win, points, ordered, expected):
     link = GameLink(1, 1, "lol", "A", "BR", "a")
     player = replace(participant("a", 1, 1, 1, 100), win=win)
     match = Match("m", (player,), queue)
-    before, after = Rank(Tier.GOLD, "IV", 10), Rank(Tier.GOLD, "IV", points)
+    before = Rank(Tier.GOLD, "IV", 10, 4, 3)
+    after = Rank(Tier.GOLD, "IV", points, 4 + win, 3 + (not win))
     snapshot = SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1}, ordered)
     result = SnapshotEventEngine("lol", [queue], LolMatchSummarizer()).diff((snapshot,))
     assert result.matches[0].results[0].points_change == expected
+
+
+@pytest.mark.parametrize("wins,losses", [(4, 3), (6, 3), (4, 4), (None, None)])
+def test_lol_points_require_exact_matching_counter_increment(wins, losses):
+    queue = Queue.RANKED_SOLO_5x5
+    link = GameLink(1, 1, "lol", "A", "BR", "a")
+    match = Match("m", (participant("a", 1, 1, 1, 100),), queue)
+    before = Rank(Tier.GOLD, "IV", 10, 4, 3)
+    after = Rank(Tier.GOLD, "IV", 10, wins, losses)
+    diff = SnapshotDiff(link, {queue: before}, {queue: after}, (match,), {queue: 1}, True)
+    assert (
+        SnapshotEventEngine("lol", [queue], LolMatchSummarizer())
+        .diff((diff,))
+        .matches[0]
+        .results[0]
+        .points_change
+        is None
+    )
+
+
+async def test_rank_metadata_roundtrip_and_old_snapshot(tmp_path):
+    db = Database(tmp_path / "ranks.db")
+    await db.open()
+    try:
+        await db.migrate()
+        repo = SQLiteGameStats(db)
+        link = GameLink(1, 1, "lol", "A", "BR", "a")
+        queue = Queue.RANKED_SOLO_5x5
+        await repo.save_link(link)
+        rank = Rank(Tier.GOLD, "IV", None, 7, 3)
+        await repo.save_rank(link, queue, rank)
+        assert await repo.get_rank(link, queue) == rank
+        async with db.transaction() as conn:
+            await conn.execute("DELETE FROM game_rank_metadata")
+        assert await repo.get_rank(link, queue) == Rank(Tier.GOLD, "IV", 0)
+    finally:
+        await db.close()
 
 
 def test_lol_promotion_and_missing_history_do_not_attribute_points():
@@ -140,7 +178,7 @@ async def test_poller_reads_history_before_rank_for_zero_points(tmp_path):
         source.calls.clear()
         await poller.cycle()
         assert source.calls == ["history", "rank"]
-        assert publisher.batches[-1].matches[0].results[0].points_change == 0
+        assert publisher.batches[-1].matches[0].results[0].points_change is None
         source.ids = ["new", *(f"other{i}" for i in range(19))]
         await poller.cycle()
         assert publisher.batches[-1].matches[0].results[0].points_change is None

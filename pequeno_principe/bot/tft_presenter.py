@@ -22,8 +22,14 @@ def match_card(match, result, traits):
         Queue.RANKED_TFT_TURBO: "Hiperrenovação",
     }
     description = labels.get(match.queue, "Partida")
-    if result.placement <= 4:
-        description += " · Top 4"
+    placement = (
+        (result.placement + 1) // 2
+        if match.queue == Queue.RANKED_TFT_DOUBLE_UP
+        else result.placement
+    )
+    top = placement <= (2 if match.queue == Queue.RANKED_TFT_DOUBLE_UP else 4)
+    if top:
+        description += " · Top 2" if match.queue == Queue.RANKED_TFT_DOUBLE_UP else " · Top 4"
     if match.duration:
         description += f" · {match.duration // 60}:{match.duration % 60:02d}"
     fields = []
@@ -38,9 +44,9 @@ def match_card(match, result, traits):
         with suppress(ValueError, OverflowError, OSError):
             timestamp = datetime.fromtimestamp(match.ended_at_ms / 1000, UTC)
     return Card(
-        f"{result.placement}º lugar · TFT",
+        f"{placement}º lugar · TFT",
         description,
-        color=card_theme.TOP_FOUR if result.placement <= 4 else card_theme.NEUTRAL,
+        color=card_theme.TOP_FOUR if top else card_theme.NEUTRAL,
         fields=tuple(fields),
         footer=card_theme.standard_footer("TFT"),
         author=CardAuthor(result.link.name[:256] or "Jogador"),

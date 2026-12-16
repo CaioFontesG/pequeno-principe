@@ -26,8 +26,18 @@ logger = logging.getLogger(__name__)
 def attributable_points(snapshot, match, participant, candidate):
     if sum(m.queue == match.queue for m in snapshot.new_matches) != 1:
         return False
+    before = snapshot.previous_ranks[match.queue]
+    after = snapshot.current_ranks[match.queue]
+    if any(value is None for value in (before.wins, before.losses, after.wins, after.losses)):
+        return False
+    wins = after.wins - before.wins
+    losses = after.losses - before.losses
+    if wins + losses != 1:
+        return False
     if isinstance(participant, LolParticipant):
         won = participant.win
+        if (wins, losses) != ((1, 0) if won else (0, 1)):
+            return False
     elif isinstance(participant, Participant) and participant.placement in range(1, 9):
         won = participant.placement <= 4
     else:
@@ -227,6 +237,8 @@ class SnapshotEventEngine:
                     and snapshot.new_match_counts.get(match.queue) == 1
                     and isinstance(before, Rank)
                     and isinstance(after, Rank)
+                    and before.points is not None
+                    and after.points is not None
                     and before.tier == after.tier
                     and before.division == after.division
                 ):

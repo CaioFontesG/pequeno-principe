@@ -42,8 +42,8 @@ def test_shared_match_is_grouped_and_points_are_conservative():
         ),
         queue,
     )
-    old = {queue: Rank(Tier.GOLD, "I", 10)}
-    new = {queue: Rank(Tier.GOLD, "I", 30)}
+    old = {queue: Rank(Tier.GOLD, "I", 10, 4, 3)}
+    new = {queue: Rank(Tier.GOLD, "I", 30, 5, 3)}
     batch = SnapshotEventEngine("tft", [queue], TftMatchSummarizer()).diff(
         tuple(
             SnapshotDiff(link, old, new, (match,), {queue: count})

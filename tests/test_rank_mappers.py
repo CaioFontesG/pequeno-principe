@@ -35,5 +35,15 @@ def test_rank_mapper_input_differences_and_tft_queues():
         ]
     ) == {
         Queue.RANKED_TFT_TURBO: RatedRank(RatedTier.BLUE, 2000),
-        Queue.RANKED_TFT_DOUBLE_UP: Rank(Tier.GOLD, "II", 0),
+        Queue.RANKED_TFT_DOUBLE_UP: Rank(Tier.GOLD, "II", None),
     }
+
+
+@pytest.mark.parametrize(
+    "mapper,queue", [(map_lol_ranks, "RANKED_SOLO_5x5"), (map_tft_ranks, "RANKED_TFT")]
+)
+def test_missing_points_and_counters(mapper, queue):
+    rank = mapper([{"queueType": queue, "tier": "GOLD", "rank": "II", "wins": 12, "losses": 8}])[
+        Queue(queue)
+    ]
+    assert (rank.points, rank.wins, rank.losses) == (None, 12, 8)

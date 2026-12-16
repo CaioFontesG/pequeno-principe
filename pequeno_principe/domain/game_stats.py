@@ -52,10 +52,12 @@ class RatedRank:
 class Rank:
     tier: Tier
     division: str | None
-    points: int
+    points: int | None
+    wins: int | None = None
+    losses: int | None = None
 
     def __post_init__(self):
-        if self.points < 0:
+        if self.points is not None and self.points < 0:
             raise ValueError("Pontos não podem ser negativos")
         if self.tier in (Tier.MASTER, Tier.GRANDMASTER, Tier.CHALLENGER):
             if self.division is not None:
@@ -68,7 +70,7 @@ class Rank:
         return (
             list(Tier).index(self.tier),
             {None: 0, "IV": 0, "III": 1, "II": 2, "I": 3}[self.division],
-            self.points,
+            self.points if self.points is not None else 0,
         )
 
     def compare(self, other: Rank) -> int:
