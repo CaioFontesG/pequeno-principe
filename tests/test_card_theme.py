@@ -10,6 +10,13 @@ from pequeno_principe.ports.messages import SendResult, SendStatus
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
 
+def test_truncate_preserves_nested_parentheses_in_links():
+    link = "[a](https://example.com/wiki/Foo_(bar))"
+    for limit in range(1, len(link)):
+        assert truncate(link + " extra", limit) == ""
+    assert truncate(link + " extra", len(link)) == link
+
+
 def test_footer_and_helpers():
     assert standard_footer("LoL") == "Pequeno Príncipe • LoL"
     footer = standard_footer("LoL", "abc123456")

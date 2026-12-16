@@ -71,13 +71,31 @@ def truncate(text: str, limit: int) -> str:
     # Links, timestamps, code and paired emphasis are indivisible. Unclosed
     # markup is also withheld instead of emitting a broken construct.
     token = re.compile(
-        r"\\.|\[[^\]\n]*\]\([^\s)]*\)|<[^>]*>|```[\s\S]*?```|"
+        r"\\.|<[^>]*>|```[\s\S]*?```|"
         r"`[^`\n]*`|\*\*\*[^*\n]+\*\*\*|___[^_\n]+___|"
         r"\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^\n]*?~~|"
         r"\*[^*\n]+\*|_[^_\n]+_"
     )
     pos = 0
     while pos < min(len(text), limit):
+        if text[pos] == "[":
+            opening = re.match(r"\[[^\]\n]*\]\(", text[pos:])
+            if not opening:
+                break
+            end = pos + opening.end()
+            depth = 1
+            while end < len(text) and depth:
+                if text[end].isspace():
+                    break
+                if text[end] == "\\" and end + 1 < len(text):
+                    end += 2
+                    continue
+                depth += (text[end] == "(") - (text[end] == ")")
+                end += 1
+            if depth or end > limit:
+                break
+            pos = end
+            continue
         match = token.match(text, pos)
         if match:
             if match.end() > limit:
