@@ -52,9 +52,10 @@ def promotion_card(policy, promotion, game, amount, emblems: RankEmblems | None)
     if emblems is not None:
         with suppress(Exception):
             image = emblems.resolve(game, promotion.after.tier.value)
+    base = game_card(policy, promotion, promotion.link.user_id, title, description)
     return replace(
-        game_card(policy, promotion, promotion.link.user_id, title, description),
-        color=card_theme.RANK_COLORS.get(promotion.after.tier.value),
+        base,
+        color=card_theme.RANK_COLORS.get(promotion.after.tier.value, base.color),
         image_url=image,
         fields=tuple(fields),
         author=CardAuthor(promotion.link.name[:256] or "Jogador"),

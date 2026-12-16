@@ -5,6 +5,7 @@ import pytest
 
 from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.lol_presenter import LolPresenter
+from pequeno_principe.bot.promotion_cards import promotion_card
 from pequeno_principe.bot.tft_presenter import TftPresenter
 from pequeno_principe.domain.cards import validate_cards
 from pequeno_principe.domain.game_events import EventBatch, Promotion, promotion_delivery_key
@@ -63,6 +64,24 @@ async def test_emblem_failure_and_rated_rank_fallback():
     )
     posts = [post async for post in presenter.publications(EventBatch((event,), ()))]
     card = posts[0].cards[0]
-    assert card.image_url is None and card.color is None
+    assert card.image_url is None and card.color == card_theme.RANK_COLORS["BLUE"]
     assert [value for _, value, _ in card.fields] == ["Verde", "Azul"]
     assert ConfiguredRankEmblems().resolve("tft", "BLUE") is None
+
+
+def test_promotion_keeps_rarity_color_for_unknown_rank_color(monkeypatch):
+    from pequeno_principe.domain.tft_rarity import TftTierPolicy
+
+    link = GameLink(1, 2, "tft", "Nome", "BR", "p")
+    event = Promotion(
+        link,
+        Queue.RANKED_TFT_TURBO,
+        RatedRank(RatedTier.GREEN, 1000),
+        RatedRank(RatedTier.BLUE, 2000),
+        False,
+    )
+    monkeypatch.delitem(card_theme.RANK_COLORS, "BLUE")
+    from pequeno_principe.bot.game_cards import game_card
+
+    base = game_card(TftTierPolicy(), event, 2, "Promoção a Azul", "Hiperrenovação")
+    assert promotion_card(TftTierPolicy(), event, "tft", 0, None).color == base.color

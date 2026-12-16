@@ -294,7 +294,9 @@ Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 cards
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 
-- LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas, e o histórico LoL consulta somente as filas 420 e 440.
+- LoL e TFT usam chaves e limitadores independentes; cada provider resolve seu próprio PUUID. As configurações de desafios ficam em cache limitado por plataforma por 24 horas. O histórico LoL consulta até 20 partidas sem filtro de fila; o resumo automático cobre somente Solo/Duo e Flex.
+
+No TFT Duplas, o card converte a colocação individual de 1 a 8 para a posição da equipe; esse formato ainda não foi confirmado com uma resposta real da API.
 - Os prazos e participantes das apostas automáticas ficam no SQLite, inclusive após reinício. Sem chaves de jogos, os novos loops de apostas, resumo e Clash não são iniciados.
 
 ### Fontes de dados de jogos
