@@ -8,6 +8,7 @@ import discord
 from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.bot.promotion_cards import promotion_card
 from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
@@ -60,10 +61,11 @@ class LolPresenter:
     channel_key = "lol"
     matches_title = "⚔️ Partidas de LoL"
 
-    def __init__(self, names, policy: TierPolicy | None = None, *, assets=None):
+    def __init__(self, names, policy: TierPolicy | None = None, *, assets=None, rank_emblems=None):
         self.names = names
         self.policy = policy if policy is not None else LolTierPolicy()
         self.assets = assets
+        self.rank_emblems = rank_emblems
 
     def card(self, event, user_id, title, description):
         return game_card(self.policy, event, user_id, title, description)
@@ -71,9 +73,6 @@ class LolPresenter:
     async def publications(self, batch, coins=None):
         coins = coins or {}
         for promotion in batch.promotions:
-            rank = promotion.after
-            title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
-            division = getattr(rank, "division", None) or ""
             prefix = promotion_delivery_key(promotion) + ":"
             amount = next(
                 (
@@ -83,22 +82,14 @@ class LolPresenter:
                 ),
                 0,
             )
-            reward = f" · +{amount} 🪙" if amount else ""
+            card = promotion_card(self.policy, promotion, "lol", amount, self.rank_emblems)
             yield Publication(
                 "achievements",
                 (promotion_delivery_key(promotion),),
-                title,
-                f"**{safe(promotion.link.name)}** chegou a "
-                f"**{rank.tier.value} {division}**!{reward}",
-                cards=(
-                    self.card(
-                        promotion,
-                        promotion.link.user_id,
-                        title,
-                        f"**{safe(promotion.link.name)}** chegou a "
-                        f"**{rank.tier.value} {division}**!{reward}",
-                    ),
-                ),
+                card.title,
+                card.description,
+                cards=(card,),
+                author_users=(promotion.link.user_id,),
             )
         event_images = await champion_images_by_id(
             (event.champion_id for event in batch.lol_events), self.assets

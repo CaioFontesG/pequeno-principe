@@ -7,6 +7,7 @@ import discord
 from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.game_cards import game_card
 from pequeno_principe.bot.game_publisher import Publication
+from pequeno_principe.bot.promotion_cards import promotion_card
 from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
@@ -51,10 +52,11 @@ class TftPresenter:
     channel_key = "tft"
     matches_title = "♟️ Ranqueadas de TFT"
 
-    def __init__(self, names, policy=None, *, assets=None):
+    def __init__(self, names, policy=None, *, assets=None, rank_emblems=None):
         self.names = names
         self.policy = policy or TftTierPolicy()
         self.assets = assets
+        self.rank_emblems = rank_emblems
 
     def card(self, event, title, description):
         return game_card(self.policy, event, event.link.user_id, title, description)
@@ -71,10 +73,6 @@ class TftPresenter:
         )
         images = await images_by_id(identifiers, self.assets, "tft_unit")
         for promotion in batch.promotions:
-            rank = promotion.after
-            division = getattr(rank, "division", None) or ""
-            name = discord.utils.escape_markdown(promotion.link.name)[:100]
-            title = "🌟 Promoção de destaque!" if promotion.highlighted else "🏆 Promoção!"
             prefix = promotion_delivery_key(promotion) + ":"
             amount = next(
                 (
@@ -84,14 +82,14 @@ class TftPresenter:
                 ),
                 0,
             )
-            reward = f" · +{amount} 🪙" if amount else ""
-            description = f"**{name}** chegou a **{rank.tier.value} {division}**!{reward}"
+            card = promotion_card(self.policy, promotion, "tft", amount, self.rank_emblems)
             yield Publication(
                 "achievements",
                 (promotion_delivery_key(promotion),),
-                title,
-                description,
-                cards=(self.card(promotion, title, description),),
+                card.title,
+                card.description,
+                cards=(card,),
+                author_users=(promotion.link.user_id,),
             )
         for match in batch.matches:
             winners = [result for result in match.results if result.placement == 1]

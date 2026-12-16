@@ -202,7 +202,7 @@ async def test_promotions_and_brasilia_daily_cap(environment, game):
     source.ids = [f"m{i}" for i in range(10)]
     await poller.cycle()
     assert sum(await amounts(env)) == 300
-    assert "+150 🪙" in content(env.channel)
+    assert "+150 moedas" in content(env.channel)
     if game == "tft":
         assert "+10 moedas" in content(env.channel)
         assert content(env.channel).count("+10 moedas") == 1

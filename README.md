@@ -198,6 +198,14 @@ Sem permissão para ler o histórico ou quando a mensagem sai das últimas 50, u
 
 Os anúncios de comunidade usam cards com rodapé por área e horário nativo quando disponível.
 As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
+Promoções de LoL e TFT mostram os elos anterior e novo e apenas moedas já
+creditadas. O evento não fornece horário da promoção nem delta de PdL atribuível
+a uma partida, portanto esses dados são omitidos. Os emblemas são opcionais: sem
+fonte configurada, o card sai sem imagem. Quando houver hospedagem validada,
+configure no composition root `container.py` o `ConfiguredRankEmblems` com um
+mapa `{("lol", "GOLD"): "https://...", ("tft", "DIAMOND"): "https://..."}`,
+usando URLs reais por jogo e chave de elo; chaves ausentes não geram imagem.
+
 Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
 com cache de 24 horas, cache negativo de 60 segundos e timeout de cerca de 2 segundos.
 O mapeamento entre `character_id`/`apiName` e o catálogo ainda não foi confirmado com

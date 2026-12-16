@@ -46,6 +46,7 @@ from pequeno_principe.infra.openxbl_deals import OpenXblDeals
 from pequeno_principe.infra.play_together import SQLiteInviteCooldowns
 from pequeno_principe.infra.providers import SystemClock, SystemRandomProvider
 from pequeno_principe.infra.quotes import SQLiteQuotes
+from pequeno_principe.infra.rank_emblems import ConfiguredRankEmblems
 from pequeno_principe.infra.reminders import SQLiteReminders
 from pequeno_principe.infra.request_budget import Priority, RequestBudget
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
@@ -147,6 +148,7 @@ class Container:
         self.game_stats_repository = SQLiteGameStats(self.database)
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
+        self.rank_emblems = ConfiguredRankEmblems()
         self.game_assets = DataDragonAssets()
         self.tft_assets = TftDataDragonAssets()
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
@@ -415,7 +417,11 @@ class Container:
                         DiscordGamePublisher(
                             bot,
                             self.game_stats_repository,
-                            TftPresenter(self.game_names, assets=self.tft_assets),
+                            TftPresenter(
+                                self.game_names,
+                                assets=self.tft_assets,
+                                rank_emblems=self.rank_emblems,
+                            ),
                             self.delivery_ledger,
                         ),
                         self.rewards,
@@ -440,7 +446,11 @@ class Container:
                         DiscordGamePublisher(
                             bot,
                             self.game_stats_repository,
-                            LolPresenter(self.game_names, assets=self.game_assets),
+                            LolPresenter(
+                                self.game_names,
+                                assets=self.game_assets,
+                                rank_emblems=self.rank_emblems,
+                            ),
                             self.delivery_ledger,
                         ),
                         self.rewards,
