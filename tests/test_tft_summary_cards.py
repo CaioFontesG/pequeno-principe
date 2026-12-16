@@ -106,7 +106,7 @@ def test_points_require_attributable_rank_change(placement, before, after, read,
     assert result.points_change == expected
 
 
-@pytest.mark.parametrize("wins,losses", [(4, 3), (6, 3), (None, None)])
+@pytest.mark.parametrize("wins,losses", [(4, 3), (6, 3), (6, 2), (3, 5), (None, None)])
 def test_tft_points_require_one_counter_increment(wins, losses):
     queue = Queue.RANKED_TFT
     link = GameLink(1, 1, "tft", "Nome", "BR", "p")

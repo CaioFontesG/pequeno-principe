@@ -32,7 +32,7 @@ def attributable_points(snapshot, match, participant, candidate):
         return False
     wins = after.wins - before.wins
     losses = after.losses - before.losses
-    if wins + losses != 1:
+    if wins < 0 or losses < 0 or wins + losses != 1:
         return False
     if isinstance(participant, LolParticipant):
         won = participant.win
