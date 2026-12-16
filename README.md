@@ -196,7 +196,11 @@ poetry run ruff format --check .
 
 Sem permissão para ler o histórico ou quando a mensagem sai das últimas 50, uma retomada após queda pode reenviar depois da janela de deduplicação do nonce.
 
-Os anúncios de comunidade usam cards com rodapé por área e horário nativo quando disponível.
+Os cards compartilham um tema visual; nos cards de jogos, o rodapé segue o padrão
+`Pequeno Príncipe • <Jogo>` e o horário usa o timestamp nativo quando disponível.
+O identificador de recuperação do lote, quando necessário, fica ao fim do rodapé
+do último embed. Os anúncios de comunidade também usam rodapé por área e horário
+nativo quando disponível.
 As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
 Promoções de LoL e TFT mostram os elos anterior e novo e apenas moedas já
 creditadas. O evento não fornece horário da promoção nem delta de PdL atribuível
@@ -208,8 +212,8 @@ impede a publicação.
 Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
 com cache limitado de 24 horas, cache negativo de 60 segundos e orçamento compartilhado
 de cerca de 2 segundos por lote. O processamento do catálogo fica fora do event loop.
-O mapeamento entre `character_id`/`apiName` e o catálogo ainda não foi confirmado com
-respostas reais; unidades ausentes ou imagens inválidas são exibidas sem ícone.
+O mapeamento entre `character_id` e `apiName` foi confirmado com dados reais;
+unidades ausentes ou imagens inválidas são exibidas sem ícone.
 
 O resumo de TFT traz um card por jogador nas filas Ranqueada, Duplas e Hiperrenovação,
 com colocação, cor de top 4, nível, traços, duração e PdL quando disponíveis. O primeiro
@@ -225,9 +229,10 @@ consulta. Uma atualização indisponível preserva o catálogo anterior; sem ima
 continua sem miniatura. O processamento do catálogo ocorre fora do event loop.
 O resumo automático cobre somente Solo/Duo e Flex e mostra um card por jogador,
 com cor e campeão próprios; o MVP do grupo aparece no card do próprio jogador.
-No LoL, o PdL aparece somente para uma partida nova na fila, com elo e divisão
-inalterados e sinal coerente com o resultado; zero exige leitura do ranque após o
-histórico. Penalidades de dodge que reduzem o delta sem inverter seu sinal não
+O PdL só aparece quando atribuível à partida: há uma partida nova na fila, elo e
+divisão inalterados, contadores de vitórias e derrotas que avançaram uma vez e sinal
+coerente com o resultado. No LoL, os contadores também precisam corresponder ao
+resultado; zero exige leitura do ranque após o histórico. Penalidades de dodge que reduzem o delta sem inverter seu sinal não
 são detectáveis sem outra fonte de dados. Os cards do
 resumo usam o rodapé `Pequeno Príncipe • LoL` e timestamp nativo quando há horário;
 o identificador do lote, quando necessário, fica no fim do rodapé do último embed.
@@ -283,7 +288,7 @@ O Clash é consultado diariamente com a chave LoL para torneios nos próximos se
 
 - O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings, e cobre desde as 21h do domingo anterior até o horário do envio (exclusivo); na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
 
-As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; remakes de LoL com até cinco minutos também são cancelados e reembolsados. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
+As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; partidas de LoL com até cinco minutos também são canceladas e reembolsadas nesse fluxo. Esse limite de duração não confirma um indicador de remake, que ainda depende de payload real. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
 
 As publicações mostram o prazo e não geram menções. O acompanhamento consulta vínculos sequencialmente,
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
