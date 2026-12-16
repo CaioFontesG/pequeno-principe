@@ -194,6 +194,8 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Sem permissão para ler o histórico ou quando a mensagem sai das últimas 50, uma retomada após queda pode reenviar depois da janela de deduplicação do nonce.
+
 Os anúncios de comunidade usam cards com rodapé por área e horário nativo quando disponível.
 As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
 

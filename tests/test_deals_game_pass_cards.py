@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from pequeno_principe.bot.achievement_publisher import GamePassPresenter
 from pequeno_principe.bot.deals_publisher import DealsPresenter
 from pequeno_principe.bot.responses import render_card_group
@@ -19,7 +21,7 @@ def test_deals_grid_and_format():
             90 - i,
             "https://x/(a)",
             1700000000,
-            f"https://x/{i}.jpg",
+            f"https://shared.akamai.steamstatic.com/{i}.jpg",
         )
         for i in range(4)
     ]
@@ -32,6 +34,10 @@ def test_deals_grid_and_format():
     assert "%28a%29" in card.description
     assert all(e.url == card.url and not e.title and not e.footer.text for e in embeds[1:])
     validate_cards([card, card])
+    deals[0] = replace(deals[0], cover_url="https://x/invalid.jpg")
+    filtered = DealsPresenter().card(("steam", deals))
+    assert filtered.embed_count == len(render_card_group(filtered)) == 3
+    assert "https://x/invalid.jpg" not in (filtered.hero_url, *filtered.extra_image_urls)
 
 
 def test_steam_cover_only_for_apps():

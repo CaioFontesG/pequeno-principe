@@ -1,5 +1,6 @@
 import logging
 from datetime import UTC, datetime
+from itertools import groupby
 
 import discord
 
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def _safe(value, limit=300):
-    return discord.utils.escape_markdown(str(value or ""))[:limit]
+    return escape_text(value, limit)
 
 
 class GamePassPresenter:
@@ -33,7 +34,8 @@ class GamePassPresenter:
         if game.platforms:
             fields.append(("Plataformas", escape_text(", ".join(game.platforms), 1024), True))
         if game.store_url:
-            fields.append(("Loja", f"[Abrir na loja]({game.store_url})", True))
+            url = game.store_url.replace(")", "%29").replace("(", "%28")
+            fields.append(("Loja", f"[Abrir na loja]({url})", True))
         return Card(
             truncate("Chegou no Game Pass · " + escape_text(game.name, 230), 256),
             escape_text(game.description, 300),
@@ -108,7 +110,7 @@ class DiscordAchievementPublisher:
             return Delivery.PENDING
         guild = self.bot.get_guild(event.player.guild_id)
         amount = (coins or {}).get((event.player.platform, event.player.user_id, event.key), 0)
-        player = self.player(guild, event.player.user_id) if guild else event.player.name
+        player = self.player(guild, event.player.user_id) if guild else _safe(event.player.name)
         value = f"{event.value:,}".replace(",", ".")
         metric = "gamerscore" if self.presenter.label == "Xbox" else self.presenter.label
         card = Card(
@@ -148,11 +150,16 @@ class DiscordAchievementPublisher:
                 logger.warning("%s", type(exc).__name__)
         return result
 
-    async def publish_game_pass(self, guild_id, games):
-        async def delivered(batch):
-            pass
+    async def publish_game_pass(self, guild_id, games, delivered=None):
+        if delivered is None:
 
-        return (
-            await self.batches.publish(guild_id, "xbox", games, GamePassPresenter(), delivered)
-            is Delivery.DONE
-        )
+            async def delivered(batch):
+                pass
+
+        for _, group in groupby(games, key=lambda game: game.queued_at):
+            result = await self.batches.publish(
+                guild_id, "xbox", list(group), GamePassPresenter(), delivered
+            )
+            if result is not Delivery.DONE:
+                return False
+        return True

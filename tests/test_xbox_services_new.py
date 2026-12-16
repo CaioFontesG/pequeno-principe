@@ -88,8 +88,9 @@ class DigestPublisher:
     async def game_pass_guilds(self):
         return [1]
 
-    async def publish_game_pass(self, guild, games):
+    async def publish_game_pass(self, guild, games, delivered):
         await self.callback(games)
+        await delivered(games)
         return True
 
 

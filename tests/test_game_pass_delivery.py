@@ -135,8 +135,9 @@ class Publisher:
     async def game_pass_guilds(self):
         return self.guilds[:]
 
-    async def publish_game_pass(self, guild_id, games):
+    async def publish_game_pass(self, guild_id, games, delivered):
         if guild_id in self.fail:
             return False
         self.sent.append((guild_id, [game.product_id for game in games]))
+        await delivered(games)
         return True

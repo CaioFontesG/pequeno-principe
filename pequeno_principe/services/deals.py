@@ -53,15 +53,14 @@ class DealsService:
                         ids = [deal.product_id for deal in top]
                         if renewed(ids, await self.repository.digest(guild, platform)):
                             selected[platform] = top
-                    if selected:
-                        limit = 5 if len(selected) > 1 else 10
-                        if await publisher.publish_deals(
-                            guild, {p: d[:limit] for p, d in selected.items()}
-                        ):
-                            for platform, top in selected.items():
+                    for platform, top in selected.items():
+                        try:
+                            if await publisher.publish_deals(guild, {platform: top}):
                                 await self.repository.save_digest(
                                     guild, platform, [d.product_id for d in top], now
                                 )
+                        except Exception as exc:
+                            self._warn(str(guild), "publish", exc)
                 except Exception as exc:
                     self._warn(str(guild), "publish", exc)
 

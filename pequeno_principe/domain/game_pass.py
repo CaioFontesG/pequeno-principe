@@ -10,3 +10,4 @@ class GamePassGame:
     platforms: tuple[str, ...] | None = None
     store_url: str | None = None
     image_url: str | None = None
+    queued_at: str | None = None

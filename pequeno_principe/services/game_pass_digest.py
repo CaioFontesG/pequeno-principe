@@ -23,8 +23,11 @@ class GamePassDigest:
             if guild_id not in guilds:
                 continue
             try:
-                if await publisher.publish_game_pass(guild_id, games):
-                    await self.repository.delivered_game_pass(self.platform, guild_id, games)
+
+                async def delivered(batch, guild_id=guild_id):
+                    await self.repository.delivered_game_pass(self.platform, guild_id, batch)
+
+                await publisher.publish_game_pass(guild_id, games, delivered)
             except Exception as exc:
                 logger.warning("Game Pass: %s", type(exc).__name__)
 

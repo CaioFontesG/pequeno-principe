@@ -82,13 +82,13 @@ async def test_digest_renewal_and_failure(setup):
     service = DealsService([xbox, steam], SQLiteDeals(db), following, clock)
     publisher = Publisher()
     await service.run(publisher)
-    assert [len(x) for x in publisher.posts[0][1].values()] == [5, 5]
+    assert [len(next(iter(post[1].values()))) for post in publisher.posts] == [10, 10]
     clock.value += timedelta(days=8)
     await service.run(publisher)
-    assert len(publisher.posts) == 1
+    assert len(publisher.posts) == 2
     xbox.items = [deal("xbox", i) for i in range(4, 14)]
     await service.run(publisher)
-    assert len(publisher.posts) == 1
+    assert len(publisher.posts) == 2
     xbox.items = [deal("xbox", i) for i in range(5, 15)]
     steam.fail = True
     publisher.success = False
@@ -97,10 +97,10 @@ async def test_digest_renewal_and_failure(setup):
     publisher.success = True
     clock.value += timedelta(days=1)
     await service.run(publisher)
-    assert len(publisher.posts) == 3
+    assert len(publisher.posts) == 4
     steam.fail = False
     await service.run(publisher)
-    assert len(publisher.posts) == 3
+    assert len(publisher.posts) == 4
     assert await service.next_due() > clock.now()
 
 

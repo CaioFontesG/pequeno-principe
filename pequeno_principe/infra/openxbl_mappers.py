@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -79,6 +80,8 @@ def catalog_image(images):
             if image.get("ImagePurpose") != purpose or not isinstance(url, str):
                 continue
             url = "https:" + url if url.startswith("//") else url
+            if not https_url(url):
+                continue
             try:
                 parsed = urlsplit(url)
             except ValueError:
@@ -124,7 +127,9 @@ def game_pass_game(item):
         description if isinstance(description, str) and description.strip() else None,
         genre if isinstance(genre, str) and genre.strip() else None,
         tuple(x for x in ("Xbox", "PC") if x in platforms) or None,
-        f"https://www.xbox.com/pt-BR/games/store/-/{product_id}",
+        f"https://www.xbox.com/pt-BR/games/store/-/{product_id}"
+        if re.fullmatch(r"[A-Za-z0-9]{1,32}", product_id)
+        else None,
         catalog_image(localized.get("Images")),
     )
 

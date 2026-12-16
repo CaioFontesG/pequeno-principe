@@ -1,5 +1,7 @@
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 import discord
 
@@ -9,6 +11,7 @@ from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
 from pequeno_principe.domain.cards import Card
 from pequeno_principe.domain.deals import STORE_URLS
+from pequeno_principe.domain.images import https_url
 from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
@@ -29,7 +32,15 @@ def _line(deal):
 class DealsPresenter:
     def identity(self, item):
         platform, deals = item
-        return f"deals|{platform}|" + "|".join(sorted(deal.product_id for deal in deals))
+        return json.dumps(
+            [
+                "deals",
+                platform,
+                sorted(d.product_id for d in deals),
+                [(d.product_id, d.price, d.list_price, d.ends_at) for d in deals],
+            ],
+            ensure_ascii=False,
+        )
 
     def header(self, batch, index):
         return None
@@ -58,7 +69,19 @@ class DealsPresenter:
         if remaining:
             lines.append(f"… e mais {remaining}")
         description += "\n" + "\n".join(lines)
-        covers = [deal.cover_url for deal in deals if deal.cover_url][:4]
+        host = (
+            "shared.akamai.steamstatic.com"
+            if platform == "steam"
+            else "store-images.s-microsoft.com"
+        )
+        covers = [
+            d.cover_url
+            for d in deals
+            if https_url(d.cover_url)
+            and urlsplit(d.cover_url).hostname == host
+            and not urlsplit(d.cover_url).username
+            and not urlsplit(d.cover_url).password
+        ][:4]
         return Card(
             f"🏷️ Promoções da semana · {platform.title() if platform == 'steam' else 'Xbox'}",
             description,
@@ -136,11 +159,13 @@ class DiscordDealsPublisher:
         async def delivered(batch):
             pass
 
-        return (
-            bool(items)
-            and await self.batches.publish(guild_id, self.key, items, DealsPresenter(), delivered)
-            is Delivery.DONE
-        )
+        success = bool(items)
+        for item in items:
+            result = await self.batches.publish(
+                guild_id, self.key, [item], DealsPresenter(), delivered
+            )
+            success = success and result is Delivery.DONE
+        return success
 
     async def alert_user(self, user_id, items):
         valid = set()

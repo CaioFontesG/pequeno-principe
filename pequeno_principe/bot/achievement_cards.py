@@ -14,6 +14,7 @@ def safe(value, limit):
 def escape_text(value, limit):
     text = discord.utils.escape_mentions(discord.utils.escape_markdown(str(value or "")))
     text = text.replace("<@", "<\u200b@").replace("<#", "<\u200b#")
+    text = re.sub(r"(?m)^([ \t]*)(?=(?:\d+[.)]|#|-#|>|-|\*)\s)", lambda m: m[1] + "\u200b", text)
     return truncate(text, limit)
 
 

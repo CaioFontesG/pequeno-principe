@@ -290,7 +290,10 @@ class SQLiteAchievements:
                         platform,
                         game.product_id,
                         guild,
-                        json.dumps(asdict(game), ensure_ascii=False),
+                        json.dumps(
+                            {k: v for k, v in asdict(game).items() if k != "queued_at"},
+                            ensure_ascii=False,
+                        ),
                         _time(now),
                     )
                     for game in games
@@ -335,22 +338,23 @@ class SQLiteAchievements:
                     (platform,),
                 )
             async with db.execute(
-                "SELECT guild_id,product_id,name FROM game_pass_delivery WHERE platform=? "
-                "AND guild_id<>0 ORDER BY created_at,rowid",
+                "SELECT guild_id,product_id,name,created_at FROM game_pass_delivery "
+                "WHERE platform=? AND guild_id<>0 ORDER BY created_at,rowid",
                 (platform,),
             ) as cursor:
                 rows = await cursor.fetchall()
         result = {}
-        for guild, product_id, name in rows:
+        for guild, product_id, name, created_at in rows:
             try:
                 data = json.loads(name)
                 if not isinstance(data, dict) or data.get("product_id") != product_id:
                     raise ValueError
                 if data.get("platforms") is not None:
                     data["platforms"] = tuple(data["platforms"])
+                data["queued_at"] = created_at
                 game = GamePassGame(**data)
             except ValueError, TypeError:
-                game = GamePassGame(product_id, name)
+                game = GamePassGame(product_id, name, queued_at=created_at)
             result.setdefault(guild, []).append(game)
         return result
 
