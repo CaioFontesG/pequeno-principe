@@ -212,8 +212,8 @@ impede a publicação.
 Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
 com cache limitado de 24 horas, cache negativo de 60 segundos e orçamento compartilhado
 de cerca de 2 segundos por lote. O processamento do catálogo fica fora do event loop.
-O mapeamento entre `character_id` e `apiName` foi confirmado com dados reais;
-unidades ausentes ou imagens inválidas são exibidas sem ícone.
+O mapeamento entre `character_id` e `apiName` foi confirmado pela sessão-mãe com dados reais; os testes usam dados sintéticos.
+Unidades ausentes ou imagens inválidas são exibidas sem ícone.
 
 O resumo de TFT traz um card por jogador nas filas Ranqueada, Duplas e Hiperrenovação,
 com colocação, cor de top 4, nível, traços, duração e PdL quando disponíveis. O primeiro
@@ -230,9 +230,9 @@ continua sem miniatura. O processamento do catálogo ocorre fora do event loop.
 O resumo automático cobre somente Solo/Duo e Flex e mostra um card por jogador,
 com cor e campeão próprios; o MVP do grupo aparece no card do próprio jogador.
 O PdL só aparece quando atribuível à partida: há uma partida nova na fila, elo e
-divisão inalterados, contadores de vitórias e derrotas que avançaram uma vez e sinal
-coerente com o resultado. No LoL, os contadores também precisam corresponder ao
-resultado; zero exige leitura do ranque após o histórico. Penalidades de dodge que reduzem o delta sem inverter seu sinal não
+divisão inalterados, exatamente um dos contadores de vitórias ou derrotas avança em 1 e o sinal é
+coerente com o resultado. No LoL, o contador também precisa corresponder ao
+resultado; em LoL e TFT, zero exige leitura do ranque após o histórico. Penalidades de dodge que reduzem o delta sem inverter seu sinal não
 são detectáveis sem outra fonte de dados. Os cards do
 resumo usam o rodapé `Pequeno Príncipe • LoL` e timestamp nativo quando há horário;
 o identificador do lote, quando necessário, fica no fim do rodapé do último embed.
@@ -288,13 +288,13 @@ O Clash é consultado diariamente com a chave LoL para torneios nos próximos se
 
 - O resumo semanal é enviado no domingo às 21h de São Paulo, sem pings, e cobre desde as 21h do domingo anterior até o horário do envio (exclusivo); na volta do bot, há recuperação por até 24 horas. Resultados observados há mais de 60 dias são removidos. Como os eventos atuais de partidas não fornecem o horário da partida, sua semana usa o instante em que o bot a observou.
 
-As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; partidas de LoL com até cinco minutos também são canceladas e reembolsadas nesse fluxo. Esse limite de duração não confirma um indicador de remake, que ainda depende de payload real. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
+As apostas automáticas aparecem no canal de detalhes configurado quando uma partida elegível de LoL (filas 420 e 440) ou TFT (1100, 1130 e 1160) de uma conta vinculada é detectada nos primeiros cinco minutos. Elas perguntam se o jogador vence no LoL ou fica no top 4 no TFT. A janela fecha cinco minutos após o início da partida; os participantes vinculados da partida não podem apostar. Se não houver resultado em seis horas, os valores são devolvidos; em partidas de LoL com até cinco minutos, a aposta é cancelada e os valores são devolvidos. Esse limite de duração não confirma um indicador de remake, que ainda depende de payload real. Se ninguém apostar no lado vencedor, as apostas são devolvidas.
 
 As publicações mostram o prazo e não geram menções. O acompanhamento consulta vínculos sequencialmente,
 reaproveita a consulta de um mesmo jogador entre servidores e dorme até o próximo ciclo
 ou prazo de fechamento; resultados pendentes são consultados no máximo a cada cinco minutos.
 
-Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 cards, com ícone, descrição e percentual quando disponíveis; raras e lendárias recebem destaque individual, e lendárias mostram a capa do jogo. Eventos antigos podem não ter descrição. Falhas retomam os lotes pendentes sem duplicar os entregues. Se o canal nunca foi configurado, os eventos são descartados; se estiver configurado mas indisponível, permanecem pendentes. O envio usa nonce e ledger para evitar duplicatas, com um marcador visível como `#abc123` no rodapé do último embed; a proteção depende de o lote manter os mesmos itens entre tentativas. Convites
+Conquistas Xbox e Steam são agrupadas por sessão em mensagens de até 10 cards, com ícone, descrição e percentual quando disponíveis; raras e lendárias recebem destaque individual, e lendárias mostram a capa do jogo. O rodapé usa o nome da plataforma. Eventos antigos podem não ter descrição. Falhas retomam os lotes pendentes sem duplicar os entregues. Se o canal nunca foi configurado, os eventos são descartados; se estiver configurado mas indisponível, permanecem pendentes. O envio usa nonce e ledger para evitar duplicatas, com um marcador visível como `#abc123` no rodapé do último embed; a proteção depende de o lote manter os mesmos itens entre tentativas. Convites
 respeitam um intervalo entre publicações. A consulta usa caches limitados, orçamento de requisições
 compartilhado e intervalos de dez minutos com variação para reduzir o uso da API e da VPS.
 

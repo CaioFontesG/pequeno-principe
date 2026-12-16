@@ -8,7 +8,8 @@ GAME_AUTOMATION_HELP = (
     "Apostas automáticas aparecem no canal de detalhes quando uma partida elegível de LoL "
     "ou TFT é detectada nos primeiros 5 minutos. A janela termina 5 minutos após o início; "
     "participantes vinculados da partida não podem apostar. Sem resultado em 6 horas, "
-    "os valores são devolvidos; partidas de LoL de até 5 minutos também são canceladas. "
+    "os valores são devolvidos; em partidas de LoL de até 5 minutos, a aposta é cancelada "
+    "e os valores são devolvidos. "
     "O resumo semanal sai no canal de conquistas aos domingos, às 21h (São Paulo), "
     "quando há resultados. O Clash é consultado diariamente e avisado no mesmo canal."
 )
@@ -94,7 +95,8 @@ INTRO = {
         "No LoL, a zoeira só acontece se você optar por ela ao vincular. "
         "O resumo LoL traz um card por jogador em Solo/Duo e Flex; o PdL aparece quando "
         "pode ser atribuído à partida. Quadras e pentas valem em filas de partidas reais, "
-        "incluindo ARAM e Arena; elo e ranking, só Solo/Duo e Flex. "
+        "incluindo ARAM e Arena; nas filas não ranqueadas, a partida deve ter terminado "
+        "há no máximo 12 horas. Elo e ranking, só Solo/Duo e Flex. "
         "Personalizadas, prática, tutoriais e partidas contra bots ficam de fora. "
         "Conquistas Xbox e Steam mostram descrição e imagem quando disponíveis. " + RARITY_HELP
     ),
