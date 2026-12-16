@@ -1,6 +1,17 @@
 import discord
 
+from pequeno_principe.bot.card_theme import ERROR, WARNING, truncate
 from pequeno_principe.domain.cards import Card
+
+
+def notice_card(message: str, *, title: str, warning: bool = False) -> Card:
+    """Create a bounded, consistent interaction error or warning card."""
+    return Card(
+        title=truncate(title, 256),
+        description=truncate(message, 4096),
+        color=WARNING if warning else ERROR,
+        footer="Pequeno Príncipe",
+    )
 
 
 def render_card(card: Card) -> discord.Embed:

@@ -5,7 +5,7 @@ from discord.ext import commands
 from pequeno_principe.bot.game_commands import (
     riot_ranking_lines,
 )
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.responses import notice_card, respond, respond_card
 from pequeno_principe.ports.game_stats import GameSourceError
 
 
@@ -39,7 +39,13 @@ class TFT(commands.Cog):
         try:
             profile = await self.container.tft_profile.profile(link)
         except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui consultar a Riot agora. Tente novamente.",
+                    title="Não consegui consultar a Riot",
+                ),
+            )
             return
         ranks = (
             "\n".join(

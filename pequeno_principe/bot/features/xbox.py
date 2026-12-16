@@ -8,7 +8,7 @@ from pequeno_principe.bot.game_commands import (
     register_game,
     unregister_game,
 )
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.responses import notice_card, respond, respond_card
 from pequeno_principe.ports.achievements import AmbiguousPlayer, PrivacyRestricted
 from pequeno_principe.ports.game_stats import (
     GameNotFound,
@@ -55,7 +55,10 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
                 interaction.guild_id, interaction.user.id, gamertag.strip()
             )
         except GameSourceError as error:
-            await respond(interaction, error_message(error))
+            await respond_card(
+                interaction,
+                notice_card(error_message(error), title="Não consegui consultar o Xbox"),
+            )
             return
         status = (
             "A privacidade está bloqueando a coleta agora; a referência inicial está pendente."
@@ -104,7 +107,10 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
         try:
             profile = await self.container.xbox_queries.profile(link.player_id)
         except GameSourceError as error:
-            await respond(interaction, error_message(error))
+            await respond_card(
+                interaction,
+                notice_card(error_message(error), title="Não consegui consultar o Xbox"),
+            )
             return
         score = f"{profile.score:,} G" if profile.score is not None else "indisponível"
         try:
@@ -112,7 +118,10 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
         except PrivacyRestricted:
             games = None
         except GameSourceError as error:
-            await respond(interaction, error_message(error))
+            await respond_card(
+                interaction,
+                notice_card(error_message(error), title="Não consegui consultar o Xbox"),
+            )
             return
         lines = [f"**{discord.utils.escape_markdown(link.name)[:100]}**", f"Gamerscore: {score}"]
         if games is None or (not games and profile.score is not None and profile.score > 0):
@@ -171,7 +180,10 @@ class Xbox(commands.GroupCog, group_name="xbox", group_description="Conta e jogo
         try:
             players = await self.container.xbox_queries.online(interaction.guild_id)
         except GameSourceError as error:
-            await respond(interaction, error_message(error))
+            await respond_card(
+                interaction,
+                notice_card(error_message(error), title="Não consegui consultar o Xbox"),
+            )
             return
         lines = [
             f"{discord.utils.escape_markdown(player.name)[:60]} · "

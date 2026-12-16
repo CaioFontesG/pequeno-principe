@@ -6,7 +6,7 @@ from pequeno_principe.bot.game_commands import (
     paginate_lines,
     riot_ranking_lines,
 )
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.responses import notice_card, respond, respond_card
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.ports.game_stats import GameSourceError
 
@@ -44,7 +44,13 @@ class LoL(commands.Cog):
         try:
             profile = await self.container.lol_profile.profile(link)
         except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui consultar a Riot agora. Tente novamente.",
+                    title="Não consegui consultar a Riot",
+                ),
+            )
             return
         ranks = []
         for queue, label in ((Queue.RANKED_SOLO_5x5, "Solo"), (Queue.RANKED_FLEX_SR, "Flex")):
@@ -107,7 +113,13 @@ class LoL(commands.Cog):
                     f"{mastery.points:,} pontos"
                 )
         except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui consultar a Riot agora. Tente novamente.",
+                    title="Não consegui consultar a Riot",
+                ),
+            )
             return
         await respond(
             interaction, "\n".join(lines) or "Nenhuma maestria encontrada.", title="Maestria LoL"
@@ -133,7 +145,13 @@ class LoL(commands.Cog):
                     f"{discord.utils.escape_markdown(name)[:80]}"
                 )
         except GameSourceError:
-            await respond(interaction, "Não consegui consultar a Riot agora. Tente novamente.")
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui consultar a Riot agora. Tente novamente.",
+                    title="Não consegui consultar a Riot",
+                ),
+            )
             return
         pages = paginate_lines(lines)
         for page in pages or ["Nenhum jogador vinculado está em partida agora."]:

@@ -29,7 +29,12 @@ def setup_cog(monkeypatch):
     async def respond(_, message, **kwargs):
         messages.append(message)
 
+    async def respond_card(_, card, **kwargs):
+        messages.append(card.description)
+        assert card.footer == "Pequeno Príncipe"
+
     monkeypatch.setattr("pequeno_principe.bot.features.xbox.respond", respond)
+    monkeypatch.setattr("pequeno_principe.bot.features.xbox.respond_card", respond_card)
     container = SimpleNamespace(
         xbox_source=object(),
         xbox_links=SimpleNamespace(link=AsyncMock(), get_link=AsyncMock()),

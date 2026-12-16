@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.responses import embed, notice_card, respond, respond_card
 from pequeno_principe.bot.views import ExpiringConfirmationView
 from pequeno_principe.domain.shop import (
     ITEMS,
@@ -50,8 +50,12 @@ class PurchaseConfirmation(ExpiringConfirmationView):
             await respond(interaction, str(error))
         except Exception:
             logger.exception("Falha na compra")
-            await respond(
-                interaction, "Não consegui concluir a compra. Se houve cobrança, ela foi estornada."
+            await respond_card(
+                interaction,
+                notice_card(
+                    "Não consegui concluir a compra. Se houve cobrança, ela foi estornada.",
+                    title="Não consegui concluir a compra",
+                ),
             )
         else:
             message = (

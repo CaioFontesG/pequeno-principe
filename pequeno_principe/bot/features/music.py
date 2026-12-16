@@ -10,7 +10,7 @@ from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.guide_content import permission_check
 from pequeno_principe.bot.music_panel import PanelController, PanelView, time_text
 from pequeno_principe.bot.music_presenter import queue_card
-from pequeno_principe.bot.responses import embed, render_card, respond
+from pequeno_principe.bot.responses import embed, notice_card, render_card, respond
 from pequeno_principe.bot.views import PaginatedView
 from pequeno_principe.domain.music_errors import MusicError
 from pequeno_principe.domain.music_queue import LoopMode, parse_position
@@ -173,7 +173,12 @@ class Music(commands.Cog):
         except Exception:
             log.exception("Falha ao adicionar música")
             await interaction.edit_original_response(
-                embed=embed("Não consegui adicionar a música. Tente novamente.")
+                embed=render_card(
+                    notice_card(
+                        "Não consegui adicionar a música. Tente novamente.",
+                        title="Não consegui adicionar a música",
+                    )
+                )
             )
 
     async def _play(self, interaction, busca):

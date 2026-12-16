@@ -3,7 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.game_commands import confirm_unlink, register_game, unregister_game
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.responses import notice_card, respond, respond_card
 from pequeno_principe.ports.achievements import PrivacyRestricted
 from pequeno_principe.ports.game_stats import GameNotFound, GameSourceError
 
@@ -27,7 +27,7 @@ async def link(container, interaction, perfil):
             interaction, "Não encontrei esse perfil Steam. Confira a referência informada."
         )
     except GameSourceError:
-        await respond(interaction, ERROR)
+        await respond_card(interaction, notice_card(ERROR, title="Não consegui consultar a Steam"))
     else:
         message = (
             "Conta Steam vinculada! Somente conquistas desbloqueadas a partir de agora serão "
@@ -86,7 +86,9 @@ class Steam(commands.Cog):
             await respond(interaction, PRIVACY)
             return
         except GameSourceError:
-            await respond(interaction, ERROR)
+            await respond_card(
+                interaction, notice_card(ERROR, title="Não consegui consultar a Steam")
+            )
             return
         name = discord.utils.escape_markdown(profile.name[:100])
         level = str(profile.score) if profile.score is not None else "oculto"
@@ -112,7 +114,9 @@ class Steam(commands.Cog):
         try:
             ranking = await self.container.steam_queries.ranking(interaction.guild_id)
         except GameSourceError:
-            await respond(interaction, ERROR)
+            await respond_card(
+                interaction, notice_card(ERROR, title="Não consegui consultar a Steam")
+            )
             return
         lines = [
             f"{i}º · {discord.utils.escape_markdown(name[:60])} · nível {score}"

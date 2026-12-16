@@ -10,7 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot import features
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.responses import notice_card, respond_card
 
 if TYPE_CHECKING:
     from pequeno_principe.container import Container
@@ -84,13 +84,17 @@ class PrinceBot(commands.Bot):
         logger.error("Erro em comando", exc_info=(type(error), error, error.__traceback__))
         if isinstance(error, app_commands.MissingPermissions):
             message = "Você não tem permissão para usar esse comando."
+            title, warning = "Permissão necessária", True
         elif isinstance(error, app_commands.BotMissingPermissions):
             message = "Não tenho as permissões necessárias para fazer isso."
+            title, warning = "Permissão necessária", True
         elif isinstance(error, app_commands.CommandOnCooldown):
             message = f"Calma! Tente novamente em {error.retry_after:.0f} segundos."
+            title, warning = "Aguarde um pouco", True
         else:
             message = "Ops, não consegui executar esse comando. Tente novamente."
-        await respond(interaction, message)
+            title, warning = "Não consegui concluir o comando", False
+        await respond_card(interaction, notice_card(message, title=title, warning=warning))
 
     async def close(self):
         try:
