@@ -64,3 +64,23 @@ async def respond(
             )
     except discord.NotFound, discord.HTTPException:
         return
+
+
+async def respond_card(
+    interaction: discord.Interaction, card: Card, *, ephemeral: bool = True
+) -> None:
+    if interaction.is_expired():
+        return
+    try:
+        sender = (
+            interaction.followup.send
+            if interaction.response.is_done()
+            else interaction.response.send_message
+        )
+        await sender(
+            embed=render_card(card),
+            ephemeral=ephemeral,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    except discord.NotFound, discord.HTTPException:
+        return

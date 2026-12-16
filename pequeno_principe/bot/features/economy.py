@@ -7,14 +7,13 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from pequeno_principe.bot.responses import respond
+from pequeno_principe.bot.economy_presenter import daily_card, profile_card
+from pequeno_principe.bot.responses import respond, respond_card
 from pequeno_principe.domain.economy import (
-    DAILY_BONUS_DAYS,
     MESSAGE_COOLDOWN_SECONDS,
     MessageReward,
     VoiceReward,
     daily_reward,
-    level,
 )
 from pequeno_principe.domain.rewards import DAILY_CAP, RULES
 from pequeno_principe.domain.wallet import InsufficientFunds
@@ -201,18 +200,17 @@ class Economy(commands.Cog):
         claimed, streak, amount = await self.service.daily(
             interaction.guild_id, interaction.user.id, datetime.now(UTC)
         )
-        await respond(
+        member = interaction.user
+        avatar = getattr(member, "display_avatar", None)
+        await respond_card(
             interaction,
-            (
-                f"Você ganhou **{amount} moedas**!"
-                if claimed
-                else "Você já pegou sua recompensa hoje."
-            )
-            + f"\nSequência: **{streak} dia(s)**. "
-            + (
-                f"Próximo /daily: **{daily_reward(streak + 1)} moedas**."
-                if streak < DAILY_BONUS_DAYS + 1
-                else "Você atingiu o bônus máximo!"
+            daily_card(
+                member.display_name,
+                str(avatar.url) if avatar else None,
+                claimed,
+                streak,
+                amount,
+                datetime.now(UTC),
             ),
         )
 
@@ -257,11 +255,17 @@ class Economy(commands.Cog):
         await self.service.flush()
         xp, streak = await self.service.get_profile(interaction.guild_id, member.id)
         balance = await self.wallet.balance(interaction.guild_id, member.id)
-        await respond(
+        avatar = getattr(member, "display_avatar", None)
+        await respond_card(
             interaction,
-            f"Nível **{level(xp)}** • **{xp} XP**\n🪙 **{balance} moedas**\n"
-            f"🔥 Sequência diária: **{streak} dia(s)**\n\n{earning_summary()}",
-            title=f"Perfil de {member.display_name}"[:256],
+            profile_card(
+                member.display_name,
+                str(avatar.url) if avatar else None,
+                xp,
+                balance,
+                streak,
+                datetime.now(UTC),
+            ),
         )
 
     @app_commands.command(name="ranking", description="Veja quem está no topo")
