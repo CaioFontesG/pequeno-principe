@@ -200,10 +200,10 @@ Os anúncios de comunidade usam cards com rodapé por área e horário nativo qu
 As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
 Promoções de LoL e TFT mostram os elos anterior e novo e apenas moedas já
 creditadas. O evento não fornece horário da promoção nem delta de PdL atribuível
-a uma partida, portanto esses dados são omitidos. O emblema de Ouro do LoL usa
-uma URL pública do CommunityDragon, sem requisição adicional pelo bot. Os demais
-elos de LoL ainda não tiveram seus arquivos confirmados e saem sem imagem, assim
-como as promoções de TFT. Ausência de imagem não impede a publicação.
+a uma partida, portanto esses dados são omitidos. Os dez elos de LoL, de Ferro a
+Desafiante, usam URLs públicas de emblemas do CommunityDragon, sem requisição
+adicional pelo bot. Promoções de TFT saem sem emblema. Ausência de imagem não
+impede a publicação.
 
 Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
 com cache limitado de 24 horas, cache negativo de 60 segundos e orçamento compartilhado

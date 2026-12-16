@@ -150,9 +150,21 @@ class Container:
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.rank_emblems = ConfiguredRankEmblems(
             {
-                ("lol", "GOLD"): (
+                ("lol", tier): (
                     "https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/"
-                    "global/default/images/ranked-emblem/emblem-gold.png"
+                    f"global/default/images/ranked-emblem/emblem-{tier.lower()}.png"
+                )
+                for tier in (
+                    "IRON",
+                    "BRONZE",
+                    "SILVER",
+                    "GOLD",
+                    "PLATINUM",
+                    "EMERALD",
+                    "DIAMOND",
+                    "MASTER",
+                    "GRANDMASTER",
+                    "CHALLENGER",
                 )
             }
         )
