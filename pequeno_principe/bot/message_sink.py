@@ -90,9 +90,11 @@ class DiscordMessageSink:
                 embeds = []
                 for index, card in enumerate(cards):
                     group = render_card_group(card)
-                    # The marker belongs to the last card's principal embed, not an image-only one.
                     if nonce and index == len(cards) - 1:
-                        group[0].set_footer(text=encode_nonce(group[0].footer.text, nonce))
+                        footer = group[0].footer.text
+                        if len(group) > 1:
+                            group[0].remove_footer()
+                        group[-1].set_footer(text=encode_nonce(footer, nonce))
                     embeds.extend(group)
                 options = {"nonce": nonce} if nonce is not None else {}
                 try:

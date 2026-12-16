@@ -121,6 +121,52 @@ async def test_find_scans_more_than_first_50_messages():
     assert await sink.find(1, "c", "abc012345678", now) == 75
 
 
+async def test_image_groups_obey_limits_and_recover_last_embed_marker(ledger):
+    user = object()
+    messages = []
+
+    async def send(**kwargs):
+        message = SimpleNamespace(id=len(messages) + 1, author=user, embeds=kwargs["embeds"])
+        messages.append(message)
+        return message
+
+    async def history(*, limit, after):
+        for message in messages:
+            yield message
+
+    channel = SimpleNamespace(send=send, history=history)
+    bot = SimpleNamespace(
+        user=user, get_guild=lambda _: SimpleNamespace(get_channel=lambda _: channel)
+    )
+    sink = DiscordMessageSink(
+        bot, SimpleNamespace(get_channel=AsyncMock(return_value=42)), sleep=AsyncMock()
+    )
+    presenter = SimpleNamespace(
+        identity=str,
+        card=lambda i: Card(
+            str(i),
+            "x" * 1500,
+            footer="Pequeno Príncipe • TFT",
+            url="https://example.com",
+            extra_image_urls=("https://example.com/image.png",) * 2,
+        ),
+        header=lambda batch, index: "h",
+    )
+    delivered = AsyncMock()
+    publisher = BatchPublisher(sink, ledger=ledger)
+    await publisher.publish(1, "c", range(5), presenter, delivered)
+    assert len(messages) == 2
+    for message in messages:
+        assert len(message.embeds) <= 10
+        assert sum(len(embed) for embed in message.embeds) <= 6000
+        assert decode_nonce(message.embeds[-1].footer.text)
+        assert message.embeds[-1].footer.text.startswith("Pequeno Príncipe • TFT")
+    nonce = decode_nonce(messages[0].embeds[-1].footer.text)
+    assert await sink.find(1, "c", nonce, datetime.now(UTC)) == messages[0].id
+    await publisher.publish(1, "c", range(5), presenter, delivered)
+    assert len(messages) == 2
+
+
 async def test_recovery_and_nonces(ledger):
     messages = {}
     calls = []
