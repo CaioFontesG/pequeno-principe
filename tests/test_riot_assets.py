@@ -180,3 +180,17 @@ async def test_tft_failure_and_locale_fallback():
     assert await assets.resolve(AssetKey("tft_unit", "TFT_Ahri")) is None
     assert await assets.resolve(AssetKey("tft_unit", "TFT_Other")) is None
     assert len(session.calls) == 1
+
+
+async def test_tft_empty_refresh_falls_back_and_preserves_old_catalog():
+    session = Session()
+    session.pt = {"data": {"Gnar": {"image": {"icon": "icon.png", "full": "full.png"}}}}
+    assets = TftDataDragonAssets(session=session, ttl=0, negative_ttl=0)
+    unit = AssetKey("tft_unit", "Gnar")
+    old = await assets.resolve(unit)
+    assert old.endswith("/icon.png")
+    session.pt = {"data": {"Gnar": {}}}
+    session.en = {"data": {"Gnar": {"image": {"full": "fallback.png"}}}}
+    assert (await assets.resolve(unit)).endswith("/fallback.png")
+    session.en = session.pt
+    assert (await assets.resolve(unit)).endswith("/fallback.png")

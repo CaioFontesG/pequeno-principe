@@ -136,16 +136,26 @@ def _tft_catalog(raw: bytes, version: str, limit: int) -> dict[str, str]:
             continue
         identifier = unit.get("apiName") or unit.get("id") or catalog_key
         image = unit.get("image")
-        filename = image.get("full") if isinstance(image, dict) else None
-        icon = unit.get("icon")
-        if isinstance(filename, str) and re.fullmatch(r"[A-Za-z0-9_.-]+\.png", filename):
-            url = f"https://ddragon.leagueoflegends.com/cdn/{version}/img/tft-champion/{filename}"
-        elif isinstance(icon, str) and re.fullmatch(r"[A-Za-z0-9_.-]+\.png", icon):
-            url = f"https://ddragon.leagueoflegends.com/cdn/{version}/img/tft-champion/{icon}"
-        else:
+        candidates = (
+            (image.get("icon"), image.get("full"), unit.get("icon"))
+            if isinstance(image, dict)
+            else (unit.get("icon"),)
+        )
+        filename = next(
+            (
+                value
+                for value in candidates
+                if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]+\.png", value)
+            ),
+            None,
+        )
+        if filename is None:
             continue
+        url = f"https://ddragon.leagueoflegends.com/cdn/{version}/img/tft-champion/{filename}"
         if isinstance(identifier, str) and re.fullmatch(r"[A-Za-z0-9_]+", identifier):
             result[identifier.casefold()] = url
+    if not result:
+        raise ValueError("Catálogo TFT sem imagens utilizáveis")
     return result
 
 
