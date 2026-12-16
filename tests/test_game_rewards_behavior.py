@@ -220,7 +220,7 @@ async def test_lol_high_challenge_level_awarded_only_for_level_increase(environm
     source.challenges = (Achievement(1, "Desafio", "PLATINUM", None),)
     await poller.cycle()
     assert await amounts(env) == [30]
-    assert "+30 🪙" in content(env.channel)
+    assert "+30 moedas" in content(env.channel)
     source.challenges = (Achievement(1, "Desafio", "PLATINUM", "Título"),)
     await poller.cycle()
     assert await amounts(env) == [30]

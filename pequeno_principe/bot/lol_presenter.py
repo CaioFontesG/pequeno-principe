@@ -139,19 +139,38 @@ class LolPresenter:
                     cards=(card,),
                     author_users=(event.link.user_id,),
                 )
-            elif event.kind == "zero_kills":
-                yield Publication(
-                    "lol",
-                    (key,),
-                    "😅 Dia difícil",
-                    f"**{name}** terminou sem abates e com {event.value} mortes. A próxima é sua!",
+            elif event.kind in ("zero_kills", "loss_streak"):
+                if event.kind == "zero_kills":
+                    title = "😅 Dia difícil"
+                    description = f"{name} terminou a partida sem abates. A próxima é sua!"
+                    fields = (
+                        card_theme.short_field("Abates", "0"),
+                        card_theme.short_field("Mortes", str(event.value)),
+                    )
+                else:
+                    title = "😅 Maré de azar"
+                    description = f"A virada vem aí, {name}!"
+                    fields = (card_theme.short_field("Derrotas seguidas", str(event.value)),)
+                timestamp = None
+                if event.ended_at_ms is not None:
+                    with suppress(ValueError, OverflowError, OSError):
+                        timestamp = datetime.fromtimestamp(event.ended_at_ms / 1000, UTC)
+                card = Card(
+                    title,
+                    description,
+                    color=card_theme.NEUTRAL,
+                    fields=fields,
+                    author=CardAuthor(event.link.name[:256] or "Jogador"),
+                    footer=card_theme.standard_footer("LoL"),
+                    timestamp=timestamp,
                 )
-            elif event.kind == "loss_streak":
                 yield Publication(
                     "lol",
                     (key,),
-                    "😅 Maré de azar",
-                    f"**{name}** chegou a {event.value} derrotas seguidas. A virada vem aí!",
+                    title,
+                    description,
+                    cards=(card,),
+                    author_users=(event.link.user_id,),
                 )
         for link, achievements in batch.achievements:
             # Each chunk has a deterministic key and fits a Discord embed.
@@ -160,41 +179,75 @@ class LolPresenter:
                 chunk = ordered[start : start + 10]
                 identity = repr([(a.id, a.level, a.title) for a in chunk]).encode()
                 key = f"challenges:{link.user_id}:" + hashlib.sha256(identity).hexdigest()
-                lines = [
-                    f"• **{safe(a.name)}** · {safe(a.level)}"
-                    + (f" · título: {safe(a.title)}" if a.title else "")
-                    + (
-                        f" · +{coins[('lol', link.user_id, f'challenge:{a.id}:{a.level}')]} 🪙"
-                        if coins.get(("lol", link.user_id, f"challenge:{a.id}:{a.level}"))
-                        else ""
+                cards = []
+                for a in chunk:
+                    fields = []
+                    if a.rarity_percentage is not None:
+                        percentage = f"{a.rarity_percentage:g}".replace(".", ",")
+                        fields.append(
+                            card_theme.short_field("Raridade", f"{percentage}% dos jogadores")
+                        )
+                    if a.title:
+                        fields.append(card_theme.short_field("Título liberado", safe(a.title)))
+                    amount = coins.get(("lol", link.user_id, f"challenge:{a.id}:{a.level}"), 0)
+                    if amount:
+                        fields.append(card_theme.short_field("Recompensa", f"+{amount} moedas"))
+                    title = f"Desafio conquistado · {safe(a.name)}"
+                    description = f"{safe(link.name)} alcançou {safe(a.level)}."
+                    cards.append(
+                        replace(
+                            self.card(a, link.user_id, title, description),
+                            fields=tuple(fields),
+                            author=CardAuthor(link.name[:256] or "Jogador"),
+                            footer=card_theme.standard_footer("LoL"),
+                        )
                     )
-                    for a in chunk
-                ]
                 yield Publication(
                     "achievements",
                     (key,),
                     "🏅 Desafios conquistados",
-                    f"**{safe(link.name)}**\n" + "\n".join(lines),
-                    cards=tuple(
-                        self.card(
-                            a,
-                            link.user_id,
-                            "🏅 Desafio conquistado",
-                            f"**{safe(link.name)}**\n{line}",
-                        )
-                        for a, line in zip(chunk, lines, strict=True)
-                    ),
+                    "",
+                    cards=tuple(cards),
+                    author_users=(link.user_id,) * len(cards),
                 )
+        mastery_images = await champion_images_by_id(
+            (mastery.champion for _, masteries in batch.masteries for mastery in masteries),
+            self.assets,
+        )
         for link, masteries in batch.masteries:
             for mastery in masteries:
-                champion = await self.names.resolve("champion", str(mastery.champion))
+                champion = None
+                if self.names is not None and mastery.champion:
+                    with suppress(Exception):
+                        champion = await self.names.resolve("champion", str(mastery.champion))
+                champion = safe(champion) if champion else "Campeão"
                 key = f"mastery:{link.user_id}:{mastery.champion}:{mastery.level}"
+                title = f"Maestria {mastery.level} · {champion}"
+                description = f"{safe(link.name)} alcançou um novo patamar de maestria."
+                fields = (
+                    (
+                        card_theme.short_field(
+                            "Pontos de maestria", f"{mastery.points:,}".replace(",", ".")
+                        ),
+                    )
+                    if mastery.points is not None
+                    else ()
+                )
+                card = Card(
+                    title,
+                    description,
+                    image_url=mastery_images.get(str(mastery.champion)),
+                    fields=fields,
+                    author=CardAuthor(link.name[:256] or "Jogador"),
+                    footer=card_theme.standard_footer("LoL"),
+                )
                 yield Publication(
                     "achievements",
                     (key,),
-                    "🏅 Maestria!",
-                    f"**{safe(link.name)}** chegou ao nível {mastery.level} "
-                    f"de maestria com **{safe(champion)}**!",
+                    title,
+                    description,
+                    cards=(card,),
+                    author_users=(link.user_id,),
                 )
         images = await champion_images(batch.matches, self.assets)
         for match in batch.matches:

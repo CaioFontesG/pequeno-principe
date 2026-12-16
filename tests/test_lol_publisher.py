@@ -76,7 +76,7 @@ async def test_lol_publications_and_deduplication():
     cards = next(
         call.kwargs["embeds"]
         for call in channels[1].send.await_args_list
-        if "embeds" in call.kwargs
+        if any(embed.title == "Vitória · Ahri" for embed in call.kwargs.get("embeds", ()))
     )
     assert len(cards) == 2
     assert cards[0].title == "Vitória · Ahri"
@@ -222,3 +222,54 @@ def test_match_card_uses_shared_theme(monkeypatch):
     result = LolMatchResult(link, p, None)
     match = RankedMatchEvent("lol", 1, Queue.RANKED_FLEX_SR, "m", (result,))
     assert match_card(match, result, "Ahri", CardAuthor("Nome")).color == 12345
+
+
+async def test_challenge_mastery_and_teasing_cards():
+    link = GameLink(1, 2, "lol", "Nome", "BR", "p", zoeira=True)
+    assets = SimpleNamespace(resolve=AsyncMock(return_value="https://example.com/ahri.png"))
+    presenter = LolPresenter(SimpleNamespace(resolve=AsyncMock(return_value="Ahri")), assets=assets)
+    batch = EventBatch(
+        (),
+        (),
+        achievements=(
+            (
+                link,
+                (
+                    Achievement(1, "Desafio", "MASTER", "Título", 0.0),
+                    Achievement(2, "Outro", "GOLD", None),
+                ),
+            ),
+        ),
+        masteries=((link, (Mastery(103, 20, 423780),)),),
+        lol_events=(
+            LolSpecialEvent(link, "m", "zero_kills", 10, ended_at_ms=1000),
+            LolSpecialEvent(link, "n", "loss_streak", 3),
+        ),
+    )
+    posts = [p async for p in presenter.publications(batch, {("lol", 2, "challenge:1:MASTER"): 30})]
+    zero, streak, challenges, mastery = posts
+    assert zero.keys == ("lol-event:2:m:zero_kills",)
+    assert zero.cards[0].timestamp == datetime.fromtimestamp(1, UTC)
+    assert zero.cards[0].color == 0x95A5A6
+    assert streak.cards[0].fields == (("Derrotas seguidas", "3", True),)
+    first, second = challenges.cards
+    assert first.color == 0xF1C40F and first.mention_user_ids == (2,)
+    assert ("Raridade", "0% dos jogadores", True) in first.fields
+    assert ("Recompensa", "+30 moedas", True) in first.fields
+    assert all(field[0] != "Recompensa" for field in second.fields)
+    assert challenges.author_users == (2, 2)
+    assert mastery.cards[0].image_url == "https://example.com/ahri.png"
+    assert mastery.cards[0].fields == (("Pontos de maestria", "423.780", True),)
+    assert all(card.footer == "Pequeno Príncipe • LoL" for p in posts for card in p.cards)
+
+
+async def test_mastery_missing_assets_and_name_do_not_interrupt():
+    link = GameLink(1, 2, "lol", "Nome", "BR", "p")
+    presenter = LolPresenter(
+        SimpleNamespace(resolve=AsyncMock(side_effect=RuntimeError())),
+        assets=SimpleNamespace(resolve=AsyncMock(side_effect=RuntimeError())),
+    )
+    batch = EventBatch((), (), masteries=((link, (Mastery(103, 10, 0),)),))
+    posts = [p async for p in presenter.publications(batch)]
+    assert posts[0].cards[0].title == "Maestria 10 · Campeão"
+    assert posts[0].cards[0].image_url is None

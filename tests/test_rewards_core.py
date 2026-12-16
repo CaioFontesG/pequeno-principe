@@ -182,7 +182,7 @@ async def test_presenters_show_rewards_on_correct_lines():
     coins = {("lol", 2, "penta:m"): 100, ("lol", 2, "challenge:7:PLATINUM"): 30}
     posts = [post async for post in LolPresenter(None).publications(batch, coins)]
     assert ("Recompensa", "+100 moedas", True) in posts[0].cards[0].fields
-    assert "+30 🪙" in posts[1].value
+    assert ("Recompensa", "+30 moedas", True) in posts[1].cards[0].fields
 
 
 async def test_statement_is_private_and_uses_local_time(repository):
