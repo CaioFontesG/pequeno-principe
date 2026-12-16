@@ -142,7 +142,7 @@ async def test_match_baseline_reward_and_reprocessing(environment, game, expecte
     source.ids = ["new", "old"]
     await poller.cycle()
     assert await amounts(env) == [expected]
-    assert f"+{expected} {'moedas' if game == 'lol' else '🪙'}" in content(env.channel)
+    assert f"+{expected} moedas" in content(env.channel)
     assert env.channel.balances_at_send[0] == expected
     await poller.cycle()
     assert await amounts(env) == [expected]
@@ -162,7 +162,7 @@ async def test_send_failure_retry_and_relink(environment, game, expected):
     env.channel.fail = False
     await poller.cycle()
     assert await amounts(env) == [expected]
-    assert f"+{expected} {'moedas' if game == 'lol' else '🪙'}" in content(env.channel)
+    assert f"+{expected} moedas" in content(env.channel)
     await env.repo.delete_link(1, 2, game)
     await env.repo.save_link(link)
     source.ids = []
@@ -204,8 +204,8 @@ async def test_promotions_and_brasilia_daily_cap(environment, game):
     assert sum(await amounts(env)) == 300
     assert "+150 🪙" in content(env.channel)
     if game == "tft":
-        assert "+10 🪙" in content(env.channel)
-        assert content(env.channel).count("+10 🪙") == 1
+        assert "+10 moedas" in content(env.channel)
+        assert content(env.channel).count("+10 moedas") == 1
     env.clock.value = datetime(2026, 1, 2, 3, 0, tzinfo=UTC)
     source.ids = ["next", *source.ids]
     await poller.cycle()

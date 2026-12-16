@@ -1,4 +1,5 @@
 from contextlib import suppress
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import discord
@@ -10,6 +11,7 @@ from pequeno_principe.domain.cards import Card, CardAuthor
 from pequeno_principe.domain.game_events import match_delivery_key, promotion_delivery_key
 from pequeno_principe.domain.game_stats import Queue
 from pequeno_principe.domain.tft_rarity import TftTierPolicy
+from pequeno_principe.services.lol_assets import images_by_id
 
 
 def match_card(match, result, traits):
@@ -49,15 +51,25 @@ class TftPresenter:
     channel_key = "tft"
     matches_title = "♟️ Ranqueadas de TFT"
 
-    def __init__(self, names, policy=None):
+    def __init__(self, names, policy=None, *, assets=None):
         self.names = names
         self.policy = policy or TftTierPolicy()
+        self.assets = assets
 
     def card(self, event, title, description):
         return game_card(self.policy, event, event.link.user_id, title, description)
 
     async def publications(self, batch, coins=None):
         coins = coins or {}
+        identifiers = [event.unit.api_name for event in batch.tft_events]
+        identifiers.extend(
+            unit.api_name
+            for match in batch.matches
+            for result in match.results
+            if result.placement == 1
+            for unit in result.three_star_units[:10]
+        )
+        images = await images_by_id(identifiers, self.assets, "tft_unit")
         for promotion in batch.promotions:
             rank = promotion.after
             division = getattr(rank, "division", None) or ""
@@ -84,9 +96,12 @@ class TftPresenter:
         for match in batch.matches:
             winners = [result for result in match.results if result.placement == 1]
             if winners:
-                lines = [
-                    await self.winner(
-                        result, coins.get(("tft", result.link.user_id, f"win:{match.match_id}"), 0)
+                cards = [
+                    await self.winner_card(
+                        match,
+                        result,
+                        coins.get(("tft", result.link.user_id, f"win:{match.match_id}"), 0),
+                        images,
                     )
                     for result in winners
                 ]
@@ -94,37 +109,33 @@ class TftPresenter:
                     "achievements",
                     ("win:" + match_delivery_key(match),),
                     "🏆 Primeiro lugar!",
-                    "\n\n".join(lines),
-                    cards=tuple(
-                        self.card(
-                            result,
-                            "🏆 Primeiro lugar!",
-                            line
-                            + (
-                                f" · {result.first_streak} primeiros lugares seguidos"
-                                if result.first_streak >= 2
-                                else ""
-                            ),
-                        )
-                        for result, line in zip(winners, lines, strict=True)
-                    ),
+                    "",
+                    cards=tuple(cards),
+                    author_users=tuple(result.link.user_id for result in winners),
                 )
         for event in batch.tft_events:
-            unit = discord.utils.escape_markdown(await self.names.resolve("unit", event.unit.name))[
-                :100
-            ]
+            unit = await self.safe_name("unit", event.unit.name)
             name = discord.utils.escape_markdown(event.link.name)[:100]
-            title = "⭐ Unidade 3 estrelas!"
-            match_id = discord.utils.escape_markdown(event.match_id)[:100]
-            description = (
-                f"**{name}** conseguiu **{unit}** de custo {event.cost} · partida {match_id}!"
+            title = f"{unit or 'Unidade'} chegou a 3 estrelas"
+            description = f"{name or 'Jogador'} completou uma unidade de custo {event.cost}."
+            card = replace(
+                self.card(event, title, description),
+                image_url=images.get(event.unit.api_name),
+                fields=(("Custo da unidade", str(event.cost), True), ("Estrelas", "★★★", True)),
+                author=CardAuthor(event.link.name[:256] or "Jogador"),
+                footer=card_theme.standard_footer("TFT"),
+                timestamp=next(
+                    (match_timestamp(m) for m in batch.matches if m.match_id == event.match_id),
+                    None,
+                ),
             )
             yield Publication(
                 "achievements",
                 (f"tft-3star:{event.link.user_id}:{event.match_id}",),
                 title,
                 description,
-                cards=(self.card(event, title, description),),
+                cards=(card,),
+                author_users=(event.link.user_id,),
             )
         for match in batch.matches:
             cards = []
@@ -160,21 +171,51 @@ class TftPresenter:
             f" · {result.points_change:+} PdL" if result.points_change is not None else ""
         )
 
-    async def winner(self, result, amount=0):
-        async def resolve(kind, items):
-            names = []
-            for item in items:
-                with suppress(Exception):
-                    name = await self.names.resolve(kind, item.name)
-                    if name:
-                        names.append(name)
-            return names
+    async def safe_name(self, kind, identifier):
+        with suppress(Exception):
+            name = await self.names.resolve(kind, identifier)
+            if name:
+                return card_theme.truncate(discord.utils.escape_markdown(name), 100)
+        return ""
 
-        traits = await resolve("trait", result.traits[:5])
-        units = await resolve("unit", result.three_star_units[:10])
-        return (
-            f"**{discord.utils.escape_markdown(result.link.name)[:100]}** · "
-            f"nível {result.level or '?'}{f' · +{amount} 🪙' if amount else ''}\n"
-            f"Composição: {', '.join(traits) or '—'}\n"
-            f"3★: {', '.join(units) or '—'}"
+    async def winner_card(self, match, result, amount, images):
+        traits = []
+        for trait in result.traits[:5]:
+            name = await self.safe_name("trait", trait.name)
+            if name:
+                traits.append(f"{trait.units} {name}")
+        units = []
+        for unit in result.three_star_units[:10]:
+            name = await self.safe_name("unit", unit.name)
+            if name:
+                units.append(name)
+        name = card_theme.truncate(discord.utils.escape_markdown(result.link.name), 100)
+        description = f"{name or 'Jogador'} venceu"
+        description += f" com {', '.join(traits)}." if traits else "."
+        fields = []
+        if result.level is not None:
+            fields.append(("Nível", str(result.level), True))
+        if units:
+            fields.append(("Unidades 3★", card_theme.truncate(", ".join(units), 1024), True))
+        if result.first_streak >= 2:
+            fields.append(("Sequência", f"{result.first_streak} primeiros lugares", True))
+        if amount:
+            fields.append(("Recompensa", f"+{amount} moedas", True))
+        image = next(
+            (images[u.api_name] for u in result.three_star_units[:10] if u.api_name in images), None
         )
+        return replace(
+            self.card(result, "1º lugar · TFT", description),
+            image_url=image,
+            fields=tuple(fields),
+            author=CardAuthor(result.link.name[:256] or "Jogador"),
+            footer=card_theme.standard_footer("TFT"),
+            timestamp=match_timestamp(match),
+        )
+
+
+def match_timestamp(match):
+    if match.ended_at_ms is not None:
+        with suppress(ValueError, OverflowError, OSError):
+            return datetime.fromtimestamp(match.ended_at_ms / 1000, UTC)
+    return None

@@ -231,7 +231,7 @@ async def test_game_presenter_shows_actual_cap_amount(rewards, game):
     content = "\n".join(
         (e.description or "") + "\n" + "\n".join(f.value for f in e.fields) for e in embeds
     )
-    reward = "+10 moedas" if game == "lol" else "+10 🪙"
+    reward = "+10 moedas"
     assert content.count(reward) == 1
 
 

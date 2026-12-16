@@ -50,7 +50,7 @@ from pequeno_principe.infra.reminders import SQLiteReminders
 from pequeno_principe.infra.request_budget import Priority, RequestBudget
 from pequeno_principe.infra.rewards import SQLiteRewardRepository
 from pequeno_principe.infra.riot import TftRiotSource
-from pequeno_principe.infra.riot_assets import DataDragonAssets
+from pequeno_principe.infra.riot_assets import DataDragonAssets, TftDataDragonAssets
 from pequeno_principe.infra.riot_lol import RiotApiLolProvider
 from pequeno_principe.infra.shop import SQLiteShopRepository
 from pequeno_principe.infra.shop_discord import DiscordNicknameManager, DiscordRoleManager
@@ -148,6 +148,7 @@ class Container:
         self.game_channels = GameChannelService(self.game_stats_repository)
         self.game_names = CommunityDragonNames(settings.database_path.parent / "game_names")
         self.game_assets = DataDragonAssets()
+        self.tft_assets = TftDataDragonAssets()
         self.tft_source = TftRiotSource(settings.riot_api_key) if settings.riot_api_key else None
         self.lol_source = (
             RiotApiLolProvider(settings.riot_lol_api_key) if settings.riot_lol_api_key else None
@@ -414,7 +415,7 @@ class Container:
                         DiscordGamePublisher(
                             bot,
                             self.game_stats_repository,
-                            TftPresenter(self.game_names),
+                            TftPresenter(self.game_names, assets=self.tft_assets),
                             self.delivery_ledger,
                         ),
                         self.rewards,

@@ -170,7 +170,8 @@ async def test_presenters_show_rewards_on_correct_lines():
             EventBatch((), (match,)), {("tft", 2, "win:m"): 30, ("tft", 3, "win:m"): 0}
         )
     ]
-    assert "+30 🪙" in posts[0].value and posts[0].value.count("🪙") == 1
+    assert ("Recompensa", "+30 moedas", True) in posts[0].cards[0].fields
+    assert all(field[0] != "Recompensa" for field in posts[0].cards[1].fields)
     lol = GameLink(1, 2, "lol", "Um", "BR", "p")
     batch = EventBatch(
         (),
