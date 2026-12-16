@@ -5,99 +5,17 @@ from weakref import WeakValueDictionary
 
 import discord
 
-from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.music_presenter import panel_card
+from pequeno_principe.bot.music_presenter import progress_bar as progress_bar
+from pequeno_principe.bot.music_presenter import time_text as time_text
+from pequeno_principe.bot.responses import render_card
 from pequeno_principe.domain.music_queue import LoopMode
 
 log = logging.getLogger(__name__)
 
 
-def time_text(seconds):
-    if seconds is None:
-        return "--:--"
-    seconds = max(0, int(seconds))
-    hours, seconds = divmod(seconds, 3600)
-    minutes, seconds = divmod(seconds, 60)
-    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
-
-
-def progress_bar(position, duration):
-    ratio = min(1, max(0, position / duration)) if duration and duration > 0 else 0
-    index = min(11, int(ratio * 11))
-    return "━" * index + "●" + "─" * (11 - index)
-
-
 def render_panel(snapshot):
-    radio_reasons = {
-        "sem referência": (
-            "Aguardando um pedido do YouTube: toque uma música do YouTube para usar de base."
-        ),
-        "falha": (
-            "O rádio ficou sem sugestões por falha ao consultar o YouTube; "
-            "tente de novo em instantes."
-        ),
-        "filtradas": "O rádio ficou sem sugestões após os filtros; peça outra música.",
-        "sem sugestões": "O rádio ficou sem sugestões. Peça uma música com /tocar.",
-    }
-    if not snapshot or not snapshot.current:
-        if snapshot and snapshot.radio_state == "procurando":
-            return embed("🎲 O rádio está escolhendo a próxima…", title="Rádio")
-        if snapshot and snapshot.radio_enabled and snapshot.radio_state in radio_reasons:
-            return embed(radio_reasons[snapshot.radio_state], title="Rádio")
-        return embed("A fila acabou. Peça outra música com `/tocar`! ✨", title="Até a próxima")
-    track = snapshot.current
-    state = (
-        "⏸ Pausado. A fila fica guardada por até 30 min"
-        if snapshot.paused
-        else "Carregando"
-        if snapshot.loading
-        else "Tocando"
-    )
-    title = discord.utils.escape_markdown(track.title[:240])
-    url = track.url if track.url.startswith(("https://", "http://")) else None
-    result = embed("", title="🎶  Tocando agora")
-    result.description = f"**[{title}]({url})**" if url else f"**{title}**"
-    artist = discord.utils.escape_markdown((track.artist or "Artista desconhecido")[:200])
-    result.description += f"\n{artist}\n\n`{progress_bar(snapshot.position, snapshot.duration)}`\n"
-    result.description += f"`{time_text(snapshot.position)} / {time_text(snapshot.duration)}`"
-    result.add_field(name="Estado", value=state, inline=True)
-    result.add_field(name="Volume", value=f"{snapshot.volume}%", inline=True)
-    result.add_field(name="Loop", value=str(snapshot.loop).capitalize(), inline=True)
-    radio = (
-        "Desligado"
-        if not snapshot.radio_enabled
-        else (
-            "Em espera: o loop tem prioridade"
-            if snapshot.loop != LoopMode.OFF
-            else "Aguardando um pedido do YouTube"
-            if snapshot.radio_state == "sem referência"
-            else "Ligado"
-        )
-    )
-    result.add_field(name="Rádio", value=radio, inline=True)
-    result.add_field(
-        name="Sugestão" if track.radio_seed_title else "Pedido por",
-        value=(
-            "🎲 Sugerida pelo rádio (baseada em "
-            f"{discord.utils.escape_markdown(track.radio_seed_title[:300])})"
-            if track.radio_seed_title
-            else f"<@{track.requester_id}>"
-        ),
-        inline=False,
-    )
-    upcoming = "\n".join(
-        f"`{i}.` {'🎲 ' if t.radio_seed_title else ''}"
-        f"{discord.utils.escape_markdown(t.title[:150])}"
-        for i, t in enumerate(snapshot.queue[:3], 1)
-    )
-    if len(snapshot.queue) > 3:
-        upcoming += f"\n+{len(snapshot.queue) - 3} na fila"
-    result.add_field(name="A seguir", value=upcoming or "A fila está vazia.", inline=False)
-    if snapshot.radio_enabled and snapshot.radio_state in radio_reasons:
-        result.description += "\n\n" + radio_reasons[snapshot.radio_state]
-    if track.thumbnail.startswith(("https://", "http://")):
-        result.set_image(url=track.thumbnail)
-    result.set_footer(text="Pequeno Príncipe • música para compartilhar")
-    return result
+    return render_card(panel_card(snapshot))
 
 
 class PanelView(discord.ui.View):

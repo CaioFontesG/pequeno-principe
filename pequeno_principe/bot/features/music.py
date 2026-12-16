@@ -9,7 +9,8 @@ from discord.ext import commands
 from pequeno_principe.bot.confirmation import Confirm
 from pequeno_principe.bot.guide_content import permission_check
 from pequeno_principe.bot.music_panel import PanelController, PanelView, time_text
-from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.music_presenter import queue_card
+from pequeno_principe.bot.responses import embed, render_card, respond
 from pequeno_principe.bot.views import PaginatedView
 from pequeno_principe.domain.music_errors import MusicError
 from pequeno_principe.domain.music_queue import LoopMode, parse_position
@@ -32,15 +33,7 @@ class QueueView(PaginatedView):
         return await self.check_owner(interaction, self.owner, "Esta fila pertence a outra pessoa.")
 
     def page_embed(self):
-        start = self.page * 10
-        lines = [
-            f"{i + 1}. {'🎲 ' if track.radio_seed_title else ''}"
-            f"{discord.utils.escape_markdown(track.title[:150])}"
-            for i, track in enumerate(self.tracks[start : start + 10], start)
-        ]
-        return embed(
-            "\n".join(lines) or "A fila está vazia.", title=f"Fila • página {self.page + 1}"
-        )
+        return render_card(queue_card(self.tracks, self.page))
 
     @discord.ui.button(label="Anterior")
     async def previous(self, interaction, button):
