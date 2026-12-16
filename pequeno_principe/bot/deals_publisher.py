@@ -55,7 +55,7 @@ class DealsPresenter:
         )
         ends = [deal.ends_at for deal in deals if deal.ends_at]
         if ends:
-            description += f"\nVálido até <t:{min(ends)}:R>"
+            description += f"\nTermina <t:{min(ends)}:R>"
         lines = []
         for index, deal in enumerate(deals):
             line = _line(deal)

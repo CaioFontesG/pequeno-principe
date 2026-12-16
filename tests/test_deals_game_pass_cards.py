@@ -29,7 +29,8 @@ def test_deals_grid_and_format():
     embeds = render_card_group(card)
     assert card.embed_count == len(embeds) == 4
     assert "Maior desconto" in card.description
-    assert "<t:1700000000:R>" in card.description
+    assert "Termina <t:1700000000:R>" in card.description
+    assert "Válido até" not in card.description
     assert "~~R$ 100,00~~ **R$ 10,00** · −90%" in card.description
     assert "%28a%29" in card.description
     assert all(e.url == card.url and not e.title and not e.footer.text for e in embeds[1:])
