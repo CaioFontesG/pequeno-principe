@@ -6,7 +6,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.channels import resolve_posting_channel
-from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.community_cards import birthday_card
+from pequeno_principe.bot.responses import embed, render_card, respond
 from pequeno_principe.domain.guild_settings import ChannelKind
 from pequeno_principe.services.birthdays import GIFT
 from pequeno_principe.services.scheduler import Scheduler
@@ -107,16 +108,27 @@ class Birthdays(
                 continue
             year = self.container.clock.now().astimezone(self.service.timezone).year
             for birthday in pending:
-                if not await self.is_member(guild, birthday.user_id):
+                member = guild.get_member(birthday.user_id)
+                if member is None:
+                    try:
+                        member = await guild.fetch_member(birthday.user_id)
+                    except discord.NotFound:
+                        continue
+                if member is None:
                     continue
                 if await self.service.award_birthday_gift(birthday, year, GIFT):
                     try:
                         await channel.send(
                             content="@everyone",
-                            embed=embed(
-                                f"Hoje é aniversário de <@{birthday.user_id}>! 🎉\n"
-                                f"Presente: **{GIFT} moedas**. Parabéns!",
-                                title="Aniversário do dia 🎂",
+                            embed=render_card(
+                                birthday_card(
+                                    member.display_name,
+                                    str(member.display_avatar.url)
+                                    if member.display_avatar
+                                    else None,
+                                    GIFT,
+                                    self.container.clock.now(),
+                                )
                             ),
                             allowed_mentions=discord.AllowedMentions(
                                 everyone=True, users=False, roles=False, replied_user=False

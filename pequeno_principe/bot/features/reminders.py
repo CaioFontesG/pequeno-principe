@@ -8,7 +8,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from pequeno_principe.bot.channels import resolve_posting_channel
-from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.community_cards import reminder_card, welcome_card
+from pequeno_principe.bot.responses import embed, render_card, respond
 from pequeno_principe.domain.guild_settings import ChannelKind
 from pequeno_principe.services.scheduler import Scheduler
 
@@ -80,7 +81,7 @@ class Reminders(commands.Cog):
             try:
                 user = self.bot.get_user(item.user_id) or await self.bot.fetch_user(item.user_id)
                 await user.send(
-                    embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
+                    embed=render_card(reminder_card(item.text, self.container.clock.now())),
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException as dm_error:
@@ -94,7 +95,7 @@ class Reminders(commands.Cog):
                         raise ValueError("Canal pertence a outro servidor")
                     await channel.send(
                         f"<@{item.user_id}> Não consegui enviar sua mensagem privada.",
-                        embed=embed(item.text, title="Você pediu pra lembrar! ⏰"),
+                        embed=render_card(reminder_card(item.text, self.container.clock.now())),
                         allowed_mentions=mentions,
                     )
                 except (discord.HTTPException, ValueError, AttributeError) as channel_error:
@@ -130,12 +131,17 @@ class Reminders(commands.Cog):
                 ids = await guide.fetch_ids(member.guild) if guide else {}
                 help_command = f"</ajuda:{ids['ajuda']}>" if ids.get("ajuda") else "/ajuda"
                 guide_channel = await self.guide.published_channel(member.guild.id)
-                hint = f"Conheça o bot com {help_command}"
-                if guide_channel:
-                    hint += f" ou veja o guia em <#{guide_channel}>"
                 await channel.send(
-                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id)
-                    + f"\n{hint}.",
+                    self.container.random.choice(WELCOME_MESSAGES).format(id=member.id),
+                    embed=render_card(
+                        welcome_card(
+                            member.display_name,
+                            str(member.display_avatar.url) if member.display_avatar else None,
+                            help_command,
+                            guide_channel,
+                            self.container.clock.now(),
+                        )
+                    ),
                     allowed_mentions=discord.AllowedMentions(
                         everyone=False,
                         roles=False,

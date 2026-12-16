@@ -1,5 +1,6 @@
+from pequeno_principe.bot.community_cards import clash_card
 from pequeno_principe.bot.message_sink import resolve_announcement_channel, send_announcement
-from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.responses import render_card
 from pequeno_principe.domain.clash import ClashTournament
 
 
@@ -13,9 +14,5 @@ class DiscordClashPublisher:
         channel = await resolve_announcement_channel(self.bot, self.channels, guild)
         if not channel:
             return False
-        names = ", ".join(f"<@{user}>" for user in users) if users else "ninguém inscrito ainda"
-        message = embed(
-            f"Data: <t:{int(tournament.starts_at.timestamp())}:F>\nInscritos: {names}"[:4096],
-            title="🏆 Clash chegando!",
-        )
+        message = render_card(clash_card(tournament, users))
         return await send_announcement(channel, message)

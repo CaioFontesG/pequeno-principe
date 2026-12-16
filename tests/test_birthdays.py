@@ -129,7 +129,11 @@ async def test_uncached_member_receives_gift_and_announcement(tmp_path, monkeypa
         service = BirthdayService(repo, Clock(), ZoneInfo("America/Sao_Paulo"))
         await service.set(1, 3, 28, 2)
         guild = SimpleNamespace(
-            id=1, get_member=Mock(return_value=None), fetch_member=AsyncMock(return_value=object())
+            id=1,
+            get_member=Mock(return_value=None),
+            fetch_member=AsyncMock(
+                return_value=SimpleNamespace(display_name="Pessoa", display_avatar=None)
+            ),
         )
         container = SimpleNamespace(clock=Clock(), birthdays=service, guild_settings=None)
         cog = Birthdays(SimpleNamespace(guilds=[guild]), container)
@@ -141,6 +145,11 @@ async def test_uncached_member_receives_gift_and_announcement(tmp_path, monkeypa
         await cog.announce()
         assert await SQLiteWalletRepository(db).balance(1, 3) == 100
         channel.send.assert_awaited_once()
+        args = channel.send.await_args.kwargs
+        assert args["content"] == "@everyone"
+        assert args["embed"].title == "🎂 Feliz aniversário, Pessoa!"
+        assert args["allowed_mentions"].everyone is True
+        assert args["allowed_mentions"].users is False
         assert await cog.next_due() == service.next_morning(tomorrow=True)
     finally:
         await db.close()

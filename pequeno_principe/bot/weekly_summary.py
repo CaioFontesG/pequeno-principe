@@ -1,7 +1,8 @@
-import discord
+from datetime import UTC, datetime
 
+from pequeno_principe.bot.community_cards import weekly_card
 from pequeno_principe.bot.message_sink import resolve_announcement_channel, send_announcement
-from pequeno_principe.bot.responses import embed
+from pequeno_principe.bot.responses import render_card
 
 
 class DiscordWeeklyPublisher:
@@ -12,9 +13,5 @@ class DiscordWeeklyPublisher:
         channel = await resolve_announcement_channel(self.bot, self.channels, guild)
         if not channel:
             return False
-        message = embed("Destaques da semana", title="🏆 Resumo semanal")
-        for title, value in lines[:25]:
-            message.add_field(
-                name=title[:256], value=discord.utils.escape_markdown(value)[:1024], inline=False
-            )
+        message = render_card(weekly_card(lines, datetime.now(UTC)))
         return await send_announcement(channel, message)

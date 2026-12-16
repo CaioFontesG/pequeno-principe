@@ -101,9 +101,16 @@ async def test_welcome_uses_shared_command_ids_and_published_guide(monkeypatch, 
     cog.container = SimpleNamespace(
         guild_settings=None,
         random=SimpleNamespace(choice=lambda messages: messages[0]),
+        clock=SimpleNamespace(now=lambda: datetime.now(UTC)),
     )
-    await cog.on_member_join(SimpleNamespace(bot=False, id=2, guild=SimpleNamespace(id=1)))
+    await cog.on_member_join(
+        SimpleNamespace(
+            bot=False, id=2, guild=SimpleNamespace(id=1), display_name="Pessoa", display_avatar=None
+        )
+    )
     args = channel.send.await_args
-    assert "</ajuda:123>" in args.args[0]
-    assert ("<#42>" in args.args[0]) is published
+    assert "<@2>" in args.args[0]
+    hint = args.kwargs["embed"].fields[0].value
+    assert "</ajuda:123>" in hint
+    assert ("<#42>" in hint) is published
     assert [user.id for user in args.kwargs["allowed_mentions"].users] == [2]

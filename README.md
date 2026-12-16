@@ -194,6 +194,9 @@ poetry run ruff format --check .
 
 ## Decisões de UX e eficiência
 
+Os anúncios de comunidade usam cards com rodapé por área e horário nativo quando disponível.
+As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
+
 O catálogo de imagens de campeões do LoL usa Data Dragon, com expiração de 24 horas,
 tentativa negativa de 60 segundos, limite de entradas e orçamento de dois segundos por
 consulta. Uma atualização indisponível preserva o catálogo anterior; sem imagem, o card

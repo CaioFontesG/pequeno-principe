@@ -8,23 +8,16 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.responses import embed, respond
+from pequeno_principe.bot.community_cards import event_card, event_notice_card
+from pequeno_principe.bot.responses import embed, render_card, respond
 from pequeno_principe.services.scheduler import Scheduler
 
 logger = logging.getLogger(__name__)
 
 
-async def event_embed(service, event):
-    timestamp = int(event.starts_at.timestamp())
+async def event_embed(service, event, status=None):
     responses = await service.get_event_responses(event.guild_id, event.id)
-    lines = [event.description, f"<t:{timestamp}:F> • <t:{timestamp}:R>"]
-    for key, label in [("vou", "Vou"), ("talvez", "Talvez"), ("nao", "Não")]:
-        users = responses[key]
-        shown = ", ".join(f"<@{user_id}>" for user_id in users[:20]) or "Ninguém ainda"
-        if len(users) > 20:
-            shown += f" e mais {len(users) - 20}"
-        lines.append(f"**{label} ({len(users)}):** {shown}")
-    return embed("\n\n".join(filter(None, lines)), title=event.name)
+    return render_card(event_card(event, responses, status))
 
 
 class EventButton(
@@ -93,7 +86,7 @@ class CancelConfirmation(discord.ui.View):
             interaction.permissions.manage_guild,
         )
         if removed:
-            await self.cog.update_message(self.event, "Evento cancelado.")
+            await self.cog.update_message(self.event, "cancelled")
             self.cog.scheduler.wake()
         self.stop()
         await interaction.edit_original_response(view=None)
@@ -136,9 +129,7 @@ class Events(
                 event.channel_id
             )
             message = await channel.fetch_message(event.message_id)
-            card = await event_embed(self.service, event)
-            if status:
-                card.description += f"\n\n**{status}**"
+            card = await event_embed(self.service, event, status)
             await message.edit(
                 embed=card,
                 view=event_view(event, disabled=True),
@@ -151,7 +142,7 @@ class Events(
         now = self.service.clock.now()
         for event in await self.service.due_events(now):
             if event.starts_at <= self.service.clock.now():
-                await self.update_message(event, "O evento começou!")
+                await self.update_message(event, "started")
                 await self.service.close_event(event.guild_id, event.id)
             else:
                 batches = await self.service.get_reminder_batches(event.guild_id, event.id)
@@ -170,10 +161,7 @@ class Events(
                                 break
                             await channel.send(
                                 " ".join(f"<@{uid}>" for uid in batch),
-                                embed=embed(
-                                    f"**{discord.utils.escape_markdown(event.name)}** começa "
-                                    f"<t:{int(event.starts_at.timestamp())}:R>!"
-                                ),
+                                embed=render_card(event_notice_card(event)),
                                 allowed_mentions=discord.AllowedMentions(
                                     everyone=False,
                                     roles=False,
