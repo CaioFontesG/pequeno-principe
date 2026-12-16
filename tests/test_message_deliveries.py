@@ -160,7 +160,8 @@ async def test_image_groups_obey_limits_and_recover_last_embed_marker(ledger):
         assert len(message.embeds) <= 10
         assert sum(len(embed) for embed in message.embeds) <= 6000
         assert decode_nonce(message.embeds[-1].footer.text)
-        assert message.embeds[-1].footer.text.startswith("Pequeno Príncipe • TFT")
+        assert message.embeds[-3].footer.text == "Pequeno Príncipe • TFT"
+        assert message.embeds[-1].footer.text == "#" + decode_nonce(message.embeds[-1].footer.text)
     nonce = decode_nonce(messages[0].embeds[-1].footer.text)
     assert await sink.find(1, "c", nonce, datetime.now(UTC)) == messages[0].id
     await publisher.publish(1, "c", range(5), presenter, delivered)

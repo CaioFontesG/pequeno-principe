@@ -93,8 +93,9 @@ class DiscordMessageSink:
                     if nonce and index == len(cards) - 1:
                         footer = group[0].footer.text
                         if len(group) > 1:
-                            group[0].remove_footer()
-                        group[-1].set_footer(text=encode_nonce(footer, nonce))
+                            group[-1].set_footer(text=encode_nonce("", nonce))
+                        else:
+                            group[-1].set_footer(text=encode_nonce(footer, nonce))
                     embeds.extend(group)
                 options = {"nonce": nonce} if nonce is not None else {}
                 try:
