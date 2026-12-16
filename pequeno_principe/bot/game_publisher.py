@@ -70,7 +70,12 @@ class DiscordGamePublisher:
                         for key in delivery_keys:
                             await self.store.mark_delivered(guild_id, game, key)
 
-            outcome = await self.batches.publish(
+            # Player cards need independent ledger identities even when a later
+            # collection discovers another participant in the same match.
+            batcher = self.batches
+            if pending_cards[0][3].startswith(":player:") and batcher.ledger is not None:
+                batcher = BatchPublisher(batcher.sink, size=1, ledger=batcher.ledger)
+            outcome = await batcher.publish(
                 guild_id, pending_channel, pending_cards, CardPresenter(), delivered
             )
             if outcome is Delivery.PENDING:
@@ -135,9 +140,15 @@ class DiscordGamePublisher:
                                     for field, value, inline in card.fields
                                 ),
                             )
-                        suffix = f":player:{user_id}" if post.card_users else ""
+                        suffix = (
+                            f":player:{user_id}"
+                            if post.card_users
+                            else f":card:{index}"
+                            if len(post.cards) > 1
+                            else ""
+                        )
                     else:
-                        suffix = ""
+                        suffix = f":card:{index}" if len(post.cards) > 1 else ""
                     pending_cards.append((card, identity, tuple(remaining), suffix))
                 continue
             await flush_cards()

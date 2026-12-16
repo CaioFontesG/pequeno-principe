@@ -109,7 +109,7 @@ class TftPresenter:
                     "🏆 Primeiro lugar!",
                     "",
                     cards=tuple(cards),
-                    author_users=tuple(result.link.user_id for result in winners),
+                    card_users=tuple(result.link.user_id for result in winners),
                 )
         for event in batch.tft_events:
             unit = await self.safe_name("unit", event.unit.name)

@@ -6,10 +6,23 @@ import pytest
 
 from pequeno_principe.bot import card_theme
 from pequeno_principe.bot.tft_presenter import TftPresenter
-from pequeno_principe.domain.game_events import SnapshotDiff
+from pequeno_principe.domain.game_events import (
+    EventBatch,
+    MatchResult,
+    RankedMatchEvent,
+    SnapshotDiff,
+)
 from pequeno_principe.domain.game_stats import GameLink, Queue, Rank, Tier
 from pequeno_principe.infra.tft_mappers import map_match
 from pequeno_principe.services.game_events import SnapshotEventEngine, TftMatchSummarizer
+
+
+async def test_two_tft_winners_have_two_cards_in_each_publication():
+    links = [GameLink(1, i, "tft", f"Jogador {i}", "BR", str(i)) for i in (1, 2)]
+    results = tuple(MatchResult(link, 1, 8, (), (), None) for link in links)
+    match = RankedMatchEvent("tft", 1, Queue.RANKED_TFT_DOUBLE_UP, "m", results)
+    posts = [post async for post in TftPresenter(None).publications(EventBatch((), (match,)))]
+    assert [(p.keys, len(p.cards)) for p in posts] == [(("win:match:m",), 2), (("match:m",), 2)]
 
 
 @pytest.mark.parametrize(

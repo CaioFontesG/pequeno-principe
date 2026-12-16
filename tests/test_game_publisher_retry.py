@@ -104,21 +104,88 @@ async def test_partial_failure_keeps_match_batches_stable(ledger):
     publisher.batches.sink.spacing = 0
     publisher.batches.sink.find = AsyncMock(return_value=None)
     response = SimpleNamespace(status=403, reason="Forbidden")
-    channel.send.side_effect = [
-        SimpleNamespace(id=10),
+    channel.send.side_effect = [SimpleNamespace(id=i) for i in range(10, 19)] + [
         discord.Forbidden(response, "sem permissão"),
-        SimpleNamespace(id=11),
+        SimpleNamespace(id=20),
+        SimpleNamespace(id=21),
     ]
     with pytest.raises(RuntimeError, match="pendente"):
         await publisher.publish(1, "lol", None)
     assert repo.deliveries == {(1, "lol", "A")}
     await publisher.publish(1, "lol", None)
     calls = channel.send.await_args_list
-    assert [len(call.kwargs["embeds"]) for call in calls] == [9, 2, 2]
-    assert calls[1].kwargs["nonce"] == calls[2].kwargs["nonce"]
-    assert calls[0].kwargs["nonce"] != calls[1].kwargs["nonce"]
+    assert all(len(call.kwargs["embeds"]) == 1 for call in calls)
+    assert calls[9].kwargs["nonce"] == calls[10].kwargs["nonce"]
+    assert calls[0].kwargs["nonce"] != calls[9].kwargs["nonce"]
     assert all(
         call.kwargs["embeds"][-1].footer.text.endswith("#" + call.kwargs["nonce"][:6])
         for call in calls
     )
     assert repo.deliveries == {(1, "lol", "A"), (1, "lol", "B")}
+
+
+@pytest.mark.parametrize("game", ["lol", "tft"])
+async def test_new_player_after_delivery_write_failure_does_not_resend(ledger, game):
+    repo = Repository()
+    repo.channels[1, game] = 1
+    channel = SimpleNamespace(
+        send=AsyncMock(side_effect=[SimpleNamespace(id=1), SimpleNamespace(id=2)])
+    )
+    guild = SimpleNamespace(get_channel=lambda _: channel)
+    bot = SimpleNamespace(get_guild=lambda _: guild, user=None)
+    players = [1]
+
+    class Presenter:
+        async def publications(self, batch):
+            yield Publication(
+                game,
+                ("match:m",),
+                "",
+                "",
+                cards=tuple(Card(str(i), "x") for i in players),
+                card_users=tuple(players),
+            )
+
+    original = repo.mark_delivered
+    repo.mark_delivered = AsyncMock(side_effect=[RuntimeError("write failed"), None])
+    publisher = DiscordGamePublisher(bot, repo, Presenter(), ledger)
+    publisher.batches.sink.spacing = 0
+    with pytest.raises(RuntimeError, match="write failed"):
+        await publisher.publish(1, game, None)
+    players.append(2)
+    await publisher.publish(1, game, None)
+    assert [c.kwargs["embeds"][0].title for c in channel.send.await_args_list] == ["1", "2"]
+    repo.mark_delivered = original
+
+
+async def test_two_standalone_challenges_are_both_sent(ledger):
+    repo = Repository()
+    repo.channels[1, "achievements"] = 1
+    channel = SimpleNamespace(
+        send=AsyncMock(side_effect=[SimpleNamespace(id=1), SimpleNamespace(id=2)])
+    )
+    guild = SimpleNamespace(get_channel=lambda _: channel)
+
+    class Presenter:
+        async def publications(self, batch):
+            yield Publication(
+                "achievements",
+                ("challenges:2:chunk",),
+                "",
+                "",
+                cards=(
+                    Card("primeiro", "x", standalone=True),
+                    Card("segundo", "x", standalone=True),
+                ),
+                author_users=(2, 2),
+            )
+
+    publisher = DiscordGamePublisher(
+        SimpleNamespace(get_guild=lambda _: guild, user=None), repo, Presenter(), ledger
+    )
+    publisher.batches.sink.spacing = 0
+    await publisher.publish(1, "lol", None)
+    assert [c.kwargs["embeds"][0].title for c in channel.send.await_args_list] == [
+        "primeiro",
+        "segundo",
+    ]
