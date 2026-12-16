@@ -198,6 +198,10 @@ Sem permissão para ler o histórico ou quando a mensagem sai das últimas 50, u
 
 Os anúncios de comunidade usam cards com rodapé por área e horário nativo quando disponível.
 As menções autorizadas e os destinos de cada aviso permanecem limitados ao fluxo correspondente.
+Os destaques de TFT tentam obter ícones de unidades pelo catálogo público Data Dragon,
+com cache de 24 horas, cache negativo de 60 segundos e timeout de cerca de 2 segundos.
+O mapeamento entre `character_id`/`apiName` e o catálogo ainda não foi confirmado com
+respostas reais; unidades ausentes ou imagens inválidas são exibidas sem ícone.
 
 O catálogo de imagens de campeões do LoL usa Data Dragon, com expiração de 24 horas,
 tentativa negativa de 60 segundos, limite de entradas e orçamento de dois segundos por

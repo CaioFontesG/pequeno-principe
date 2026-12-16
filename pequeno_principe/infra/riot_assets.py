@@ -51,6 +51,7 @@ def _catalog(raw: bytes, version: str, limit: int) -> dict[str, str]:
 
 class DataDragonAssets:
     BASE = "https://ddragon.leagueoflegends.com"
+    kind = "lol_champion"
 
     def __init__(self, *, session=None, ttl=86400, negative_ttl=60, max_entries=4096, timeout=2):
         self.session = session
@@ -87,7 +88,7 @@ class DataDragonAssets:
         return await self.resolve_with_timeout(key, self.timeout)
 
     async def resolve_with_timeout(self, key: AssetKey, budget: float) -> str | None:
-        if key.kind != "lol_champion" or not isinstance(key.id, str) or not key.id:
+        if key.kind != self.kind or not isinstance(key.id, str) or not key.id:
             return None
         identifier = key.id.casefold()
         try:
@@ -106,7 +107,7 @@ class DataDragonAssets:
                                     catalog = await self._load(session)
                         except aiohttp.ClientError, ValueError, TypeError:
                             self._retry_at = time.monotonic() + self.negative_ttl
-                            self._warning.warn("Catálogo de imagens do LoL indisponível")
+                            self._warning.warn("Catálogo de imagens indisponível")
                         else:
                             self._catalog = catalog
                             self._expires = time.monotonic() + self.ttl
@@ -120,5 +121,49 @@ class DataDragonAssets:
                     return result
         except TimeoutError:
             self._retry_at = time.monotonic() + self.negative_ttl
-            self._warning.warn("Catálogo de imagens do LoL indisponível")
+            self._warning.warn("Catálogo de imagens indisponível")
             return self._catalog.get(identifier)
+
+
+def _tft_catalog(raw: bytes, version: str, limit: int) -> dict[str, str]:
+    data = json.loads(raw)
+    units = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(units, dict) or not units or len(units) > limit:
+        raise ValueError("Catálogo TFT inválido")
+    result = {}
+    for catalog_key, unit in units.items():
+        if not isinstance(unit, dict):
+            continue
+        identifier = unit.get("apiName") or unit.get("id") or catalog_key
+        image = unit.get("image")
+        filename = image.get("full") if isinstance(image, dict) else None
+        icon = unit.get("icon")
+        if isinstance(filename, str) and re.fullmatch(r"[A-Za-z0-9_.-]+\.png", filename):
+            url = f"https://ddragon.leagueoflegends.com/cdn/{version}/img/tft-champion/{filename}"
+        elif isinstance(icon, str) and re.fullmatch(r"[A-Za-z0-9_.-]+\.png", icon):
+            url = f"https://ddragon.leagueoflegends.com/cdn/{version}/img/tft-champion/{icon}"
+        else:
+            continue
+        if isinstance(identifier, str) and re.fullmatch(r"[A-Za-z0-9_]+", identifier):
+            result[identifier.casefold()] = url
+    return result
+
+
+class TftDataDragonAssets(DataDragonAssets):
+    """Catálogo independente de unidades; IDs não encontrados não produzem imagem."""
+
+    kind = "tft_unit"
+
+    async def _load(self, session):
+        raw = await self._get(session, f"{self.BASE}/api/versions.json")
+        version = await asyncio.to_thread(_version, raw)
+        for locale in ("pt_BR", "en_US"):
+            try:
+                raw = await self._get(
+                    session, f"{self.BASE}/cdn/{version}/data/{locale}/tft-champion.json"
+                )
+                return await asyncio.to_thread(_tft_catalog, raw, version, self.max_entries)
+            except aiohttp.ClientError, ValueError, TypeError:
+                if locale == "en_US":
+                    raise
+        raise ValueError("Catálogo indisponível")

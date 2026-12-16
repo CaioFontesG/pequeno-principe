@@ -6,7 +6,7 @@ import aiohttp
 import pytest
 
 from pequeno_principe.domain.game_assets import AssetKey
-from pequeno_principe.infra.riot_assets import DataDragonAssets
+from pequeno_principe.infra.riot_assets import DataDragonAssets, TftDataDragonAssets
 from pequeno_principe.services.lol_assets import champion_images
 
 
@@ -144,3 +144,39 @@ async def test_expired_negative_entry_refreshes_catalog():
     session.pt["data"]["Ahri"] = {"id": "Ahri", "key": "103", "image": {"full": "Ahri.png"}}
     assert (await assets.resolve(key("Ahri"))).endswith("/Ahri.png")
     assert len(session.calls) == 4
+
+
+async def test_tft_catalog_safe_mapping_and_negative_cache():
+    session = Session()
+    session.pt = {
+        "data": {
+            "one": {"apiName": "TFT_Set_Ahri", "image": {"full": "Ahri.png"}},
+            "two": {"apiName": "TFT_Set_Lux", "icon": "Lux.png"},
+            "bad": {"apiName": "bad", "image": {"full": "../bad.png"}},
+        }
+    }
+    assets = TftDataDragonAssets(session=session)
+    assert (await assets.resolve(AssetKey("tft_unit", "tft_set_ahri"))).endswith(
+        "/img/tft-champion/Ahri.png"
+    )
+    assert (await assets.resolve(AssetKey("tft_unit", "tft_set_lux"))).endswith(
+        "/img/tft-champion/Lux.png"
+    )
+    assert await assets.resolve(AssetKey("tft_unit", "bad")) is None
+    assert await assets.resolve(AssetKey("tft_unit", "bad")) is None
+    assert len(session.calls) == 2
+
+
+async def test_tft_failure_and_locale_fallback():
+    session = Session()
+    session.pt = aiohttp.ClientConnectionError()
+    session.en = {"data": {"TFT_Ahri": {"image": {"full": "Ahri.png"}}}}
+    assets = TftDataDragonAssets(session=session)
+    assert await assets.resolve(AssetKey("tft_unit", "TFT_Ahri"))
+    assert len(session.calls) == 3
+    session = Session()
+    session.version = "slow"
+    assets = TftDataDragonAssets(session=session, timeout=0.01)
+    assert await assets.resolve(AssetKey("tft_unit", "TFT_Ahri")) is None
+    assert await assets.resolve(AssetKey("tft_unit", "TFT_Other")) is None
+    assert len(session.calls) == 1

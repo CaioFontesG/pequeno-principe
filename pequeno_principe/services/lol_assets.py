@@ -15,6 +15,10 @@ async def champion_images(
 
 
 async def champion_images_by_id(identifiers, assets: GameAssets | None, *, budget: float = 2):
+    return await images_by_id(identifiers, assets, "lol_champion", budget=budget)
+
+
+async def images_by_id(identifiers, assets: GameAssets | None, kind: str, *, budget: float = 2):
     if assets is None:
         return {}
     identifiers = {str(identifier) for identifier in identifiers if identifier}
@@ -25,7 +29,7 @@ async def champion_images_by_id(identifiers, assets: GameAssets | None, *, budge
     async def resolve(identifier: str) -> None:
         try:
             async with semaphore:
-                key = AssetKey("lol_champion", identifier)
+                key = AssetKey(kind, identifier)
                 resolver = getattr(assets, "resolve_with_timeout", None)
                 url = (
                     await resolver(key, max(0, deadline - asyncio.get_running_loop().time()))
