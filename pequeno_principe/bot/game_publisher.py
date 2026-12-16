@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import dataclass, replace
 
 import discord
@@ -5,7 +6,7 @@ import discord
 from pequeno_principe.bot.card_theme import truncate
 from pequeno_principe.bot.message_sink import DiscordMessageSink
 from pequeno_principe.bot.responses import embed
-from pequeno_principe.domain.cards import CardAuthor
+from pequeno_principe.domain.cards import MAX_MESSAGE_SIZE, NONCE_RESERVE, CardAuthor
 from pequeno_principe.ports.messages import Delivery
 from pequeno_principe.services.batch_publisher import BatchPublisher
 
@@ -50,6 +51,8 @@ class DiscordGamePublisher:
 
             class CardPresenter:
                 def identity(self, item):
+                    if item[3].startswith(":player:"):
+                        return "|".join(key.removesuffix(item[3]) for key in item[2]) + item[3]
                     return "|".join(item[2]) + item[3]
 
                 def card(self, item):
@@ -81,6 +84,47 @@ class DiscordGamePublisher:
             if outcome is Delivery.PENDING:
                 raise RuntimeError("Entrega de cards de jogo pendente")
             pending_cards.clear()
+
+        async def legacy_players(post, remaining):
+            """Recover batches created by the publisher used before per-player sends."""
+            ledger = self.batches.ledger
+            if ledger is None or not post.card_users:
+                return set()
+            groups, current, size, embeds = [], [], 0, 0
+            for card, user_id in zip(post.cards, post.card_users, strict=True):
+                if current and (
+                    card.standalone
+                    or embeds + card.embed_count > self.batches.size
+                    or size + card.size > MAX_MESSAGE_SIZE - NONCE_RESERVE
+                ):
+                    groups.append(current)
+                    current, size, embeds = [], 0, 0
+                current.append(user_id)
+                size += card.size
+                embeds += card.embed_count
+                if card.standalone:
+                    groups.append(current)
+                    current, size, embeds = [], 0, 0
+            if current:
+                groups.append(current)
+            recovered = set()
+            for group in groups:
+                identities = sorted("|".join(remaining) + f":player:{user}" for user in group)
+                payload = "|".join([str(guild_id), post.channel, *identities])
+                key = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+                entry = await ledger.get(guild_id, post.channel, key)
+                if entry is None:
+                    continue
+                message_id = entry.message_id
+                if message_id is None:
+                    message_id = await self.batches.sink.find(
+                        guild_id, post.channel, entry.nonce, entry.created_at
+                    )
+                    if message_id is not None:
+                        await ledger.confirm(guild_id, post.channel, key, message_id)
+                if message_id is not None:
+                    recovered.update(group)
+            return recovered
 
         async def flush():
             if fields:
@@ -117,6 +161,7 @@ class DiscordGamePublisher:
                 pending_channel = post.channel
                 identity = object()
                 guild = self.bot.get_guild(guild_id)
+                recovered = await legacy_players(post, remaining)
                 for index, card in enumerate(post.cards):
                     users = post.card_users or post.author_users
                     if index < len(users):
@@ -149,7 +194,26 @@ class DiscordGamePublisher:
                         )
                     else:
                         suffix = f":card:{index}" if len(post.cards) > 1 else ""
-                    pending_cards.append((card, identity, tuple(remaining), suffix))
+                    delivery_keys = tuple(remaining)
+                    card_identity = identity
+                    if post.card_users:
+                        delivery_keys = tuple(f"{key}:player:{user_id}" for key in remaining)
+                        if user_id in recovered:
+                            for key in delivery_keys:
+                                await self.store.mark_delivered(guild_id, game, key)
+                            continue
+                        delivery_keys = tuple(
+                            [
+                                key
+                                for key in delivery_keys
+                                if not await self.store.was_delivered(guild_id, game, key)
+                            ]
+                        )
+                        if not delivery_keys:
+                            continue
+                        card_identity = object()
+                    # The ledger identity remains compatible with prior single-player sends.
+                    pending_cards.append((card, card_identity, delivery_keys, suffix))
                 continue
             await flush_cards()
             if post.grouped:

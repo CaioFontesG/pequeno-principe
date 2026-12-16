@@ -45,7 +45,7 @@ async def test_publisher_groups_and_deduplicates_with_limits():
     await publisher.publish(1, "tft", batch)
     await publisher.publish(1, "tft", batch)
     assert channel.send.await_count == 2
-    assert repo.deliveries == {(1, "tft", "match:m")}
+    assert repo.deliveries == {(1, "tft", f"match:m:player:{i}") for i in range(12)}
     for call in channel.send.await_args_list:
         embeds = call.kwargs["embeds"]
         assert len(embeds) <= 10
