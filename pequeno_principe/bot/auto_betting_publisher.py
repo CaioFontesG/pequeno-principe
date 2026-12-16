@@ -18,7 +18,7 @@ class DiscordAutoBetPublisher:
                 f"Apostas abertas até <t:{int(market.closes_at)}:F> "
                 f"(<t:{int(market.closes_at)}:R>)."
             ),
-            embed=render(bet),
+            embed=render(bet, market.closes_at),
             view=view_for(bet),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -37,5 +37,8 @@ class DiscordAutoBetPublisher:
         )
         message = await channel.fetch_message(bet.message_id)
         await message.edit(
-            embed=render(bet), view=view_for(bet), allowed_mentions=discord.AllowedMentions.none()
+            content=message.content if bet.status == "open" else None,
+            embed=render(bet, market.closes_at),
+            view=view_for(bet),
+            allowed_mentions=discord.AllowedMentions.none(),
         )

@@ -1,48 +1,18 @@
 import asyncio
 import contextlib
+import re
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pequeno_principe.bot.responses import embed, respond
-from pequeno_principe.domain.betting import parimutuel_payout
+from pequeno_principe.bot.betting_presenter import bet_card
+from pequeno_principe.bot.responses import embed, render_card, respond
 from pequeno_principe.domain.wallet import InsufficientFunds
 
 
-def render(bet):
-    statuses = {
-        "open": "Aberta",
-        "closed": "Apostas encerradas",
-        "cancelled": "Cancelada",
-        "resolved_0": f"Venceu: {bet.side_a}",
-        "resolved_1": f"Venceu: {bet.side_b}",
-    }
-    lines = []
-    for side, label in enumerate((bet.side_a, bet.side_b)):
-        people = [(user, amount) for user, (chosen, amount) in bet.stakes.items() if chosen == side]
-        details = ", ".join(f"<@{user}> ({amount})" for user, amount in people[:20])
-        if len(people) > 20:
-            details += f" e mais {len(people) - 20}"
-        lines.append(
-            f"**{discord.utils.escape_markdown(label)}** • "
-            f"{sum(amount for _, amount in people)} moedas • {len(people)} pessoa(s)\n"
-            f"{details or 'Ainda ninguém'}"
-        )
-    if bet.status.startswith("resolved_"):
-        side = int(bet.status[-1])
-        if not any(chosen == side for chosen, _ in bet.stakes.values()):
-            lines.append("Ninguém apostou no lado vencedor; as apostas foram reembolsadas.")
-        elif bet.stakes:
-            payouts = parimutuel_payout(bet.stakes, side)
-            lines.append(f"**Total pago aos vencedores:** {sum(payouts.values())} moedas")
-    return embed(
-        f"{discord.utils.escape_markdown(bet.question)}\n\n"
-        + "\n\n".join(lines)
-        + f"\n\n**Pote:** {sum(amount for _, amount in bet.stakes.values())} moedas\n"
-        + f"**Estado:** {discord.utils.escape_markdown(statuses[bet.status])}",
-        title=f"Aposta #{bet.id}",
-    )
+def render(bet, closes_at=None):
+    return render_card(bet_card(bet, closes_at))
 
 
 def view_for(bet):
@@ -199,9 +169,11 @@ class Betting(commands.Cog):
         if message:
             async with self.refresh_lock:
                 bet = await self.service.get_bet(interaction.guild_id, bet_id)
+                deadline = re.search(r"<t:(\d+):R>", message.content or "")
                 with contextlib.suppress(discord.HTTPException):
                     await message.edit(
-                        embed=render(bet),
+                        content=message.content if bet.status == "open" else None,
+                        embed=render(bet, int(deadline.group(1)) if deadline else None),
                         view=view_for(bet),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
