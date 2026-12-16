@@ -129,12 +129,19 @@ class DiscordMessageSink:
                 self.warnings.warn(guild_id, channel_key)
             return None
         try:
-            async for message in channel.history(limit=50, after=since - timedelta(minutes=1)):
-                if self.bot.user is None or message.author != self.bot.user:
-                    continue
-                for item in message.embeds:
-                    if decode_nonce(item.footer.text) == nonce[:6]:
-                        return message.id
+            after = since - timedelta(minutes=1)
+            for _ in range(6):
+                count = 0
+                async for message in channel.history(limit=50, after=after):
+                    count += 1
+                    after = message
+                    if self.bot.user is None or message.author != self.bot.user:
+                        continue
+                    for item in message.embeds:
+                        if decode_nonce(item.footer.text) == nonce[:6]:
+                            return message.id
+                if count < 50:
+                    break
         except discord.HTTPException:
             self.warnings.warn(guild_id, channel_key)
         return None

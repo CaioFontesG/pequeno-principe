@@ -94,6 +94,33 @@ async def test_find_filters_author_and_history():
     assert await sink.find(1, "c", "abc012345678", now) == 3
 
 
+async def test_find_scans_more_than_first_50_messages():
+    now = datetime.now(UTC)
+    user = object()
+    messages = [
+        SimpleNamespace(
+            id=i,
+            author=user,
+            embeds=[
+                SimpleNamespace(footer=SimpleNamespace(text="#abc012" if i == 75 else "outro"))
+            ],
+        )
+        for i in range(1, 101)
+    ]
+
+    async def history(*, limit, after):
+        start = after.id if hasattr(after, "id") else 0
+        for message in [m for m in messages if m.id > start][:limit]:
+            yield message
+
+    channel = SimpleNamespace(history=history)
+    bot = SimpleNamespace(
+        user=user, get_guild=lambda _: SimpleNamespace(get_channel=lambda _: channel)
+    )
+    sink = DiscordMessageSink(bot, SimpleNamespace(get_channel=AsyncMock(return_value=42)))
+    assert await sink.find(1, "c", "abc012345678", now) == 75
+
+
 async def test_recovery_and_nonces(ledger):
     messages = {}
     calls = []
