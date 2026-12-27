@@ -1,9 +1,11 @@
 import asyncio
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 
+from pequeno_principe.domain.music_errors import YouTubeAuthRequired
 from pequeno_principe.domain.music_queue import LoopMode, Track
 from pequeno_principe.services.music_player import MusicPlayerService
 
@@ -99,6 +101,32 @@ async def test_queue_limit_is_atomic(setup):
     assert cache.pins["extra"] == 0
     await service.shutdown()
     assert not any(cache.pins.values())
+
+
+async def test_auth_failure_stops_sequence_with_one_notice(setup):
+    service, loader, _, _, listener, output = setup
+    loader.load = AsyncMock(side_effect=YouTubeAuthRequired())
+    await service.enqueue(1, [track("a"), track("b"), track("c")], output)
+    await settle()
+    errors = [event for event in listener.events if event[0] == "error"]
+    assert len(errors) == 1
+    assert await service.snapshot(1) is None
+    await service.shutdown()
+
+
+async def test_automatic_next_auth_failure_is_silent(setup):
+    service, loader, _, _, listener, output = setup
+    await service.enqueue(1, [track("a"), track("b")], output)
+    await settle()
+
+    async def load(item):
+        raise YouTubeAuthRequired()
+
+    loader.load = load
+    output.plays[0][1]["after"](None)
+    await settle()
+    assert not [event for event in listener.events if event[0] == "error"]
+    await service.shutdown()
 
 
 @pytest.fixture

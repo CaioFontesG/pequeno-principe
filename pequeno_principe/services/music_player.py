@@ -196,15 +196,17 @@ class MusicPlayerService:
             p.load = None
         p.loading = False
 
-    def _start(self, guild_id, p, position=0):
+    def _start(self, guild_id, p, position=0, *, notify_auth=False):
         self._invalidate(p)
         p.progress = Progress(position, None, p.queue.current.duration)
         p.loading = True
         generation = p.generation
-        p.load = self._spawn(self._load(guild_id, p, generation, p.queue.current, position))
+        p.load = self._spawn(
+            self._load(guild_id, p, generation, p.queue.current, position, notify_auth)
+        )
         self._timer(guild_id, p)
 
-    async def _load(self, guild_id, p, generation, track, position):
+    async def _load(self, guild_id, p, generation, track, position, notify_auth):
         try:
             source = await self.loader.load(track)
             async with self._lock(guild_id):
@@ -250,6 +252,11 @@ class MusicPlayerService:
             async with self._lock(guild_id):
                 if self._players.get(guild_id) is p and generation == p.generation:
                     p.load = None
+                    if isinstance(error, YouTubeAuthRequired):
+                        if notify_auth and not track.radio_seed_title:
+                            self._notify("error", guild_id, track, error)
+                        await self._remove_player(guild_id, p)
+                        return
                     self._notify(
                         "error",
                         guild_id,
@@ -283,7 +290,7 @@ class MusicPlayerService:
                 )
             await self._advance(guild_id, p, failed=error is not None)
 
-    async def _advance(self, guild_id, p, *, skipped=False, failed=False):
+    async def _advance(self, guild_id, p, *, skipped=False, failed=False, notify_auth=False):
         self._invalidate(p)
         if failed and p.failures >= 2:
             log.warning("Três falhas consecutivas; verifique YTDLP_COOKIES e tente mais tarde.")
@@ -315,7 +322,7 @@ class MusicPlayerService:
             await self.cache.unpin(old)
         p.paused = False
         if p.queue.current:
-            self._start(guild_id, p)
+            self._start(guild_id, p, notify_auth=notify_auth)
         else:
             p.progress = Progress()
             if not p.radio_task or p.radio_task.done():
@@ -382,7 +389,7 @@ class MusicPlayerService:
             p.queue.upcoming[index:index] = tracks
             if p.queue.current is None:
                 p.queue.current = p.queue.upcoming.pop(0)
-                self._start(guild_id, p)
+                self._start(guild_id, p, notify_auth=True)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
             return position
@@ -446,7 +453,7 @@ class MusicPlayerService:
                 log.info("Interrompendo faixa: guild=%s motivo=pular", guild_id)
                 self._invalidate(p)
                 await p.output.stop()
-                await self._advance(guild_id, p, skipped=True)
+                await self._advance(guild_id, p, skipped=True, notify_auth=True)
 
     async def previous(self, guild_id):
         async with self._lock(guild_id):
@@ -469,7 +476,7 @@ class MusicPlayerService:
                 await self._radio.discard(p)
             p.queue.upcoming.sort(key=lambda t: bool(t.radio_seed_title))
             p.paused = False
-            self._start(guild_id, p)
+            self._start(guild_id, p, notify_auth=True)
             self._prefetch(p)
             self._notify("state_changed", guild_id)
 
@@ -477,7 +484,7 @@ class MusicPlayerService:
         log.info("Reiniciando faixa: guild=%s motivo=%s posição=%.1f", guild_id, reason, position)
         self._invalidate(p)
         await p.output.stop()
-        self._start(guild_id, p, position)
+        self._start(guild_id, p, position, notify_auth=True)
         self._notify("state_changed", guild_id)
 
     async def seek(self, guild_id, position):

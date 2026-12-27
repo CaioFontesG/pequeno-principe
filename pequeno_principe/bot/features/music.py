@@ -91,6 +91,8 @@ class Music(commands.Cog):
                 await channel.send(embed=embed(f"Reprodução encerrada por inatividade: {reason}."))
 
     async def error(self, guild_id, track, error):
+        if track and track.radio_seed_title and not isinstance(error, ConsecutivePlaybackFailures):
+            return
         if isinstance(error, YouTubeAuthRequired):
             channel = self.channels.get(guild_id)
             if channel:
@@ -105,8 +107,6 @@ class Music(commands.Cog):
                     )
             return
         log.warning("Falha ao reproduzir música", exc_info=error)
-        if track.radio_seed_title and not isinstance(error, ConsecutivePlaybackFailures):
-            return
         channel = self.channels.get(guild_id)
         if channel:
             with contextlib.suppress(discord.HTTPException):
