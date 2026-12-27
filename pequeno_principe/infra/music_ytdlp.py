@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import shutil
 import tempfile
 from contextlib import contextmanager
@@ -17,22 +18,37 @@ _AUTH_PATTERNS = (
     "sign in to confirm you're not a bot",
     "sign in to confirm you are not a bot",
     "cookies are no longer valid",
+    "the provided youtube account cookies are no longer valid",
     "cookies are invalid",
     "invalid cookies",
 )
 
 
+def _is_auth_message(message: str) -> bool:
+    message = re.sub(
+        r"^(?:WARNING: |ERROR: )?(?:\[youtube[^]]*\] (?:[^:\n]*: )?)?",
+        "",
+        message,
+        flags=re.I,
+    )
+    return any(message.casefold().startswith(pattern) for pattern in _AUTH_PATTERNS)
+
+
 def classify_ytdlp_error(error: Exception) -> MusicError:
-    if any(pattern in str(error).casefold() for pattern in _AUTH_PATTERNS):
+    if _is_auth_message(str(error)):
         return YouTubeAuthRequired("O YouTube bloqueou o pedido.")
     return MusicError("Não foi possível buscar esta música. Tente novamente.")
 
 
 class _SafeYTDLPLogger:
+    def __init__(self):
+        self.auth_warning = False
+
     def debug(self, message):
         pass
 
     def warning(self, message):
+        self.auth_warning |= _is_auth_message(message)
         log.warning("O yt-dlp informou um aviso durante o processamento.")
 
     def error(self, message):
@@ -85,13 +101,20 @@ class YTDLPResolver:
     def _extract(self, query, extra):
         with writable_ytdlp_options(self.cookies) as options:
             options.update(extra)
-            with self.factory(options) as ydl:
-                return ydl.extract_info(query, download=False)
+            try:
+                with self.factory(options) as ydl:
+                    return ydl.extract_info(query, download=False)
+            except Exception as exc:
+                if options["logger"].auth_warning:
+                    raise YouTubeAuthRequired("O YouTube bloqueou o pedido.") from None
+                raise classify_ytdlp_error(exc) from None
 
     async def extract(self, query, extra=None):
         try:
             async with self.semaphore:
                 return await asyncio.to_thread(self._extract, query, extra or {})
+        except MusicError:
+            raise
         except Exception as exc:
             raise classify_ytdlp_error(exc) from None
 

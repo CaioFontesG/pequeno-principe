@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yt_dlp
 
-from pequeno_principe.domain.music_errors import MusicError
+from pequeno_principe.domain.music_errors import MusicError, YouTubeAuthRequired
 from pequeno_principe.domain.music_links import LinkKind, classify
 from pequeno_principe.infra.music_ytdlp import classify_ytdlp_error, writable_ytdlp_options
 from pequeno_principe.ports.music import MusicCacheManager, TrackLoader
@@ -117,6 +117,10 @@ class DownloadTrackLoader:
                             with self.factory(options) as ydl:
                                 ydl.download([track.url])
                         except Exception as exc:
+                            if options["logger"].auth_warning:
+                                raise YouTubeAuthRequired("O YouTube bloqueou o pedido.") from None
+                            if isinstance(exc, MusicError):
+                                raise
                             raise classify_ytdlp_error(exc) from None
                     candidates = [
                         candidate

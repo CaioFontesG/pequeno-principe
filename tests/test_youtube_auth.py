@@ -105,3 +105,79 @@ async def test_queue_playback_displays_auth_card_without_logging_secret(caplog):
     assert "Avise o administrador" in card.description
     assert "SECRET_VALUE" not in card.description
     assert "SECRET_VALUE" not in caplog.text
+
+
+async def test_warning_then_generic_failure_is_per_extraction():
+    class WarningYDL(FakeYDL):
+        def extract_info(self, query, **kwargs):
+            if "blocked" in query:
+                self.logger.warning(
+                    "[youtube] The provided YouTube account cookies are no longer valid. "
+                    "SECRET_VALUE"
+                )
+            raise RuntimeError("network error")
+
+    resolver = YTDLPResolver(factory=WarningYDL)
+    import asyncio
+
+    results = await asyncio.gather(
+        resolver.extract("blocked"), resolver.extract("normal"), return_exceptions=True
+    )
+    assert isinstance(results[0], YouTubeAuthRequired)
+    assert type(results[1]) is MusicError
+
+
+async def test_query_containing_auth_phrase_does_not_classify_network_error():
+    class NetworkYDL(FakeYDL):
+        def extract_info(self, query, **kwargs):
+            raise RuntimeError(f"ERROR: [youtube:search] {query}: network error")
+
+    with pytest.raises(MusicError) as caught:
+        await YTDLPResolver(factory=NetworkYDL).search("invalid cookies")
+    assert type(caught.value) is MusicError
+
+
+async def test_download_preserves_size_limit_error(tmp_path):
+    class LargeYDL(FakeYDL):
+        def __init__(self, options):
+            self.hook = options["progress_hooks"][0]
+
+        def download(self, urls):
+            self.hook({"downloaded_bytes": 11})
+
+    cache = SimpleNamespace(
+        lookup=AsyncMock(return_value=None),
+        destination=lambda track: tmp_path / "audio",
+        reserve=AsyncMock(return_value=True),
+        release=AsyncMock(),
+    )
+    loader = DownloadTrackLoader(cache, None, max_size=10, factory=LargeYDL)
+    with pytest.raises(MusicError, match="tamanho máximo"):
+        await loader.load(Track("title", "https://youtu.be/abc", 1, "youtube", "abc"))
+
+
+async def test_download_warning_then_generic_failure(tmp_path):
+    class WarningYDL(FakeYDL):
+        def download(self, urls):
+            self.logger.warning(
+                "[youtube] The provided YouTube account cookies are no longer valid."
+            )
+            raise RuntimeError("network error")
+
+    cache = SimpleNamespace(
+        lookup=AsyncMock(return_value=None),
+        destination=lambda track: tmp_path / "audio",
+        reserve=AsyncMock(return_value=True),
+        release=AsyncMock(),
+    )
+    loader = DownloadTrackLoader(cache, None, factory=WarningYDL)
+    with pytest.raises(YouTubeAuthRequired):
+        await loader.load(Track("title", "https://youtu.be/abc", 1, "youtube", "abc"))
+
+
+async def test_radio_auth_error_is_silent():
+    cog = object.__new__(Music)
+    channel = SimpleNamespace(send=AsyncMock())
+    cog.channels = {1: channel}
+    await cog.error(1, SimpleNamespace(radio_seed_title="seed"), YouTubeAuthRequired())
+    channel.send.assert_not_awaited()
