@@ -4,9 +4,15 @@ import logging
 from dataclasses import dataclass, field
 from weakref import WeakValueDictionary
 
+from pequeno_principe.domain.music_errors import YouTubeAuthRequired
 from pequeno_principe.domain.music_queue import LoopMode, MusicQueue, Progress, Track
 from pequeno_principe.ports.core import Clock, RandomProvider
-from pequeno_principe.ports.music import AudioOutput, MusicCacheManager, PlayerListener, TrackLoader
+from pequeno_principe.ports.music import (
+    AudioOutput,
+    MusicCacheManager,
+    PlayerListener,
+    TrackLoader,
+)
 from pequeno_principe.services.radio import RadioSession
 from pequeno_principe.services.radio_coordinator import RadioCoordinator
 
@@ -248,7 +254,9 @@ class MusicPlayerService:
                         "error",
                         guild_id,
                         track,
-                        ConsecutivePlaybackFailures(str(error)) if p.failures >= 2 else error,
+                        ConsecutivePlaybackFailures(str(error))
+                        if p.failures >= 2 and not isinstance(error, YouTubeAuthRequired)
+                        else error,
                     )
                     await self._advance(guild_id, p, failed=True)
 

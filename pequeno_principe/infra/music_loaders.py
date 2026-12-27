@@ -9,7 +9,7 @@ import yt_dlp
 
 from pequeno_principe.domain.music_errors import MusicError
 from pequeno_principe.domain.music_links import LinkKind, classify
-from pequeno_principe.infra.music_ytdlp import writable_ytdlp_options
+from pequeno_principe.infra.music_ytdlp import classify_ytdlp_error, writable_ytdlp_options
 from pequeno_principe.ports.music import MusicCacheManager, TrackLoader
 
 log = logging.getLogger(__name__)
@@ -113,8 +113,11 @@ class DownloadTrackLoader:
                                 "progress_hooks": [progress],
                             }
                         )
-                        with self.factory(options) as ydl:
-                            ydl.download([track.url])
+                        try:
+                            with self.factory(options) as ydl:
+                                ydl.download([track.url])
+                        except Exception as exc:
+                            raise classify_ytdlp_error(exc) from None
                     candidates = [
                         candidate
                         for candidate in downloaded_paths
@@ -139,6 +142,10 @@ class DownloadTrackLoader:
                     with contextlib.suppress(Exception):
                         await worker
                     raise
+                except MusicError:
+                    raise
+                except Exception as exc:
+                    raise classify_ytdlp_error(exc) from None
                 size = (await asyncio.to_thread(path.stat)).st_size
                 await self.cache.store(track, size)
                 log.info("Download de música concluído: caminho=%s tamanho=%s", path, size)

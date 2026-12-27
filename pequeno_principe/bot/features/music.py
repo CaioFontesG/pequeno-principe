@@ -12,12 +12,17 @@ from pequeno_principe.bot.music_panel import PanelController, PanelView, time_te
 from pequeno_principe.bot.music_presenter import queue_card
 from pequeno_principe.bot.responses import embed, notice_card, render_card, respond
 from pequeno_principe.bot.views import PaginatedView
-from pequeno_principe.domain.music_errors import MusicError
+from pequeno_principe.domain.music_errors import MusicError, YouTubeAuthRequired
 from pequeno_principe.domain.music_queue import LoopMode, parse_position
 from pequeno_principe.services.music_autocomplete import MusicAutocomplete
 from pequeno_principe.services.music_player import ConsecutivePlaybackFailures
 
 log = logging.getLogger(__name__)
+
+YOUTUBE_AUTH_MESSAGE = (
+    "O YouTube bloqueou a reprodução (o acesso do bot expirou). "
+    "Avise o administrador do servidor para renovar o acesso."
+)
 
 
 class QueueView(PaginatedView):
@@ -86,6 +91,19 @@ class Music(commands.Cog):
                 await channel.send(embed=embed(f"Reprodução encerrada por inatividade: {reason}."))
 
     async def error(self, guild_id, track, error):
+        if isinstance(error, YouTubeAuthRequired):
+            channel = self.channels.get(guild_id)
+            if channel:
+                with contextlib.suppress(discord.HTTPException):
+                    await channel.send(
+                        embed=render_card(
+                            notice_card(
+                                YOUTUBE_AUTH_MESSAGE,
+                                title="Não consegui reproduzir a música",
+                            )
+                        )
+                    )
+            return
         log.warning("Falha ao reproduzir música", exc_info=error)
         if track.radio_seed_title and not isinstance(error, ConsecutivePlaybackFailures):
             return
@@ -168,6 +186,15 @@ class Music(commands.Cog):
         await interaction.edit_original_response(embed=embed("Buscando…"))
         try:
             await self._play(interaction, busca)
+        except YouTubeAuthRequired:
+            await interaction.edit_original_response(
+                embed=render_card(
+                    notice_card(
+                        YOUTUBE_AUTH_MESSAGE,
+                        title="Não consegui adicionar a música",
+                    )
+                )
+            )
         except (ValueError, MusicError) as exc:
             await interaction.edit_original_response(embed=embed(str(exc)))
         except Exception:

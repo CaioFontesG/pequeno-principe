@@ -7,17 +7,43 @@ from pathlib import Path
 
 import yt_dlp
 
-from pequeno_principe.domain.music_errors import MusicError
+from pequeno_principe.domain.music_errors import MusicError, YouTubeAuthRequired
 from pequeno_principe.domain.music_links import LinkKind, classify
 from pequeno_principe.domain.music_queue import ResolvedTracks, Track
 
 log = logging.getLogger(__name__)
+
+_AUTH_PATTERNS = (
+    "sign in to confirm you're not a bot",
+    "sign in to confirm you are not a bot",
+    "cookies are no longer valid",
+    "cookies are invalid",
+    "invalid cookies",
+)
+
+
+def classify_ytdlp_error(error: Exception) -> MusicError:
+    if any(pattern in str(error).casefold() for pattern in _AUTH_PATTERNS):
+        return YouTubeAuthRequired("O YouTube bloqueou o pedido.")
+    return MusicError("Não foi possível buscar esta música. Tente novamente.")
+
+
+class _SafeYTDLPLogger:
+    def debug(self, message):
+        pass
+
+    def warning(self, message):
+        log.warning("O yt-dlp informou um aviso durante o processamento.")
+
+    def error(self, message):
+        log.warning("O yt-dlp informou uma falha durante o processamento.")
 
 
 def ytdlp_options() -> dict:
     options = {
         "quiet": True,
         "no_warnings": True,
+        "logger": _SafeYTDLPLogger(),
         "allowed_extractors": [r"(?i)youtube(?::.*)?", r"(?i)soundcloud(?::.*)?"],
     }
     runtime = shutil.which("deno") or shutil.which("node")
@@ -44,7 +70,7 @@ def writable_ytdlp_options(cookies: Path | None = None):
                 shutil.copyfile(source, destination)
                 options["cookiefile"] = str(destination)
             else:
-                log.warning("Arquivo de cookies yt-dlp não encontrado: %s", cookies)
+                log.warning("Arquivo de cookies yt-dlp não encontrado.")
         yield options
 
 
@@ -67,7 +93,7 @@ class YTDLPResolver:
             async with self.semaphore:
                 return await asyncio.to_thread(self._extract, query, extra or {})
         except Exception as exc:
-            raise MusicError("Não foi possível buscar esta música. Tente novamente.") from exc
+            raise classify_ytdlp_error(exc) from None
 
     def track_from_entry(self, entry, requester):
         if (
